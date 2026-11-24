@@ -79,10 +79,12 @@ namespace Gcode
         memset(called_, 0, sizeof(called_));
     }
 
-    Context Program::context() const
+    Context Program::context()
     {
         Context ctx{setup_.params, setup_.source, interp_.unitScaleDu()};
         ctx.dryRun = setup_.dryRun;
+        ctx.interp = &interp_;
+        ctx.line = lineNo_;
         return ctx;
     }
 
@@ -337,6 +339,14 @@ namespace Gcode
             setup_.printer->print(printText_);
         }
         Counter counter(sink);
+        uint8_t activeBefore = interp_.wcs().active;
+        err = applyOffsetAssigns(values_, ctx, counter, stmt.line);
+        if (!err) {
+            err = applyAssigns(values_, ctx);
+        }
+        if (err) {
+            return fail(err);
+        }
         if (values_.words.count) {
             err = setup_.dialect->translate(values_.words);
             if (!err) {
@@ -346,9 +356,14 @@ namespace Gcode
                 return fail(err);
             }
         }
-        err = applyAssigns(values_, *setup_.params, setup_.source);
-        if (err) {
-            return fail(err);
+        if (interp_.wcs().active != activeBefore) {
+            bool known = true;
+            setup_.params->setNumbered(ACTIVE_WCS_NUMBER, interp_.wcs().active + 1, known);
+            ctx.unknown = ctx.unknown || !known;
+        }
+        if (ctx.unknown) {
+            unknown_ = true;
+            return Status::End;
         }
         ended_ = counter.ended;
         return counter.count ? Status::Steps : Status::Busy;

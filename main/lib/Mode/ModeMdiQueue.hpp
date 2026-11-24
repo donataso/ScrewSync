@@ -29,7 +29,7 @@ namespace Mode::Detail
     class MdiQueue
     {
     public:
-        static constexpr size_t LEN = 4;
+        static constexpr size_t LEN = Gcode::LINE_STEPS_MAX + 1;
         static constexpr size_t TEXT_MAX = Gcode::MESSAGE_MAX * 2;
 
         size_t count() const

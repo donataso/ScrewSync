@@ -16,6 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "GcodeEval.hpp"
+#include "GcodeInterpreter.hpp"
+#include "GcodePredefined.hpp"
 #include <math.h>
 #include <stdio.h>
 
@@ -27,29 +29,71 @@ namespace
     constexpr double DEG = 3.14159265358979323846 / 180.0;
     constexpr uint32_t POWERS_OF_TEN[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000};
 
-    bool integral(double v, int32_t &out)
+    constexpr const char *NUMBER_RANGE = "parameter number out of range";
+
+    // How LinuxCNC reads an integer: 0.0001 tolerance.
+    bool integral(double value, int32_t &out)
     {
-        double r = round(v);
-        if (fabs(v - r) > 1e-6 || r > 1e9 || r < -1e9) {
+        double whole = floor(value);
+        if (value - whole > 0.9999) {
+            whole = ceil(value);
+        } else if (value - whole > 0.0001) {
             return false;
         }
-        out = (int32_t)r;
+        if (!(fabs(whole) <= 1e9)) {
+            return false;
+        }
+        out = (int32_t)whole;
         return true;
     }
 
     const char *readNumbered(Context &ctx, int32_t number, double &out)
     {
         out = 0;
+        if (number < 1 || number > NUMBER_MAX) {
+            return NUMBER_RANGE;
+        }
+        bool live = false;
+        if (isReadOnlyNumber(number)) {
+            if (!stateNumber(number, ctx, out, live)) {
+                return "parameter not available";
+            }
+            ctx.unknown = ctx.unknown || (live && ctx.dryRun);
+            return nullptr;
+        }
+        size_t system;
+        uint8_t axis;
+        if (ctx.interp && wcsNumber(number, system, axis)) {
+            ctx.unknown = ctx.unknown || ctx.dryRun;
+            out = ctx.interp->storedOffset(system, axis);
+            return nullptr;
+        }
         if (number >= PROBE_FIRST && number <= PROBE_LAST && ctx.dryRun) {
             ctx.unknown = true;
             return nullptr;
         }
-        return ctx.params->numbered(number, out);
+        bool known = true;
+        const char *err = ctx.params->numbered(number, out, known);
+        if (err || known) {
+            return err;
+        }
+        if (!ctx.dryRun) {
+            return "undefined parameter";
+        }
+        ctx.unknown = true;
+        return nullptr;
     }
 
     const char *readNamed(Context &ctx, const char *name, double &out)
     {
         out = 0;
+        if (name[0] == '_') {
+            bool live = false;
+            if (stateName(name, ctx, out, live)) {
+                ctx.unknown = ctx.unknown || (live && ctx.dryRun);
+                return nullptr;
+            }
+        }
         if (name[0] == '_' && ctx.source) {
             bool length = false;
             bool live = false;
@@ -85,7 +129,8 @@ namespace
         double v;
         bool length;
         bool live;
-        if ((name[0] == '_' && ctx.source && ctx.source->get(name, v, length, live)) || ctx.params->named(name, v)) {
+        if ((name[0] == '_' && stateName(name, ctx, v, live)) || (name[0] == '_' && ctx.source && ctx.source->get(name, v, length, live)) ||
+            ctx.params->named(name, v)) {
             return 1;
         }
         ctx.unknown = ctx.unknown || (ctx.dryRun && name[0] == '_');
@@ -279,7 +324,7 @@ namespace
                 stack[top - 1] = -stack[top - 1];
             } else if (op == Code::PARAM) {
                 int32_t number;
-                err = integral(stack[top - 1], number) && number > 0 ? readNumbered(ctx, number, stack[top - 1]) : "bad parameter";
+                err = integral(stack[top - 1], number) ? readNumbered(ctx, number, stack[top - 1]) : "bad parameter";
             } else {
                 err = function(op, stack[top - 1], stack[top - 1]);
             }
@@ -310,10 +355,18 @@ namespace
             if (err) {
                 return err;
             }
-            if (!integral(v, out.number) || out.number <= 0) {
+            if (!integral(v, out.number)) {
                 return "bad parameter";
             }
             out.name = nullptr;
+        }
+        if (out.name == nullptr) {
+            if (out.number < 1 || out.number > NUMBER_MAX) {
+                return NUMBER_RANGE;
+            }
+            if (isReadOnlyNumber(out.number)) {
+                return "read-only parameter";
+            }
         }
         return evalOperand(p, ctx, out.value);
     }
@@ -323,13 +376,8 @@ namespace Gcode
 {
     bool integerLabel(double value, char (&out)[LABEL_MAX + 1])
     {
-        double whole = floor(value);
-        if (value - whole > 0.9999) {
-            whole = ceil(value);
-        } else if (value - whole > 0.0001) {
-            return false;
-        }
-        if (fabs(whole) > 1e9) {
+        int32_t whole;
+        if (!integral(value, whole)) {
             return false;
         }
         snprintf(out, sizeof(out), "%d", (int)whole);
@@ -380,21 +428,58 @@ namespace Gcode
         return nullptr;
     }
 
-    const char *applyAssigns(const LineValues &line, Params &params, ParamSource *source)
+    const char *applyOffsetAssigns(const LineValues &line, Context &ctx, StepSink &sink, uint32_t lineNo)
+    {
+        Step steps[WCS_COUNT] = {};
+        for (size_t i = 0; i < line.assignCount && ctx.interp; i++) {
+            const Assignment &a = line.assigns[i];
+            size_t system;
+            uint8_t axis;
+            if (a.name || !wcsNumber(a.number, system, axis)) {
+                continue;
+            }
+            const char *err = ctx.interp->setStoredOffset(system, axis, a.value);
+            if (err) {
+                return err;
+            }
+            steps[system].axes |= axis;
+        }
+        for (size_t system = 0; system < WCS_COUNT; system++) {
+            Step &step = steps[system];
+            if (step.axes) {
+                step.kind = StepKind::SetOffset;
+                step.line = lineNo;
+                step.wcs = (uint8_t)system;
+                step.zDu = ctx.interp->wcs().offsetDu[system][0];
+                step.xDu = ctx.interp->wcs().offsetDu[system][1];
+                sink.emit(step);
+            }
+        }
+        return nullptr;
+    }
+
+    const char *applyAssigns(const LineValues &line, Context &ctx)
     {
         for (size_t i = 0; i < line.assignCount; i++) {
             const Assignment &a = line.assigns[i];
             const char *err;
             if (!a.name) {
-                err = params.setNumbered(a.number, a.value);
+                size_t system;
+                uint8_t axis;
+                if (ctx.interp && wcsNumber(a.number, system, axis)) {
+                    continue;
+                }
+                bool known = true;
+                err = ctx.params->setNumbered(a.number, a.value, known);
+                ctx.unknown = ctx.unknown || !known;
             } else {
                 double v;
                 bool length;
                 bool live;
-                if (a.name[0] == '_' && source && source->get(a.name, v, length, live)) {
+                if (a.name[0] == '_' && ctx.source && ctx.source->get(a.name, v, length, live)) {
                     return "read-only parameter";
                 }
-                err = params.setNamed(a.name, a.value);
+                err = ctx.params->setNamed(a.name, a.value);
             }
             if (err) {
                 return err;

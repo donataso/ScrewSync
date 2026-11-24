@@ -24,6 +24,16 @@
 
 namespace GcodeTest
 {
+    // Live parameters: #31-#5601 are stored.
+    struct LiveParams : Gcode::Params
+    {
+        double storage[Gcode::CELL_COUNT];
+        LiveParams()
+        {
+            attach(storage);
+        }
+    };
+
     // One line: parsed and evaluated. The comment data is valid until the next call.
     inline const char *evalText(const char *text, Gcode::Context &ctx, Gcode::LineValues &out)
     {

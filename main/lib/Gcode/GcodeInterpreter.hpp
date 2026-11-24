@@ -68,6 +68,25 @@ namespace Gcode
         {
             wcs_ = wcs;
         }
+        // Stored offset in mm, and its write. A write does not change the applied offset.
+        double storedOffset(size_t system, uint8_t axis) const;
+        const char *setStoredOffset(size_t system, uint8_t axis, double value);
+        Motion motion() const
+        {
+            return motion_;
+        }
+        bool absolute() const
+        {
+            return absolute_;
+        }
+        int32_t feedDuPerMin() const
+        {
+            return feedSet_ ? feedDuPerMin_ : 0;
+        }
+        int32_t plane() const
+        {
+            return plane_;
+        }
 
     private:
         Motion motion_;
@@ -78,6 +97,7 @@ namespace Gcode
         int32_t zDu_;
         int32_t xDu_;
         WcsState wcs_ = {};
+        int32_t plane_ = 170;
     };
 }
 

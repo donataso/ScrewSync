@@ -104,7 +104,7 @@ namespace Gcode
         Status pass(const Stmt &stmt);
         Status leave(const Stmt &stmt);
         Status evalReturn(const Stmt &stmt, bool passing);
-        Context context() const;
+        Context context();
 
         Setup setup_;
         Interpreter interp_;

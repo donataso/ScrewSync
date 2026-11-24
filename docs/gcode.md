@@ -22,6 +22,7 @@ Stricter:
 - `#<a>=5 #<b>=#<a>` is an error if `a` is new.
 - `EXISTS` takes named parameters only.
 - A parameter that cannot be read in `PRINT` is an error.
+- A write to the offsets of G55–G59 needs home switches, as `G10 L20`.
 
 Other:
 
@@ -30,3 +31,22 @@ Other:
   at that call. Each move is still checked when it runs.
 - A `break` or `return` out of a loop does not change how other loops run.
 - A LatheCode program needs no M2 or M30.
+- `#<_spindle_at_speed>` is always 1. LinuxCNC has no such name.
+- The predefined names of LinuxCNC that the firmware does not use (`_y`,
+  `_mist`, `_ccomp`, ...) are constants: the LinuxCNC value where it is
+  fixed, else 0. `_vmajor` and `_vminor` come from the firmware version
+  (a tag `M.N.m` gives `M.N` and `0.m`); without a tag they are 0.
+- The offsets of the other axes and of G59.1–G59.3 are plain saved numbers
+  with no effect.
+- The saved numbers are saved only with home switches. A `#5220` that is
+  not G54–G59 gives G54 at boot, as `#5220` outside 1–9 does in LinuxCNC;
+  G59.1–G59.3 do not exist.
+- Selecting the active system again does not load a changed offset, as in
+  LinuxCNC.
+- `#5599`, `#5600`, `#5601` and `#5399` are plain numbers. LinuxCNC sets
+  the last three from I/O.
+- `_rpm` and `_spindle_on` are 0 and `_feed_override` is 1: M3, S and M48–M50
+  are ignored.
+- `_plane` is G17 until G18, `_motion_mode` is 800 without a motion mode.
+- In a dry run, a global number that the program did not write is unknown,
+  so the step count of the program is unknown.

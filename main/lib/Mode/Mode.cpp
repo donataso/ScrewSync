@@ -157,6 +157,8 @@ namespace
                 Mode::Detail::mdiTick(Encoder::filteredPosition());
             } else if (Homing::active()) {
                 Homing::tick();
+            } else if (!Stepper::isMoving(Stepper::Axis::Z) && !Stepper::isMoving(Stepper::Axis::X)) {
+                Mode::Detail::paramsSave();
             }
             k_mutex_unlock(&g_lock);
             k_sleep(K_MSEC(TICK_PERIOD_MS));
@@ -299,6 +301,7 @@ namespace Mode
         if (unavailable(current())) {
             RunSettings::setMode(Id::Gear);
         }
+        Detail::paramsBegin();
         Detail::mdiBegin();
         k_thread_create(&g_runnerThread, g_runnerStack, K_THREAD_STACK_SIZEOF(g_runnerStack), runnerLoop, nullptr,
                         nullptr, nullptr, K_PRIO_PREEMPT(4), 0, K_NO_WAIT);

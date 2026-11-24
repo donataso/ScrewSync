@@ -96,11 +96,12 @@ How to operate ScrewSync. For wiring and flashing, see
 ## Work coordinates
 
 - The display and the web client show positions in the active work
-  coordinate system. G54 is active at boot. `G10 L20 P0 Z0` sets zero in the
+  coordinate system. `G10 L20 P0 Z0` sets zero in the
   active system, `P1`–`P6` in G54–G59. The Set zero switches and the probe
   set the active system.
 - With home switches, select G54–G59 on the display, the web client or
   with `G55` etc. Also before homing. The offsets are saved.
+- The active system is saved. At boot it is active again.
 - Without home switches, only G54 exists. Its offset is lost at reboot.
 - `G53 G0 Z… X…` moves in machine coordinates, for that line only.
 

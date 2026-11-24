@@ -16,12 +16,14 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include <zephyr/ztest.h>
+#include <initializer_list>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "GcodeDialects.hpp"
 #include "GcodeMeta.hpp"
 #include "GcodeParser.hpp"
+#include "GcodePredefined.hpp"
 #include "GcodeProgram.hpp"
 #include "gcode_test_util.hpp"
 
@@ -29,7 +31,7 @@ using namespace Gcode;
 
 namespace
 {
-    Params g_params;
+    GcodeTest::LiveParams g_params;
     LineValues g_values;
 
     struct Source : ParamSource
@@ -123,7 +125,7 @@ namespace
         snprintf(text, sizeof(text), "#<_r> = %s", expr);
         Context ctx{&g_params, nullptr, DU_PER_MM};
         zassert_is_null(GcodeTest::evalText(text, ctx, g_values), "%s", expr);
-        zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+        zassert_is_null(applyAssigns(g_values, ctx));
         double v = 0;
         zassert_true(g_params.named("_r", v));
         return v;
@@ -224,25 +226,25 @@ ZTEST(gcode_ngc, test_parameters)
     Context ctx{&g_params, nullptr, DU_PER_MM};
     // Values on a line are read before its assignments apply.
     zassert_is_null(GcodeTest::evalText("#1 = 2 #2 = #1", ctx, g_values));
-    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(applyAssigns(g_values, ctx));
     double v;
-    zassert_is_null(g_params.numbered(2, v));
+    bool known;
+    zassert_is_null(g_params.numbered(2, v, known));
     zassert_within(v, 0.0, 1e-9);
     zassert_is_null(GcodeTest::evalText("#<My Value> = #[1 + 0]", ctx, g_values));
-    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(applyAssigns(g_values, ctx));
     zassert_true(g_params.named("myvalue", v));
     zassert_within(v, 2.0, 1e-9);
     zassert_not_null(GcodeTest::evalText("G0 X#<nope>", ctx, g_values));
-    zassert_not_null(GcodeTest::evalText("G0 X#31", ctx, g_values));
-    zassert_str_equal(GcodeTest::evalText("#[#2] = 1", ctx, g_values), "bad parameter");
+    zassert_str_equal(GcodeTest::evalText("#[#2] = 1", ctx, g_values), "parameter number out of range");
     zassert_is_null(GcodeTest::evalText("#<a> = 3", ctx, g_values));
-    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(applyAssigns(g_values, ctx));
     zassert_is_null(GcodeTest::evalText("#[#<a> - 1] = 4", ctx, g_values));
-    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
-    zassert_is_null(g_params.numbered(2, v));
+    zassert_is_null(applyAssigns(g_values, ctx));
+    zassert_is_null(g_params.numbered(2, v, known));
     zassert_within(v, 4.0, 1e-9);
     zassert_is_null(GcodeTest::evalText("#5061 = 1", ctx, g_values));
-    zassert_not_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(applyAssigns(g_values, ctx));
 }
 
 ZTEST(gcode_ngc, test_source_in_program_units)
@@ -252,7 +254,7 @@ ZTEST(gcode_ngc, test_source_in_program_units)
     zassert_is_null(GcodeTest::evalText("G1 F#<_probe_feed>", ctx, g_values));
     zassert_within(g_values.words.words[1].value, 30.0 / 25.4, 1e-9);
     zassert_is_null(GcodeTest::evalText("#<_probe_feed> = 1", ctx, g_values));
-    zassert_not_null(applyAssigns(g_values, g_params, &source));
+    zassert_not_null(applyAssigns(g_values, ctx));
 }
 
 ZTEST(gcode_ngc, test_comments)
@@ -580,7 +582,8 @@ namespace
         Ast &ast = parsed(text, parseFailure, line);
         zassert_is_null(parseFailure);
         g_params.clear();
-        g_params.setNumbered(1, 2.5);
+        bool known;
+        g_params.setNumbered(1, 2.5, known);
         program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, false, &prints}, ast, 0, 0);
         Program::Status status;
         while ((status = program.next(sink, 1000)) == Program::Status::Steps) {
@@ -598,12 +601,12 @@ ZTEST(gcode_ngc, test_print_formats_supported_parameters)
     zassert_str_equal(prints.last, "a 2.500000");
 }
 
-ZTEST(gcode_ngc, test_print_unsupported_parameter_is_job_error)
+ZTEST(gcode_ngc, test_print_out_of_range_parameter_is_job_error)
 {
     Prints prints;
     const char *error = nullptr;
-    zassert_equal(runPrint("(PRINT, x #5241)\n", prints, error), Program::Status::Error);
-    zassert_str_equal(error, "unsupported parameter");
+    zassert_equal(runPrint("(PRINT, x #5602)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(error, "parameter number out of range");
     zassert_str_equal(prints.last, "");
 }
 
@@ -672,7 +675,7 @@ ZTEST(gcode_ngc, test_spaces_have_no_meaning)
     zassert_within(g_values.words.words[2].value, -3.0, 1e-9);
     zassert_within(g_values.words.words[3].value, 100.0, 1e-9);
     zassert_is_null(GcodeTest::evalText("#<My  Long Name> = [1 2 + 3]", ctx, g_values));
-    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(applyAssigns(g_values, ctx));
     zassert_within(namedValue("mylongname"), 15.0, 1e-9);
 }
 
@@ -1368,4 +1371,587 @@ ZTEST(gcode_ngc, test_forward_sub_does_not_ask_the_routines_again)
     zassert_is_null(run("o<f> call [1]\no<f> call [2]\no<f> call [3]\nM2\no<f> sub\nG0 X#1\no<f> endsub\n", sink, nullptr, &routines));
     zassert_equal(sink.count, 4);
     zassert_equal(routines.finds, 1);
+}
+
+namespace
+{
+    struct Session
+    {
+        GcodeTest::LiveParams live;
+        Program program;
+        Collect sink;
+        WcsState wcs = {};
+        bool unknown = false;
+
+        // On the live parameters, or on dry (no storage) in a dry run.
+        const char *run(const char *text, Params *dry = nullptr, int32_t zDu = 0, int32_t xDu = 0)
+        {
+            const char *error;
+            uint32_t line;
+            Ast &ast = parsed(text, error, line);
+            if (error) {
+                return error;
+            }
+            Params *params = dry ? dry : &live;
+            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr}, ast, zDu, xDu, wcs);
+            while (true) {
+                Program::Status status = program.next(sink, 1000);
+                unknown = program.unknown();
+                if (status == Program::Status::Error) {
+                    return program.error();
+                }
+                if (status == Program::Status::End) {
+                    return nullptr;
+                }
+            }
+        }
+
+        double cell(int32_t n)
+        {
+            double v;
+            bool known;
+            zassert_is_null(live.numbered(n, v, known));
+            zassert_true(known);
+            return v;
+        }
+
+        double named(const char *name)
+        {
+            double v = NAN;
+            zassert_true(live.named(name, v), "%s", name);
+            return v;
+        }
+    };
+}
+
+ZTEST(gcode_ngc, test_numbers_are_global_zero_and_survive_programs)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#<a> = #31 #<b> = #5000 #<c> = #5001 #<d> = #5601\n#31 = 7 #5000 = 8 #5001 = 9 #5601 = 10\nM2\n"));
+    zassert_within(s.named("a"), 0.0, 1e-9);
+    zassert_within(s.named("b"), 0.0, 1e-9);
+    zassert_within(s.named("c"), 0.0, 1e-9);
+    zassert_within(s.named("d"), 0.0, 1e-9);
+    zassert_is_null(s.run("#<a> = [#31 + #5000 + #5001 + #5601]\n"));
+    zassert_within(s.named("a"), 34.0, 1e-9);
+    zassert_is_null(s.run("o<f> sub\n#31 = [#31 + 1]\no<f> endsub\no<f> call\no<f> call\n"));
+    zassert_within(s.cell(31), 9.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_number_range_and_tolerance)
+{
+    static Session s;
+    s.live.clear();
+    zassert_str_equal(s.run("#<a> = #0\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#<a> = #5602\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#<a> = #[-1]\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#5602 = 1\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#0 = 1\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#[-3] = 1\n"), "parameter number out of range");
+    zassert_str_equal(s.run("#[31.0002] = 1\n"), "bad parameter");
+    zassert_str_equal(s.run("#<a> = #[31.0002]\n"), "bad parameter");
+    zassert_is_null(s.run("#[31.00005] = 5\n"));
+    zassert_within(s.cell(31), 5.0, 1e-9);
+    zassert_is_null(s.run("#[31.99995] = 6\n"));
+    zassert_within(s.cell(32), 6.0, 1e-9);
+    zassert_is_null(s.run("#<a> = #[32.00005] #<b> = #[31.99995]\n"));
+    zassert_within(s.named("a"), 6.0, 1e-9);
+    zassert_within(s.named("b"), 6.0, 1e-9);
+    zassert_is_null(s.run("#5601 = 4\n#<a> = #5601\n"));
+    zassert_within(s.named("a"), 4.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_read_only_numbers)
+{
+    static Session s;
+    s.live.clear();
+    for (int32_t n : {5021, 5029, 5400, 5401, 5413, 5420, 5428}) {
+        char text[32];
+        snprintf(text, sizeof(text), "#%d = 1\n", (int)n);
+        zassert_str_equal(s.run(text), "read-only parameter", "%d", (int)n);
+    }
+    for (int32_t n : {5020, 5030, 5061, 5063, 5070, 5071, 5081, 5399, 5414, 5419, 5429, 5599, 5600, 5601}) {
+        char text[32];
+        snprintf(text, sizeof(text), "#%d = 3\n", (int)n);
+        zassert_is_null(s.run(text), "%d", (int)n);
+        zassert_within(s.cell(n), 3.0, 1e-9);
+    }
+    zassert_str_equal(s.run("#[5000 + 21] = 1\n"), "read-only parameter");
+}
+
+ZTEST(gcode_ngc, test_state_numbers_read)
+{
+    static Session s;
+    s.live.clear();
+    s.wcs.offsetDu[0][0] = mm(5);
+    s.wcs.offsetDu[0][1] = mm(2);
+    s.wcs.appliedDu[0] = mm(5);
+    s.wcs.appliedDu[1] = mm(2);
+    zassert_is_null(s.run("G90 G0 X3 Z-4\n#<ax> = #5021 #<ay> = #5022 #<az> = #5023 #<rx> = #5420 #<rz> = #5422 #<rw> = #5428 #<t> = #5400 "
+                          "#<t2> = #5413\n",
+                          nullptr, 0, 0));
+    zassert_within(s.named("ax"), 5.0, 1e-9);
+    zassert_within(s.named("ay"), 0.0, 1e-9);
+    zassert_within(s.named("az"), 1.0, 1e-9);
+    zassert_within(s.named("rx"), 3.0, 1e-9);
+    zassert_within(s.named("rz"), -4.0, 1e-9);
+    zassert_within(s.named("rw"), 0.0, 1e-9);
+    zassert_within(s.named("t"), 0.0, 1e-9);
+    zassert_within(s.named("t2"), 0.0, 1e-9);
+    zassert_is_null(s.run("G20 G0 X1 Z1\n#<rx> = #5420 #<ax> = #5021\n"));
+    zassert_within(s.named("rx"), 1.0, 1e-9);
+    zassert_within(s.named("ax"), 1.0 + 2.0 / 25.4, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_predefined_names)
+{
+    static Session s;
+    s.live.clear();
+    s.wcs.offsetDu[0][0] = mm(5);
+    s.wcs.offsetDu[0][1] = mm(2);
+    s.wcs.appliedDu[0] = mm(5);
+    s.wcs.appliedDu[1] = mm(2);
+    const char *failure = s.run("#<m0> = #<_motion_mode> #<p0> = #<_plane> #<c0> = #<_coord_system> #<f0> = #<_feed>\n"
+                                "G21 G90 G18 G0 X3 Z-4\n"
+                                "#<x> = #<_x> #<z> = #<_z> #<ax> = #<_abs_x> #<az> = #<_abs_z>\n"
+                                "#<met> = #<_metric> #<imp> = #<_imperial>\n"
+                                "#<abs> = #<_absolute> #<inc> = #<_incremental>\n"
+                                "#<m1> = #<_motion_mode> #<p1> = #<_plane>\n"
+                                "G1 F100\n#<f1> = #<_feed> #<m2> = #<_motion_mode>\n"
+                                "G91\n#<abs2> = #<_absolute> #<inc2> = #<_incremental>\n"
+                                "G20\n#<met2> = #<_metric> #<imp2> = #<_imperial> #<f2> = #<_feed>\n"
+                                "#<upm> = #<_units_per_minute> #<upr> = #<_units_per_rev>\n"
+                                "#<ld> = #<_lathe_diameter_mode> #<lr> = #<_lathe_radius_mode>\n"
+                                "#<rpm> = #<_rpm> #<on> = #<_spindle_on> #<fo> = #<_feed_override>\n");
+    zassert_is_null(failure, "%s", failure);
+    zassert_within(s.named("m0"), 800.0, 1e-9);
+    zassert_within(s.named("p0"), 170.0, 1e-9);
+    zassert_within(s.named("c0"), 540.0, 1e-9);
+    zassert_within(s.named("f0"), 0.0, 1e-9);
+    zassert_within(s.named("x"), 3.0, 1e-9);
+    zassert_within(s.named("z"), -4.0, 1e-9);
+    zassert_within(s.named("ax"), 5.0, 1e-9);
+    zassert_within(s.named("az"), 1.0, 1e-9);
+    zassert_within(s.named("met"), 1.0, 1e-9);
+    zassert_within(s.named("imp"), 0.0, 1e-9);
+    zassert_within(s.named("abs"), 1.0, 1e-9);
+    zassert_within(s.named("inc"), 0.0, 1e-9);
+    zassert_within(s.named("m1"), 0.0, 1e-9);
+    zassert_within(s.named("p1"), 180.0, 1e-9);
+    zassert_within(s.named("f1"), 100.0, 1e-9);
+    zassert_within(s.named("m2"), 10.0, 1e-9);
+    zassert_within(s.named("abs2"), 0.0, 1e-9);
+    zassert_within(s.named("inc2"), 1.0, 1e-9);
+    zassert_within(s.named("met2"), 0.0, 1e-9);
+    zassert_within(s.named("imp2"), 1.0, 1e-9);
+    zassert_within(s.named("f2"), 100.0 / 25.4, 1e-9);
+    zassert_within(s.named("upm"), 1.0, 1e-9);
+    zassert_within(s.named("upr"), 0.0, 1e-9);
+    zassert_within(s.named("ld"), 0.0, 1e-9);
+    zassert_within(s.named("lr"), 1.0, 1e-9);
+    zassert_within(s.named("rpm"), 0.0, 1e-9);
+    zassert_within(s.named("on"), 0.0, 1e-9);
+    zassert_within(s.named("fo"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_predefined_motion_mode_codes)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("G33 X1 K1\n#<a> = #<_motion_mode>\nG0 X0\n#<b> = #<_motion_mode>\n"));
+    zassert_within(s.named("a"), 330.0, 1e-9);
+    zassert_within(s.named("b"), 0.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_predefined_line_and_call_level)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#<l1> = #<_line>\no<f> sub\n#<l2> = #<_line> #<lv> = #<_call_level>\no<f> endsub\no<f> call\n#<lv0> = #<_call_level>\n"
+                          "#<v> = #<_value> #<r> = #<_value_returned>\n"));
+    zassert_within(s.named("l1"), 1.0, 1e-9);
+    zassert_within(s.named("lv0"), 0.0, 1e-9);
+    zassert_within(s.named("v"), 0.0, 1e-9);
+    zassert_within(s.named("r"), 0.0, 1e-9);
+    zassert_is_null(s.run("o<f> sub\nG0 X[#<_call_level>]\no<f> endsub\no<f> call\n"));
+    zassert_equal(s.sink.steps[s.sink.count - 1].xDu, mm(1));
+}
+
+ZTEST(gcode_ngc, test_predefined_names_are_refused_when_written)
+{
+    static Session s;
+    s.live.clear();
+    for (const char *name : {"_x", "_z", "_abs_x", "_abs_z", "_metric", "_imperial", "_absolute", "_incremental", "_feed", "_rpm", "_spindle_on",
+                             "_motion_mode", "_plane", "_coord_system", "_units_per_minute", "_units_per_rev", "_lathe_diameter_mode",
+                             "_lathe_radius_mode", "_line", "_call_level", "_value", "_value_returned", "_feed_override", "_probe_motor", "_spindle_at_speed", "_y",
+                             "_a", "_ccomp", "_mist", "_flood", "_spindle_cw", "_current_tool", "_task", "_remap_level"}) {
+        zassert_true(isPredefinedName(name), "%s", name);
+        char text[48];
+        snprintf(text, sizeof(text), "#<%s> = 1\n", name);
+        zassert_str_equal(s.run(text), "read-only parameter", "%s", name);
+    }
+    zassert_false(isPredefinedName("_probe_feed"));
+    zassert_false(isPredefinedName("_xx"));
+    zassert_is_null(s.run("#<_mine> = 1\n"));
+}
+
+ZTEST(gcode_ngc, test_constant_linuxcnc_names)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#<a> = #<_y> #<b> = #<_mist> #<c> = #<_vmajor>\n"));
+    for (const char *name : {"a", "b", "c"}) {
+        zassert_within(s.named(name), 0.0, 1e-9);
+    }
+    zassert_is_null(s.run("#<a> = #<_ccomp> #<b> = #<_metric_machine> #<c> = #<_spindle_rpm_mode>\n"
+                          "#<d> = #<_speed_override> #<e> = #<_task> #<f> = #<_retract_r_plane>\n"));
+    zassert_within(s.named("a"), 400.0, 1e-9);
+    for (const char *name : {"b", "c", "d", "e", "f"}) {
+        zassert_within(s.named(name), 1.0, 1e-9);
+    }
+    zassert_is_null(s.run("#<a> = EXISTS[#<_x>] #<b> = EXISTS[#<_y>] #<c> = EXISTS[#<_rpm>] #<d> = EXISTS[#<_task>] #<e> = EXISTS[#<_zz>]\n"));
+    zassert_within(s.named("a"), 1.0, 1e-9);
+    zassert_within(s.named("b"), 1.0, 1e-9);
+    zassert_within(s.named("c"), 1.0, 1e-9);
+    zassert_within(s.named("d"), 1.0, 1e-9);
+    zassert_within(s.named("e"), 0.0, 1e-9);
+    zassert_str_equal(s.run("#<_mist> = 1\n"), "read-only parameter");
+    static Params dry;
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #<_y>\nG0 X1\n", &dry));
+    zassert_false(s.unknown);
+}
+
+ZTEST(gcode_ngc, test_work_offset_numbers_are_interpreter_state_and_steps)
+{
+    static Session s;
+    s.live.clear();
+    s.wcs.offsetDu[0][0] = mm(3);
+    s.wcs.offsetDu[0][1] = mm(2);
+    s.wcs.appliedDu[0] = mm(3);
+    s.wcs.appliedDu[1] = mm(2);
+    s.wcs.offsetDu[1][1] = mm(7);
+    zassert_is_null(s.run("#<z54> = #5223 #<x54> = #5221 #<x55> = #5241 #<y54> = #5222 #<z55> = #5243\n"));
+    zassert_within(s.named("z54"), 3.0, 1e-9);
+    zassert_within(s.named("x54"), 2.0, 1e-9);
+    zassert_within(s.named("x55"), 7.0, 1e-9);
+    zassert_within(s.named("y54"), 0.0, 1e-9);
+    zassert_within(s.named("z55"), 0.0, 1e-9);
+    zassert_equal(s.sink.count, 0);
+    s.sink.count = 0;
+    zassert_is_null(s.run("#5321 = 1.5 #5323 = 2\n#<a> = #5321\n"));
+    zassert_equal(s.sink.count, 1);
+    zassert_equal(s.sink.steps[0].kind, StepKind::SetOffset);
+    zassert_equal(s.sink.steps[0].wcs, 5);
+    zassert_equal(s.sink.steps[0].axes, AXIS_X | AXIS_Z);
+    zassert_equal(s.sink.steps[0].xDu, mm(1) + mm(1) / 2);
+    zassert_equal(s.sink.steps[0].zDu, mm(2));
+    zassert_within(s.named("a"), 1.5, 1e-9);
+    zassert_false(s.live.takePersistentDirty());
+    s.sink.count = 0;
+    zassert_is_null(s.run("#5261 = 1 #<a> = #5263\n"));
+    zassert_equal(s.sink.steps[0].xDu, DU_PER_MM);
+    zassert_equal(s.sink.steps[0].axes, AXIS_X);
+    zassert_str_equal(s.run("#5221 = 1000000\n"), "value out of range");
+}
+
+ZTEST(gcode_ngc, test_work_offset_applies_when_the_system_is_selected)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#5221 = 10\n#<x0> = #<_x>\nG54\n#<x1> = #<_x>\nG55\n#<x2> = #<_x>\nG54\n#<x3> = #<_x>\n#<a> = #<_abs_x>\n"));
+    zassert_within(s.named("x0"), 0.0, 1e-9);
+    zassert_within(s.named("x1"), 0.0, 1e-9);
+    zassert_within(s.named("x2"), 0.0, 1e-9);
+    zassert_within(s.named("x3"), -10.0, 1e-9);
+    zassert_within(s.named("a"), 0.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_work_offset_write_before_and_after_the_select_in_a_program)
+{
+    static Session s;
+    s.live.clear();
+    s.sink.count = 0;
+    zassert_is_null(s.run("G55\n#5241 = 7\n#<x> = #<_x> #<a> = #<_abs_x>\n"));
+    zassert_within(s.named("x"), 0.0, 1e-9);
+    zassert_equal(s.sink.steps[0].kind, StepKind::SelectWcs);
+    zassert_equal(s.sink.steps[1].kind, StepKind::SetOffset);
+    zassert_equal(s.sink.steps[1].wcs, 1);
+    s.sink.count = 0;
+    zassert_is_null(s.run("#5241 = 7 G55\n#<x> = #<_x>\n"));
+    zassert_equal(s.sink.steps[0].kind, StepKind::SetOffset);
+    zassert_equal(s.sink.steps[1].kind, StepKind::SelectWcs);
+    zassert_equal(s.sink.steps[1].xDu, -mm(7));
+    zassert_within(s.named("x"), -7.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_g10_then_select_uses_the_new_offset_in_a_program)
+{
+    static Session s;
+    s.live.clear();
+    s.sink.count = 0;
+    zassert_is_null(s.run("G10 L20 P2 X0\nG55\n#<x> = #<_x> #<a> = #<_abs_x>\n", nullptr, 0, mm(5)));
+    zassert_within(s.named("x"), 0.0, 1e-9);
+    zassert_within(s.named("a"), 5.0, 1e-9);
+    zassert_is_null(s.run("G10 L20 P2 X0 #5241 = 3\n#<a> = #5241\n", nullptr, 0, mm(5)));
+    zassert_within(s.named("a"), 5.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_a_line_with_the_most_assignments_and_words_fits)
+{
+    static Session s;
+    s.live.clear();
+    s.sink.count = 0;
+    s.sink.total = 0;
+    zassert_is_null(s.run("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M0\n"));
+    zassert_equal(s.sink.total, LINE_STEPS_MAX);
+    zassert_equal(s.sink.count, LINE_STEPS_MAX);
+}
+
+ZTEST(gcode_ngc, test_selecting_a_system_sets_5220_and_a_write_selects_none)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("G55\n#<a> = #5220 #<c> = #<_coord_system>\nG54\n#<b> = #5220\n#5220 = 4\n#<d> = #5220 #<e> = #<_coord_system>\n"));
+    zassert_within(s.named("a"), 2.0, 1e-9);
+    zassert_within(s.named("c"), 550.0, 1e-9);
+    zassert_within(s.named("b"), 1.0, 1e-9);
+    zassert_within(s.named("d"), 4.0, 1e-9);
+    zassert_within(s.named("e"), 540.0, 1e-9);
+    zassert_true(s.live.takePersistentDirty());
+    zassert_is_null(s.run("G54\n"));
+    zassert_false(s.live.takePersistentDirty());
+    zassert_is_null(s.run("G55\n"));
+    zassert_true(s.live.takePersistentDirty());
+}
+
+ZTEST(gcode_ngc, test_a_refused_select_leaves_5220)
+{
+    static Session s;
+    s.live.clear();
+    s.wcs.sensors = false;
+    s.live.takePersistentDirty();
+    zassert_str_equal(s.run("G55\n"), "G54 only without home switches");
+    zassert_str_equal(s.run("G10 L20 P2 X0\n"), "G54 only without home switches");
+    zassert_str_equal(s.run("#5241 = 1\n"), "G54 only without home switches");
+    zassert_str_equal(s.run("G0 X1 G58\n"), "G54 only without home switches");
+    zassert_equal(s.sink.count, 0);
+    zassert_within(s.cell(5220), 0.0, 1e-9);
+    zassert_false(s.live.takePersistentDirty());
+    zassert_is_null(s.run("G54 G10 L20 P1 X0 #5221 = 1\n"));
+    s.wcs.sensors = true;
+}
+
+ZTEST(gcode_ngc, test_only_the_numbers_of_linuxcnc_are_persistent)
+{
+    static Session s;
+    s.live.clear();
+    zassert_false(s.live.takePersistentDirty());
+    zassert_is_null(s.run("#31 = 1 #5160 = 1 #5170 = 1 #5190 = 1 #5209 = 1\n#5231 = 1 #5240 = 1 #5251 = 1 #5391 = 1\n"));
+    zassert_false(s.live.takePersistentDirty());
+    for (int32_t n : {5161, 5169, 5181, 5189, 5210, 5219, 5220, 5222, 5230, 5242, 5250, 5342, 5381, 5390}) {
+        char text[32];
+        snprintf(text, sizeof(text), "#%d = 2\n", (int)n);
+        zassert_is_null(s.run(text));
+        zassert_true(s.live.takePersistentDirty(), "%d", (int)n);
+        zassert_false(s.live.takePersistentDirty());
+    }
+    zassert_equal(PERSIST_COUNT, 119);
+    for (size_t i = 0; i < PERSIST_COUNT; i++) {
+        zassert_true(isPersistentNumber(persistentNumber(i)), "%d", (int)i);
+        zassert_equal(i ? persistentNumber(i) > persistentNumber(i - 1) : true, true);
+    }
+    zassert_equal(persistentNumber(0), 5161);
+    zassert_equal(persistentNumber(28), 5220);
+    zassert_equal(persistentNumber(29), 5221);
+    zassert_equal(persistentNumber(PERSIST_COUNT - 1), 5390);
+}
+
+ZTEST(gcode_ngc, test_persistent_numbers_round_trip_without_the_work_offsets)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#5161 = 1.5 #5222 = 2 #5220 = 3 #5221 = 4 #5223 = 5 #5242 = 6 #5390 = 7 #31 = 8\n"));
+    double saved[PERSIST_COUNT];
+    s.live.savePersistent(saved);
+    zassert_within(saved[0], 1.5, 1e-9);
+    zassert_within(saved[28], 3.0, 1e-9);
+    zassert_within(saved[30], 2.0, 1e-9);
+    zassert_within(saved[29], 0.0, 1e-9);
+    zassert_within(saved[31], 0.0, 1e-9);
+    zassert_within(saved[29 + 10 + 1], 6.0, 1e-9);
+    zassert_within(saved[PERSIST_COUNT - 1], 7.0, 1e-9);
+    s.live.clear();
+    s.live.loadPersistent(saved);
+    zassert_false(s.live.takePersistentDirty());
+    zassert_within(s.cell(5161), 1.5, 1e-9);
+    zassert_within(s.cell(5220), 3.0, 1e-9);
+    zassert_within(s.cell(5242), 6.0, 1e-9);
+    zassert_within(s.cell(31), 0.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_work_offsets_are_mm_whatever_the_program_units)
+{
+    static Session s;
+    s.live.clear();
+    s.sink.count = 0;
+    zassert_is_null(s.run("G20\n#5221 = 1\n#<a> = #5221\n"));
+    zassert_equal(s.sink.steps[0].xDu, mm(1));
+    zassert_within(s.named("a"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_debug_number_starts_at_one)
+{
+    static Session s;
+    s.live.clear();
+    zassert_within(s.cell(5599), 1.0, 1e-9);
+    zassert_within(s.cell(5600), 0.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_probe_results_can_be_written)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#5063 = 4 #5070 = 1\n#<a> = #5063\n"));
+    zassert_within(s.named("a"), 4.0, 1e-9);
+    s.live.setProbe(1.5, 2.5, true, 3.5);
+    zassert_within(s.cell(5063), 1.5, 1e-9);
+    zassert_within(s.cell(5061), 2.5, 1e-9);
+    zassert_within(s.cell(5070), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_dry_run_keeps_its_own_numbers)
+{
+    static Session s;
+    static Params dry;
+    s.live.clear();
+    dry.clear();
+    zassert_is_null(s.run("#100 = 5 #5161 = 6 #5221 = 3 #<g> = 1\n", &dry));
+    zassert_within(s.cell(100), 0.0, 1e-9);
+    zassert_within(s.cell(5161), 0.0, 1e-9);
+    zassert_false(s.live.takePersistentDirty());
+    zassert_false(s.unknown);
+    zassert_false(dry.live());
+    dry.clear();
+    zassert_is_null(s.run("#100 = 5\n#<a> = #100\nG0 X#<a>\n", &dry));
+    zassert_false(s.unknown);
+    zassert_equal(s.sink.steps[s.sink.count - 1].xDu, mm(5));
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #100\nG0 X1\n", &dry));
+    zassert_true(s.unknown);
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #5221\n", &dry));
+    zassert_true(s.unknown);
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #5063\n", &dry));
+    zassert_true(s.unknown);
+}
+
+ZTEST(gcode_ngc, test_dry_run_is_unknown_when_it_cannot_keep_a_value)
+{
+    static Session s;
+    static Params dry;
+    dry.clear();
+    char text[OVERLAY_MAX * 16 + 64] = "";
+    for (size_t i = 0; i < OVERLAY_MAX; i++) {
+        char one[16];
+        snprintf(one, sizeof(one), "#%d = 1\n", (int)(100 + i));
+        strcat(text, one);
+    }
+    zassert_is_null(s.run(text, &dry));
+    zassert_false(s.unknown);
+    zassert_is_null(s.run("#100 = 2 #<a> = #100\n", &dry));
+    zassert_false(s.unknown);
+    zassert_is_null(s.run("#900 = 2\nG0 X1\n", &dry));
+    zassert_true(s.unknown);
+}
+
+ZTEST(gcode_ngc, test_dry_run_state_values)
+{
+    static Session s;
+    static Params dry;
+    dry.clear();
+    zassert_is_null(s.run("G20 G91 #<a> = #<_metric> #<b> = #<_absolute> #<c> = #<_motion_mode> #<d> = #<_line>\n", &dry));
+    zassert_false(s.unknown);
+    for (const char *name : {"_x", "_z", "_abs_x", "_abs_z", "_coord_system"}) {
+        char text[48];
+        snprintf(text, sizeof(text), "#<a> = #<%s>\n", name);
+        zassert_is_null(s.run(text, &dry));
+        zassert_true(s.unknown, "%s", name);
+    }
+    for (int32_t n : {5021, 5023, 5420, 5422}) {
+        char text[48];
+        snprintf(text, sizeof(text), "#<a> = #%d\n", (int)n);
+        zassert_is_null(s.run(text, &dry));
+        zassert_true(s.unknown, "%d", (int)n);
+    }
+    zassert_is_null(s.run("#<a> = #5400 #<b> = #5022 #<c> = #5421\n", &dry));
+    zassert_false(s.unknown);
+}
+
+ZTEST(gcode_ngc, test_parameters_are_kept_over_m2)
+{
+    static Session s;
+    s.live.clear();
+    zassert_is_null(s.run("#100 = 5 #<_g> = 6\nM2\n"));
+    zassert_is_null(s.run("#<a> = #100 #<b> = #<_g>\n"));
+    zassert_within(s.named("a"), 5.0, 1e-9);
+    zassert_within(s.named("b"), 6.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_spindle_at_speed_is_one_also_in_a_dry_run)
+{
+    static Session s;
+    static Params dry;
+    s.live.clear();
+    zassert_is_null(s.run("#<a> = #<_spindle_at_speed> #<b> = EXISTS[#<_spindle_at_speed>]\n"));
+    zassert_within(s.named("a"), 1.0, 1e-9);
+    zassert_within(s.named("b"), 1.0, 1e-9);
+    zassert_str_equal(s.run("#<_spindle_at_speed> = 0\n"), "read-only parameter");
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #<_spindle_at_speed>\nG0 X1\n", &dry));
+    zassert_false(s.unknown);
+}
+
+ZTEST(gcode_ngc, test_version_parse)
+{
+    double major, minor;
+    zassert_true(parseVersion("v1.2.0", major, minor));
+    zassert_within(major, 1.2, 1e-9);
+    zassert_within(minor, 0.0, 1e-9);
+    zassert_true(parseVersion("v1.2.0-6-g77c93ba-dirty", major, minor));
+    zassert_within(major, 1.2, 1e-9);
+    zassert_within(minor, 0.0, 1e-9);
+    zassert_true(parseVersion("v1.2.3", major, minor));
+    zassert_within(major, 1.2, 1e-9);
+    zassert_within(minor, 0.3, 1e-9);
+    zassert_true(parseVersion("2.10.14", major, minor));
+    zassert_within(major, 2.1, 1e-9);
+    zassert_within(minor, 0.14, 1e-9);
+    for (const char *text : {"dev", "", "77c93ba", "77c93ba-dirty", "123456", "1.2", "v1.2.", "v1.2.3x", "v1.2.3.4", "1e5.2.3"}) {
+        zassert_false(parseVersion(text, major, minor), "%s", text);
+        zassert_within(major, 0.0, 1e-9);
+        zassert_within(minor, 0.0, 1e-9);
+    }
+}
+
+ZTEST(gcode_ngc, test_version_names)
+{
+    static Session s;
+    static Params dry;
+    s.live.clear();
+    setVersion("v1.2.3-4-gabc");
+    zassert_is_null(s.run("#<a> = #<_vmajor> #<b> = #<_vminor> #<c> = EXISTS[#<_vmajor>]\n"));
+    zassert_within(s.named("a"), 1.2, 1e-9);
+    zassert_within(s.named("b"), 0.3, 1e-9);
+    zassert_within(s.named("c"), 1.0, 1e-9);
+    zassert_str_equal(s.run("#<_vminor> = 1\n"), "read-only parameter");
+    dry.clear();
+    zassert_is_null(s.run("#<a> = #<_vmajor>\nG0 X1\n", &dry));
+    zassert_false(s.unknown);
+    setVersion("77c93ba");
+    zassert_is_null(s.run("#<a> = #<_vmajor> #<b> = #<_vminor>\n"));
+    zassert_within(s.named("a"), 0.0, 1e-9);
+    zassert_within(s.named("b"), 0.0, 1e-9);
 }

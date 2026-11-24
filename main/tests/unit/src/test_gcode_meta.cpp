@@ -18,6 +18,7 @@
 #include <zephyr/ztest.h>
 #include <string.h>
 #include "GcodeMeta.hpp"
+#include "GcodeDialects.hpp"
 #include "GcodeLathecode.hpp"
 
 using namespace GcodeMeta;
@@ -242,4 +243,44 @@ ZTEST(gcode_meta, test_has_x_word)
     zassert_false(has("o<xprobe> call [1]"));
     zassert_false(has("M3 S100\nEXIT"));
     zassert_true(has("(note)\nG0 X1"));
+}
+
+ZTEST(gcode_meta, test_validate_numbered_parameters)
+{
+    const char *unknownRead = "#<a> = #100\nG0 X1\nM2\n";
+    ValidateResult r = validate(unknownRead, strlen(unknownRead), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_false(r.stepsKnown);
+    const char *known = "#100 = 1\n#<a> = #100\nG0 X#<a>\nM2\n";
+    r = validate(known, strlen(known), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_true(r.stepsKnown);
+    zassert_equal(r.steps, 1);
+    const char *range = "#5602 = 1\nG0 X1\nM2\n";
+    r = validate(range, strlen(range), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "parameter number out of range");
+    zassert_equal(r.line, 1);
+    const char *readOnly = "G0 X1\n#5420 = 1\nM2\n";
+    r = validate(readOnly, strlen(readOnly), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "read-only parameter");
+    zassert_equal(r.line, 2);
+    const char *predefined = "#<_x> = 1\nG0 X1\nM2\n";
+    r = validate(predefined, strlen(predefined), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "read-only parameter");
+}
+
+ZTEST(gcode_meta, test_validate_state_values)
+{
+    const char *modal = "G20\no1 if [#<_imperial>]\nG0 X1\no1 endif\nM2\n";
+    ValidateResult r = validate(modal, strlen(modal), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_true(r.stepsKnown);
+    zassert_equal(r.steps, 1);
+    const char *position = "G0 X1\no1 if [#<_x> GT 0]\nG0 X2\no1 endif\nM2\n";
+    r = validate(position, strlen(position), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_false(r.stepsKnown);
 }

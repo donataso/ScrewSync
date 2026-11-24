@@ -18,13 +18,24 @@
 #ifndef GcodeParams_h
 #define GcodeParams_h
 
+#include "GcodeCore.hpp"
 #include <stddef.h>
 #include <stdint.h>
 
-// NGC parameters: #1-#30 per call level, named #<x> per call level, named
-// #<_x> global, #5061-#5070 probe results. No Zephyr dependency; no heap.
+// NGC parameters: #1-#30 per call level, #31-#5601 global, named #<x> per
+// call level, named #<_x> global. No Zephyr dependency; no heap.
 namespace Gcode
 {
+    class Interpreter;
+
+    constexpr int32_t NUMBER_MAX = 5601;
+    constexpr int32_t CELL_FIRST = 31;
+    constexpr size_t CELL_COUNT = NUMBER_MAX - CELL_FIRST + 1;
+    constexpr size_t PERSIST_COUNT = 29 + 9 * 10;
+    constexpr int32_t ACTIVE_WCS_NUMBER = 5220;
+    constexpr int32_t DEBUG_NUMBER = 5599;
+    constexpr size_t OVERLAY_MAX = 32;
+
     constexpr size_t LABEL_MAX = 31;
     constexpr size_t MESSAGE_MAX = 63;
     constexpr size_t LOCAL_COUNT = 30;
@@ -36,6 +47,17 @@ namespace Gcode
     constexpr const char *PROBE_MOTOR = "_probe_motor";
     constexpr const char *RETURN_VALUE = "_value";
     constexpr const char *RETURN_RETURNED = "_value_returned";
+
+    bool isReadOnlyNumber(int32_t n);
+
+    bool wcsNumber(int32_t n, size_t &system, uint8_t &axis);
+
+    bool isPredefinedName(const char *name);
+
+    // The numbers that LinuxCNC saves, in order. The offsets of the work
+    // systems that Wcs saves are among them.
+    int32_t persistentNumber(size_t index);
+    bool isPersistentNumber(int32_t n);
 
     // Predefined read-only "_" parameters (settings, live inputs).
     struct ParamSource
@@ -50,15 +72,30 @@ namespace Gcode
     class Params
     {
     public:
+        // nullptr cells: a dry run, which knows only the values it writes.
+        void attach(double *cells);
+        bool live() const
+        {
+            return cells_ != nullptr;
+        }
+        // Values of persistentNumber(i); the offsets of work systems are 0 and
+        // are not loaded.
+        void savePersistent(double *out) const;
+        void loadPersistent(const double *in);
+        bool takePersistentDirty();
         void clear();
         // Back to the main level; its values stay.
         void resetCalls();
         bool enter(const double *args, size_t count);
         void leave();
+        size_t depth() const
+        {
+            return depth_;
+        }
 
-        // nullptr on success, else the reason.
-        const char *numbered(int32_t n, double &value) const;
-        const char *setNumbered(int32_t n, double value);
+        // nullptr on success, else the reason. known: false if a dry run has no value.
+        const char *numbered(int32_t n, double &value, bool &known) const;
+        const char *setNumbered(int32_t n, double value, bool &known);
         bool named(const char *name, double &value) const;
         const char *setNamed(const char *name, double value);
         // Program units, work coordinates; motor: the probed axis's motor
@@ -78,10 +115,22 @@ namespace Gcode
         const Named *find(const char *name, uint8_t level) const;
         uint8_t levelOf(const char *name) const;
 
+        struct Overlay
+        {
+            int32_t number;
+            double value;
+        };
+        Overlay *findOverlay(int32_t n);
+        const Overlay *findOverlay(int32_t n) const;
+        void resetCells();
+
         double locals_[CALL_DEPTH + 1][LOCAL_COUNT];
         Named named_[NAMED_MAX];
         size_t namedCount_ = 0;
-        double probe_[PROBE_LAST - PROBE_FIRST + 1];
+        double *cells_ = nullptr;
+        Overlay overlay_[OVERLAY_MAX];
+        size_t overlayCount_ = 0;
+        bool persistentDirty_ = false;
         double probeMotor_ = 0;
         double returnValue_ = 0;
         bool valueReturned_ = false;
@@ -96,6 +145,8 @@ namespace Gcode
         bool definingSub = false; // an undefined named parameter reads as 0
         bool dryRun = false; // a probe result, live or undefined value sets unknown
         bool unknown = false;
+        Interpreter *interp = nullptr; // modal state and positions
+        uint32_t line = 0;
     };
 }
 

@@ -91,6 +91,8 @@ namespace Gcode
             work.begin(interp_.zDu(), interp_.xDu());
         }
         Context ctx{params_, source_, work.unitScaleDu()};
+        ctx.interp = &work;
+        ctx.line = lineNo_ + 1;
         g_lineAst.init(g_lineMem, sizeof(g_lineMem));
         const char *err = parseLine(text, strlen(text), g_lineAst);
         if (err) {
@@ -120,6 +122,10 @@ namespace Gcode
         }
         Buffer buf;
         ++lineNo_;
+        err = applyOffsetAssigns(g_values, ctx, buf, lineNo_);
+        if (err) {
+            return err;
+        }
         if (g_values.words.count) {
             err = dialect_->translate(g_values.words);
             if (!err) {
@@ -137,9 +143,13 @@ namespace Gcode
         if (stepCount > room) {
             return "queue full";
         }
-        err = applyAssigns(g_values, *params_, source_);
+        err = applyAssigns(g_values, ctx);
         if (err) {
             return err;
+        }
+        if (work.wcs().active != interp_.wcs().active) {
+            bool known = true;
+            params_->setNumbered(ACTIVE_WCS_NUMBER, work.wcs().active + 1, known);
         }
         if (printLine) {
             printer_->print(printText);

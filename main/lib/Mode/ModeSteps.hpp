@@ -34,7 +34,7 @@ namespace Mode::Detail
 {
     bool isMotion(Gcode::StepKind kind);
 
-    // SetPosition, SelectWcs. The reason if refused, else nullptr.
+    // SetPosition, SetOffset, SelectWcs. The reason if refused, else nullptr.
     const char *applyMachineStep(const Gcode::Step &s);
 
     Gcode::WcsState wcsState();
@@ -42,8 +42,11 @@ namespace Mode::Detail
     // The probe interrupt halts no axis after this.
     void probeDisarm();
 
-    // NGC parameters, shared by MDI and jobs; kept until reboot.
+    // NGC parameters, shared by MDI and jobs. The persistent ones are saved.
     Gcode::Params &params();
+    void paramsBegin();
+    // Writes flash, which stalls the steps: only when nothing moves.
+    void paramsSave();
     // Settings as #<_name>, and #<_probe_contact>.
     Gcode::ParamSource &paramSource();
 

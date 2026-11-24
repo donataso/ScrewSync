@@ -31,7 +31,7 @@ namespace
 {
     const char *tokenize(const char *text, Words &out)
     {
-        static Params params;
+        static GcodeTest::LiveParams params;
         static LineValues values;
         Context ctx{&params, nullptr, DU_PER_MM};
         const char *err = GcodeTest::evalText(text, ctx, values);
@@ -212,6 +212,8 @@ namespace
             return "end";
         case StepKind::SetPosition:
             return "set-position";
+        case StepKind::SetOffset:
+            return "set-offset";
         case StepKind::SelectWcs:
             return "select-wcs";
         case StepKind::Probe:
@@ -358,7 +360,7 @@ namespace
         }
         static uint8_t mem[128 * 1024];
         static Ast ast;
-        static Params params;
+        static GcodeTest::LiveParams params;
         static Program program;
         ast.init(mem, sizeof(mem));
         params.clear();

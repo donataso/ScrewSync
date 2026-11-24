@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "GcodeInterpreter.hpp"
+#include "WcsRules.hpp"
 #include <math.h>
 
 namespace
@@ -76,6 +77,25 @@ namespace
 
 namespace Gcode
 {
+    double Interpreter::storedOffset(size_t system, uint8_t axis) const
+    {
+        return (double)wcs_.offsetDu[system][axis == AXIS_Z ? 0 : 1] / DU_PER_MM;
+    }
+
+    const char *Interpreter::setStoredOffset(size_t system, uint8_t axis, double value)
+    {
+        const char *refusal = Wcs::refusal(system, wcs_.sensors);
+        int32_t du;
+        if (refusal) {
+            return refusal;
+        }
+        if (!scaledValueToDu(value, DU_PER_MM, du)) {
+            return "value out of range";
+        }
+        wcs_.offsetDu[system][axis == AXIS_Z ? 0 : 1] = du;
+        return nullptr;
+    }
+
     void Interpreter::begin(int32_t startZDu, int32_t startXDu, Motion motion)
     {
         motion_ = motion;
@@ -83,6 +103,7 @@ namespace Gcode
         unitScaleDu_ = DU_PER_MM;
         feedDuPerMin_ = 0;
         feedSet_ = false;
+        plane_ = 170;
         zDu_ = startZDu;
         xDu_ = startXDu;
     }
@@ -156,8 +177,10 @@ namespace Gcode
                 case 910:
                     absolute_ = false;
                     break;
-                case 940:
                 case 180:
+                    plane_ = 180;
+                    break;
+                case 940:
                 case 80:
                     break;
                 case 530:
@@ -278,15 +301,23 @@ namespace Gcode
         uint8_t axes = (hasZ ? AXIS_Z : 0) | (hasX ? AXIS_X : 0);
 
         if (selectWcs >= 0) {
-            const int32_t *from = wcs_.offsetDu[wcs_.active];
-            const int32_t *to = wcs_.offsetDu[selectWcs];
-            int32_t newZDu, newXDu;
-            if (!fitsInt32((int64_t)zDu_ + from[0] - to[0], newZDu) || !fitsInt32((int64_t)xDu_ + from[1] - to[1], newXDu)) {
-                return "value out of range";
+            const char *refusal = Wcs::refusal((size_t)selectWcs, wcs_.sensors);
+            if (refusal) {
+                return refusal;
             }
-            wcs_.active = (uint8_t)selectWcs;
-            zDu_ = newZDu;
-            xDu_ = newXDu;
+            if ((size_t)selectWcs != wcs_.active) {
+                const int32_t *from = wcs_.appliedDu;
+                const int32_t *to = wcs_.offsetDu[selectWcs];
+                int32_t newZDu, newXDu;
+                if (!fitsInt32((int64_t)zDu_ + from[0] - to[0], newZDu) || !fitsInt32((int64_t)xDu_ + from[1] - to[1], newXDu)) {
+                    return "value out of range";
+                }
+                wcs_.active = (uint8_t)selectWcs;
+                wcs_.appliedDu[0] = to[0];
+                wcs_.appliedDu[1] = to[1];
+                zDu_ = newZDu;
+                xDu_ = newXDu;
+            }
             Step select{};
             select.line = lineNo;
             select.kind = StepKind::SelectWcs;
@@ -301,6 +332,10 @@ namespace Gcode
                 return "only G10 L20 P0-P6";
             }
             size_t system = pVal == 0 ? wcs_.active : (size_t)pVal - 1;
+            const char *refusal = Wcs::refusal(system, wcs_.sensors);
+            if (refusal) {
+                return refusal;
+            }
             if (!axes) {
                 return "G10 requires axis";
             }
@@ -312,7 +347,7 @@ namespace Gcode
                 return "value out of range";
             }
             int32_t zOffsetDu = wcs_.offsetDu[system][0], xOffsetDu = wcs_.offsetDu[system][1];
-            const int32_t *active = wcs_.offsetDu[wcs_.active];
+            const int32_t *active = wcs_.appliedDu;
             if (hasZ && !fitsInt32((int64_t)zDu_ + active[0] - newZDu, zOffsetDu)) {
                 return "value out of range";
             }
@@ -322,6 +357,8 @@ namespace Gcode
             wcs_.offsetDu[system][0] = zOffsetDu;
             wcs_.offsetDu[system][1] = xOffsetDu;
             if (system == wcs_.active) {
+                wcs_.appliedDu[0] = hasZ ? zOffsetDu : wcs_.appliedDu[0];
+                wcs_.appliedDu[1] = hasX ? xOffsetDu : wcs_.appliedDu[1];
                 zDu_ = newZDu;
                 xDu_ = newXDu;
             }
@@ -358,8 +395,8 @@ namespace Gcode
                 return "no motion mode";
             }
             int32_t newZDu = zDu_, newXDu = xDu_;
-            int32_t zShiftDu = hasG53 ? wcs_.offsetDu[wcs_.active][0] : 0;
-            int32_t xShiftDu = hasG53 ? wcs_.offsetDu[wcs_.active][1] : 0;
+            int32_t zShiftDu = hasG53 ? wcs_.appliedDu[0] : 0;
+            int32_t xShiftDu = hasG53 ? wcs_.appliedDu[1] : 0;
             if (hasZ && !axisTargetDu(zVal, zDu_, absolute_, unitScaleDu_, newZDu, zShiftDu)) {
                 return "value out of range";
             }

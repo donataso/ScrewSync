@@ -32,7 +32,7 @@ namespace Gcode
     class Mdi
     {
     public:
-        static constexpr size_t MAX_LINE_STEPS = 4;
+        static constexpr size_t MAX_LINE_STEPS = LINE_STEPS_MAX + 1;
 
         void begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer = nullptr);
         void setPosition(int32_t zDu, int32_t xDu);

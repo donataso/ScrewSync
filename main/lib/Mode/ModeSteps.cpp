@@ -24,6 +24,7 @@
 #include "Pins.hpp"
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
+#include "HomeInput.hpp"
 #include "Settings.hpp"
 #include "SettingsFields.hpp"
 #include "Wcs.hpp"
@@ -195,9 +196,12 @@ namespace Mode::Detail
         Gcode::WcsState state = {};
         state.active = (uint8_t)Wcs::active();
         for (size_t i = 0; i < Wcs::COUNT; i++) {
-            state.offsetDu[i][0] = (int32_t)Wcs::offset(i, Stepper::Axis::Z);
-            state.offsetDu[i][1] = (int32_t)Wcs::offset(i, Stepper::Axis::X);
+            state.offsetDu[i][0] = (int32_t)Wcs::stored(i, Stepper::Axis::Z);
+            state.offsetDu[i][1] = (int32_t)Wcs::stored(i, Stepper::Axis::X);
         }
+        state.appliedDu[0] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::Z);
+        state.appliedDu[1] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::X);
+        state.sensors = HomeInput::sensors();
         return state;
     }
 
@@ -212,8 +216,9 @@ namespace Mode::Detail
                 continue;
             }
             int32_t value = isZ ? s.zDu : s.xDu;
-            if (s.kind == Gcode::StepKind::SetPosition) {
-                const char *refusal = Wcs::setPosition(s.wcs, axis, value);
+            if (s.kind == Gcode::StepKind::SetPosition || s.kind == Gcode::StepKind::SetOffset) {
+                const char *refusal = s.kind == Gcode::StepKind::SetPosition ? Wcs::setPosition(s.wcs, axis, value)
+                                                                             : Wcs::setStored(s.wcs, axis, value);
                 if (refusal) {
                     return refusal;
                 }

@@ -122,8 +122,10 @@ replies; see `docs/screen.md`.
 - `G10 L20 P<n> Z… X…`: the current position reads the given values in
   system n (X is radius). P0 is the active system, P1–P6 are G54–G59.
   Also in programs.
-- `G54`–`G59` select the work coordinate system. G54 is active at boot.
-  Selecting is allowed at any time. Also in programs.
+- `G54`–`G59` select the work coordinate system.
+  Selecting is allowed at any time. Also in programs. The active system is
+  saved with the parameters: with home switches it is active at boot,
+  otherwise G54.
 - `G53 G0|G1 Z… X…`: a move in machine coordinates. It is not modal and
   needs G90. Also in programs.
 - With home switches, the offsets of all systems are saved. Without, only
@@ -145,24 +147,48 @@ replies; see `docs/screen.md`.
 - LinuxCNC NGC syntax in MDI, programs and routines:
   - `#1`–`#30`: local to each call level; a call sets them from its
     arguments. `#<name>`: local to the call level. `#<_name>`: global.
+  - Numbered parameters as in LinuxCNC, for the Z and X axes. `#31` and up
+    are global: 0 until set, shared by MDI and jobs, kept until reboot.
+    A program end or M2 does not clear them. A number that is out of range,
+    or a write to a read-only number, is an error.
   - `#5061` (X), `#5063` (Z), `#5070` (1 = tripped): the last G38 move,
-    in program units and work coordinates. `#<_probe_motor>`: the probed
-    axis's motor position there, without backlash compensation (not
-    LinuxCNC). Read-only.
+    in program units and work coordinates. They can be written.
+    `#<_probe_motor>`: the probed axis's motor position there, without
+    backlash compensation (not LinuxCNC). Read-only. `#<_spindle_at_speed>`:
+    always 1 (not LinuxCNC). Read-only.
+  - The parameters that LinuxCNC saves (G28/G30 home, G92, the work
+    systems, the numbers in its parameter file) are saved when nothing runs or
+    moves, with the same rule as the work offsets: with home switches only.
+    `#5221` and up are the offsets of G54–G59, in mm. A write to the active
+    system applies when the system is selected again. `#5220` is the active
+    system: a select writes it, a write to it selects no system. At boot
+    it names the active system; a value that is not a system G54–G59
+    gives G54.
+  - Positions and the tool (`#5021` and up, `#5400` and up, `#5420` and
+    up) are read-only values of the interpreter state, in program units.
+  - Predefined read-only names, as in LinuxCNC: `_x`, `_z`, `_abs_x`,
+    `_abs_z` (X is radius, program units), `_metric`, `_imperial`,
+    `_absolute`, `_incremental`, `_feed`, `_rpm`, `_spindle_on`,
+    `_motion_mode`, `_plane`, `_coord_system`, `_units_per_minute`,
+    `_units_per_rev`, `_lathe_diameter_mode`, `_lathe_radius_mode`, `_line`,
+    `_call_level`, `_value`, `_value_returned`, `_feed_override`. A write to a
+    predefined name is refused. The other predefined names of LinuxCNC
+    are constants and are refused when written; `_vmajor` and `_vminor`
+    give the firmware version as LinuxCNC does.
   - Each settings field reads as `#<_name>`: snake case, with `Du`,
     `DuPerMin` and `DuPerSec2` dropped (`probeFeedDuPerMin` is
     `#<_probe_feed>`).
     Those values read in program units. `#<_probe_contact>`: the live probe
     input. `#<_has_x>` and `#<_has_probe>`: 1 or 0, the X motor and probe
     capabilities (same as `has_x_motor` and `has_probe`). All read-only.
-  - Parameters keep their values until reboot. MDI and jobs share them.
   - `[...]` expressions: `**`, `* / MOD`, `+ -`, `EQ NE GT GE LT LE`,
     `AND OR XOR`, in that precedence; `ABS ACOS ASIN COS EXP FIX FUP ROUND
     LN SIN SQRT TAN [x]` and `ATAN[y]/[x]`, in degrees. `EQ`, `NE`, `GE`
     and `LE` compare with the LinuxCNC tolerance, `GT` and `LT` are exact.
     `EXISTS[#<name>]` is 1 if the parameter is set, else 0; a local name is
     looked up in the current call level only.
-  - Assignments on a line apply after its words.
+  - All values of a line are read first, then its assignments are stored, then
+    its words run: `#5241=7 G55` loads 7.
   - O-words: `sub`/`endsub`/`return`/`call`, `if`/`elseif`/`else`/`endif`,
     `while`/`endwhile`, `do`/`while`, `repeat`/`endrepeat`, `break` and
     `continue` (of a `while` or `do`). Labels are numbers or `<names>`;
@@ -177,7 +203,7 @@ replies; see `docs/screen.md`.
     `text` as the error. `(PRINT, text)`: each `#n` / `#<name>` in `text`
     is replaced by its value; the line is a push, `print <text>` on the
     serial console, `{"type":"print","msg":"<text>"}` on the WebSocket.
-    A parameter that cannot be read (`unsupported parameter`, or
+    A parameter that cannot be read (`parameter number out of range`, or
     `undefined parameter` for an unset name) is an error: the job stops at
     that line, an MDI line is refused. `MSG` and `ABORT` are for jobs only.
     In MDI, `PRINT` takes one queue slot, takes the values when the line

@@ -35,7 +35,7 @@ namespace
     using namespace Mode::Detail;
 
     constexpr uint32_t LINES_PER_TICK = 64;
-    constexpr size_t QUEUE_LEN = 4;
+    constexpr size_t QUEUE_LEN = Gcode::LINE_STEPS_MAX;
     constexpr uint32_t PRESCAN_TICKS_MAX = 4096;
 
     enum class Phase : uint8_t
@@ -320,6 +320,7 @@ namespace
             finish();
             break;
         case Gcode::StepKind::SetPosition:
+        case Gcode::StepKind::SetOffset:
         case Gcode::StepKind::SelectWcs:
         {
             g_job.pendingIndex++;

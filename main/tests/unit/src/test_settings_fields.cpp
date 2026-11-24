@@ -19,6 +19,7 @@
 #include <initializer_list>
 #include <math.h>
 #include <string.h>
+#include "GcodeParams.hpp"
 #include "SettingsFields.hpp"
 
 using namespace Settings;
@@ -329,6 +330,19 @@ ZTEST(settings_fields, test_json_mask_past_bit_31)
 ZTEST(settings_fields, test_json_invalid)
 {
     zassert_true(parse("{\"speedRapidDuPerMinZ\":") < 0);
+}
+
+ZTEST(settings_fields, test_no_field_has_a_predefined_name)
+{
+    char name[40];
+    bool length;
+    for (const Field &f : FIELDS) {
+        zassert_true(paramName(f, name, sizeof(name), length));
+        zassert_false(Gcode::isPredefinedName(name), "%s", name);
+    }
+    for (const char *source : {"_probe_contact", "_has_x", "_has_probe"}) {
+        zassert_false(Gcode::isPredefinedName(source), "%s", source);
+    }
 }
 
 ZTEST(settings_fields, test_param_names)

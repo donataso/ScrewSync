@@ -44,6 +44,7 @@ target_sources(app PRIVATE
     lib/Mode/ModeEllipse.cpp
     lib/Mode/ModeGcode.cpp
     lib/Mode/ModeSteps.cpp
+    lib/Mode/ModeParamStore.cpp
     lib/Mode/ModeMdi.cpp
     lib/Probe/ProbeInput.cpp
     lib/Homing/HomeInput.cpp
@@ -75,6 +76,7 @@ target_sources(app PRIVATE
     lib/Rpm/Rpm.cpp
     lib/Rpm/RpmCalc.cpp
     lib/Gcode/GcodeParams.cpp
+    lib/Gcode/GcodePredefined.cpp
     lib/Gcode/GcodeAst.cpp
     lib/Gcode/GcodeLexer.cpp
     lib/Gcode/GcodeExpr.cpp

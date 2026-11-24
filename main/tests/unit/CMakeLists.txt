@@ -48,6 +48,7 @@ target_sources(app PRIVATE
     ${FIRMWARE_DIR}/lib/Jog/JogStep.cpp
     ${FIRMWARE_DIR}/lib/Thread/ThreadTable.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeParams.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodePredefined.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeAst.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeLexer.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeExpr.cpp

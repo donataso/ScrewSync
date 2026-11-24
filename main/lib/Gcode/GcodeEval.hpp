@@ -57,7 +57,12 @@ namespace Gcode
     // tolerance). False if it is not one.
     bool integerLabel(double value, char (&out)[LABEL_MAX + 1]);
 
-    const char *applyAssigns(const LineValues &line, Params &params, ParamSource *source);
+    // The stored offsets of work systems (#5221+): into the interpreter, and one
+    // SetOffset step for each system written. Before the words of the line.
+    const char *applyOffsetAssigns(const LineValues &line, Context &ctx, StepSink &sink, uint32_t lineNo);
+
+    // The other assignments; a dry run that cannot keep a value sets ctx.unknown.
+    const char *applyAssigns(const LineValues &line, Context &ctx);
 
     const char *formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax);
 }

@@ -52,6 +52,7 @@ namespace Gcode
         OptionalPause,
         End,
         SetPosition,  // G10 L20: the axes in mask read zDu/xDu in system wcs
+        SetOffset,    // #5221+: the axes in mask get the stored offsets zDu/xDu of system wcs
         SelectWcs,
         Probe,        // G38.x: one axis toward zDu/xDu at feed, see the probe flags
         Print,        // MDI only: the queue holds the text
@@ -65,11 +66,18 @@ namespace Gcode
 
     constexpr size_t WCS_COUNT = 6;
 
+    // Stored offsets of all systems, the applied offsets of the active one,
+    // and whether G55-G59 exist (home switches).
     struct WcsState
     {
         uint8_t active;
         int32_t offsetDu[WCS_COUNT][2];
+        int32_t appliedDu[2];
+        bool sensors = true;
     };
+
+    // The steps of one line: offsets of each system, select, G10 or a move, M.
+    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 3;
 
     // One interpreted motion/control action. For the motion kinds zDu/xDu
     // are absolute targets.

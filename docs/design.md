@@ -204,7 +204,11 @@ User side: [pins.md](pins.md).
   drives Z and X together: the axis with the larger delta moves at the
   computed speed, the other follows its progress. The probe interrupt
   halts a G38 move with no decel. Step targets are work coordinates.
-- NGC parameters are shared by MDI and jobs and kept until reboot.
+- NGC parameters are shared by MDI and jobs. The global numbers are in
+  PSRAM; a dry run keeps only the values it writes. The saved numbers go to
+  flash, with the work offsets, by the runner thread when no job, MDI or
+  homing runs and no axis moves. The offsets `#5221`+ are interpreter state;
+  a write queues a `SetOffset` step.
 - `GcodeStore` holds the saved programs and routines. A saved routine
   replaces the built-in one (`main/lib/GcodeStore/routines/`) with the
   same label.

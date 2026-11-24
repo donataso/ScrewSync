@@ -28,17 +28,17 @@ namespace
 {
     struct Collect : StepSink
     {
-        Step steps[8];
+        Step steps[16];
         size_t count = 0;
         void emit(const Step &step) override
         {
-            if (count < 8) {
+            if (count < 16) {
                 steps[count++] = step;
             }
         }
     };
 
-    Params g_params;
+    GcodeTest::LiveParams g_params;
 
     struct Printed : PrintSink
     {
@@ -127,7 +127,7 @@ ZTEST(gcode_mdi, test_print_unsupported_parameter_refuses_line)
     Printed printed;
     Mdi mdi = session(&printed);
     Collect sink;
-    zassert_str_equal(mdi.line("G0 Z1 (PRINT, x #5241)", false, 4, sink), "unsupported parameter");
+    zassert_str_equal(mdi.line("G0 Z1 (PRINT, x #5602)", false, 4, sink), "parameter number out of range");
     zassert_str_equal(mdi.line("(PRINT, x #<nope>)", false, 4, sink), "undefined parameter");
     zassert_equal(sink.count, 0);
     zassert_equal(printed.count, 0);
@@ -304,4 +304,98 @@ ZTEST(gcode_mdi, test_parameters)
     zassert_equal(sink.steps[1].xDu, DU_PER_MM);
     zassert_is_null(mdi.line("G0 Z#<_probe_motor>", false, 4, sink));
     zassert_equal(sink.steps[2].zDu, -2 * DU_PER_MM);
+}
+
+ZTEST(gcode_mdi, test_state_values_and_numbers_between_lines)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("G0 X3 Z-4", false, 4, sink));
+    zassert_is_null(mdi.line("(PRINT, #<_x> #<_z> #<_motion_mode> #<_line>)", false, 4, sink));
+    zassert_true(strncmp(printed.text[0], "3.000000 -4.000000 0.000000 2.000000", 36) == 0, "%s", printed.text[0]);
+    zassert_is_null(mdi.line("#100 = 5", false, 4, sink));
+    zassert_is_null(mdi.line("(PRINT, #100)", false, 4, sink));
+    zassert_true(strncmp(printed.text[1], "5.000000", 8) == 0, "%s", printed.text[1]);
+    zassert_str_equal(mdi.line("#<_x> = 1", false, 4, sink), "read-only parameter");
+    zassert_str_equal(mdi.line("#5021 = 1", false, 4, sink), "read-only parameter");
+}
+
+ZTEST(gcode_mdi, test_selecting_a_system_sets_5220)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("G55", false, 4, sink));
+    zassert_is_null(mdi.line("(PRINT, #5220)", false, 4, sink));
+    zassert_true(strncmp(printed.text[0], "2.000000", 8) == 0, "%s", printed.text[0]);
+}
+
+ZTEST(gcode_mdi, test_g10_then_select_while_both_are_queued)
+{
+    Mdi mdi = session();
+    Collect sink;
+    mdi.setPosition(0, 5 * DU_PER_MM);
+    zassert_is_null(mdi.line("G10 L20 P2 X0", false, LINE_STEPS_MAX, sink));
+    zassert_is_null(mdi.line("G55", false, LINE_STEPS_MAX, sink));
+    zassert_equal(mdi.xDu(), 0);
+    zassert_equal(sink.steps[1].kind, StepKind::SelectWcs);
+    zassert_equal(sink.steps[1].xDu, 0);
+}
+
+ZTEST(gcode_mdi, test_offset_write_after_a_queued_select)
+{
+    Mdi mdi = session();
+    Collect sink;
+    mdi.setPosition(0, 4 * DU_PER_MM);
+    zassert_is_null(mdi.line("G55", false, LINE_STEPS_MAX, sink));
+    zassert_is_null(mdi.line("#5241 = 7", false, LINE_STEPS_MAX, sink));
+    zassert_equal(mdi.xDu(), 4 * DU_PER_MM);
+    zassert_equal(sink.steps[1].kind, StepKind::SetOffset);
+    zassert_equal(sink.steps[1].wcs, 1);
+    zassert_equal(sink.steps[1].xDu, 7 * DU_PER_MM);
+    zassert_is_null(mdi.line("G54", false, LINE_STEPS_MAX, sink));
+    zassert_is_null(mdi.line("G55", false, LINE_STEPS_MAX, sink));
+    zassert_equal(mdi.xDu(), 4 * DU_PER_MM - 7 * DU_PER_MM);
+}
+
+ZTEST(gcode_mdi, test_offset_write_and_select_on_one_line)
+{
+    Mdi mdi = session();
+    Collect sink;
+    mdi.setPosition(0, 4 * DU_PER_MM);
+    zassert_is_null(mdi.line("G55 #5241 = 7", false, LINE_STEPS_MAX, sink));
+    zassert_equal(sink.steps[0].kind, StepKind::SetOffset);
+    zassert_equal(sink.steps[1].kind, StepKind::SelectWcs);
+    zassert_equal(sink.steps[1].xDu, -3 * DU_PER_MM);
+    zassert_equal(mdi.xDu(), -3 * DU_PER_MM);
+}
+
+ZTEST(gcode_mdi, test_refused_line_changes_nothing)
+{
+    Mdi mdi = session();
+    Collect sink;
+    mdi.setPosition(0, 4 * DU_PER_MM);
+    zassert_str_equal(mdi.line("#100 = 5 #5241 = 7 G55", false, 1, sink), "queue full");
+    zassert_equal(sink.count, 0);
+    zassert_equal(mdi.wcsActive(), 0);
+    zassert_is_null(mdi.line("(PRINT, #100 #5241)", false, 4, sink));
+    Printed printed;
+    Mdi again = session(&printed);
+    zassert_str_equal(again.line("#100 = 5 #5241 = 7 G55 G1 F1 X1 Z1 (PRINT, x)", false, 1, sink), "queue full");
+    zassert_is_null(again.line("(PRINT, #100 #5241)", false, 4, sink));
+    zassert_true(strncmp(printed.text[0], "0.000000 0.000000", 17) == 0, "%s", printed.text[0]);
+    zassert_str_equal(again.line("#100 = 5 #5241 = 7 G55 G42", false, 4, sink), "unsupported command");
+    zassert_is_null(again.line("(PRINT, #100 #5241)", false, 4, sink));
+    zassert_true(strncmp(printed.text[1], "0.000000 0.000000", 17) == 0, "%s", printed.text[1]);
+}
+
+ZTEST(gcode_mdi, test_a_line_with_the_most_assignments_and_words_fits)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M0 (PRINT, x)",
+                             false, Mdi::MAX_LINE_STEPS, sink));
+    zassert_equal(sink.count, LINE_STEPS_MAX);
 }
