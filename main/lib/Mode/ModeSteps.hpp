@@ -34,7 +34,7 @@ namespace Mode::Detail
 {
     bool isMotion(Gcode::StepKind kind);
 
-    // SetPosition, SelectWcs, SpindleAngle. The reason if refused, else nullptr.
+    // SetPosition, SelectWcs. The reason if refused, else nullptr.
     const char *applyMachineStep(const Gcode::Step &s);
 
     Gcode::WcsState wcsState();

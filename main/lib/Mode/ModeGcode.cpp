@@ -314,7 +314,6 @@ namespace
             break;
         case Gcode::StepKind::SetPosition:
         case Gcode::StepKind::SelectWcs:
-        case Gcode::StepKind::SpindleAngle:
         {
             g_job.pendingIndex++;
             const char *refusal = applyMachineStep(s);

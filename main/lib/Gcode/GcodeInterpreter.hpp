@@ -21,7 +21,7 @@
 #include "GcodeCore.hpp"
 
 // Standard (LinuxCNC) interpreter: G0/G1/G33, G10 L20 P0-P6, G20/G21,
-// G90/G91, G94/G18/G8, G54-G59, G53, M0/M1/M2/M30, G38.2-.5, M110 (MDI only),
+// G90/G91, G94/G18/G8, G54-G59, G53, M0/M1/M2/M30, G38.2-.5,
 // F, K, T (ignored). Z/X axes only, X is radius. G38.x is not modal.
 // Positions are in the active work system. G53 is not modal: it moves in
 // machine coordinates on its own line (G0/G1, G90). G10 L20 P0 is the active
@@ -68,10 +68,6 @@ namespace Gcode
         {
             wcs_ = wcs;
         }
-        void setMdi(bool mdi)
-        {
-            mdi_ = mdi;
-        }
 
     private:
         Motion motion_;
@@ -81,7 +77,6 @@ namespace Gcode
         bool feedSet_;
         int32_t zDu_;
         int32_t xDu_;
-        bool mdi_ = false;
         WcsState wcs_ = {};
     };
 }

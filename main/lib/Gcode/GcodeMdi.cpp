@@ -58,7 +58,6 @@ namespace Gcode
         printer_ = printer;
         lineNo_ = 0;
         dialect.begin(interp_, zDu, xDu);
-        interp_.setMdi(true);
     }
 
     void Mdi::setPosition(int32_t zDu, int32_t xDu)

@@ -17,7 +17,6 @@
   on the device and on the web client. Open: comment syntax, field types,
   named or positional binding, values of removed fields, pass number and
   skip pass.
-- Full ngc syntax: if/elseif/else, loops (while, do, repeat), subroutines.
 - DRO from glass scales, per axis: a present scale is the source of truth
   for position, otherwise motor steps. Needs a DRO panel; fixed stops in
   machine coordinates can be revisited then. Scale functions need their
@@ -25,6 +24,5 @@
 - add joystick support
 - Pin map: reset to board defaults from the display menu, with a
   confirmation.
-- G-code: G92.
 - Default pass count per entry in the thread library.
 - Stepper driver alarm input support.

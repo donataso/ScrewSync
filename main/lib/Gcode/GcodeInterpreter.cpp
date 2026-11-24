@@ -90,11 +90,11 @@ namespace Gcode
     const char *Interpreter::line(const Words &words, uint32_t lineNo, StepSink &sink)
     {
         bool hasF = false, hasK = false, hasZ = false, hasX = false, hasM = false, hasG33 = false;
-        bool hasMotionG = false, hasG10 = false, hasL = false, hasP = false, hasR = false;
-        bool hasM110 = false, hasProbe = false, hasG53 = false;
+        bool hasMotionG = false, hasG10 = false, hasL = false, hasP = false;
+        bool hasProbe = false, hasG53 = false;
         int selectWcs = -1;
         uint8_t probeFlags = 0;
-        double fVal = 0, kVal = 0, zVal = 0, xVal = 0, lVal = 0, pVal = 0, rVal = 0;
+        double fVal = 0, kVal = 0, zVal = 0, xVal = 0, lVal = 0, pVal = 0;
         StepKind mKind = StepKind::Pause;
 
         for (size_t i = 0; i < words.count; i++) {
@@ -196,12 +196,6 @@ namespace Gcode
                     mKind = StepKind::End;
                     hasM = true;
                     break;
-                case 1100:
-                    if (!mdi_) {
-                        return "only in MDI";
-                    }
-                    hasM110 = true;
-                    break;
                 default:
                     return "unsupported command";
                 }
@@ -214,22 +208,19 @@ namespace Gcode
             case 'X':
             case 'L':
             case 'P':
-            case 'R':
             {
                 bool &has = w.letter == 'F'   ? hasF
                             : w.letter == 'K' ? hasK
                             : w.letter == 'Z' ? hasZ
                             : w.letter == 'X' ? hasX
                             : w.letter == 'L' ? hasL
-                            : w.letter == 'P' ? hasP
-                                              : hasR;
+                                              : hasP;
                 double &val = w.letter == 'F'   ? fVal
                               : w.letter == 'K' ? kVal
                               : w.letter == 'Z' ? zVal
                               : w.letter == 'X' ? xVal
                               : w.letter == 'L' ? lVal
-                              : w.letter == 'P' ? pVal
-                                                : rVal;
+                                                : pVal;
                 if (has) {
                     return "duplicate word";
                 }
@@ -245,13 +236,7 @@ namespace Gcode
         if ((hasL || hasP) && !hasG10) {
             return "L/P requires G10";
         }
-        if (hasR && !hasM110) {
-            return "R requires M110";
-        }
         if (hasG10 && hasMotionG) {
-            return "axis words conflict";
-        }
-        if (hasM110 && (hasZ || hasX) && !hasG10) {
             return "axis words conflict";
         }
         if (hasG33 && !hasZ && !hasX) {
@@ -407,18 +392,6 @@ namespace Gcode
             } else if (motion_ == Motion::Thread) {
                 return "G33 requires axis move";
             }
-        }
-
-        if (hasM110) {
-            int32_t milliDeg;
-            if (!scaledValueToDu(rVal, 1000, milliDeg)) {
-                return "value out of range";
-            }
-            Step angle{};
-            angle.line = lineNo;
-            angle.kind = StepKind::SpindleAngle;
-            angle.feed = milliDeg;
-            sink.emit(angle);
         }
 
         if (hasM) {

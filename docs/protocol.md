@@ -64,8 +64,8 @@ replies; see `docs/screen.md`.
 - Serial/UART replies are `ok [data]` / `err <reason>`.
 - Any command on any transport gets `err busy: flashing` instead of
   running while machine state is `flashing`.
-- While machine state is `estop`, `start`, `home`, `jog`, MDI lines and `o<...>`
-  calls get `err busy: estop`. All other commands run.
+- While machine state is `estop`, `start`, `home`, `jog`, `spindle angle`, MDI
+  lines and `o<...>` calls get `err busy: estop`. All other commands run.
 - `jog step [<deci-microns>|next]`: shows or sets the jog step. `next`
   selects the next preset, then the custom step, then the first preset.
 - `jog z|x speed <du/min|0>`: sets the top speed of jogs on that axis. 0
@@ -82,6 +82,8 @@ replies; see `docs/screen.md`.
   homed.
 - `unhome`: clears the homed state of both axes. Refused unless the machine
   is idle.
+- `spindle angle [<deg>]`: makes the current spindle angle `<deg>` (0
+  without a value). Refused unless the machine is idle.
 - While `requireHoming` is on, with home switches, and an axis is not homed:
   `start`, `jog`, `o<...>` calls and MDI lines with a move get `err not homed`.
   G-code that does not move (G54–G59, `G10 L20`) runs.
@@ -135,8 +137,6 @@ replies; see `docs/screen.md`.
   `probe z|x found=0|1 pos=<work du> motor=<du>` on the serial console,
   `{"type":"probe","msg":"z|x found=… pos=… motor=…"}` on the WebSocket.
   `motor` is the motor position without backlash compensation.
-- MDI only: `M110 [R<deg>]` makes the current spindle angle R (0 if
-  omitted).
 - Parameters and expressions as in NGC (see "NGC"), evaluated when the
   line is queued. O-words are refused.
 

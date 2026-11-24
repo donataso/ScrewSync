@@ -219,18 +219,14 @@ ZTEST(gcode_mdi, test_program_codes_do_nothing)
     zassert_equal(sink.count, 0);
 }
 
-ZTEST(gcode_mdi, test_spindle_angle)
+ZTEST(gcode_mdi, test_spindle_angle_words_refused)
 {
     Mdi mdi = session();
     Collect sink;
-    zassert_is_null(mdi.line("M110 R90.5", false, 4, sink));
-    zassert_is_null(mdi.line("M110", false, 4, sink));
-    zassert_equal(sink.count, 2);
-    zassert_equal(sink.steps[0].kind, StepKind::SpindleAngle);
-    zassert_equal(sink.steps[0].feed, 90500);
-    zassert_equal(sink.steps[1].feed, 0);
+    zassert_not_null(mdi.line("M110", false, 4, sink));
+    zassert_not_null(mdi.line("M110 R90.5", false, 4, sink));
     zassert_not_null(mdi.line("G0 Z1 R5", false, 4, sink));
-    zassert_not_null(mdi.line("G0 Z1 M110", false, 4, sink));
+    zassert_equal(sink.count, 0);
 }
 
 ZTEST(gcode_mdi, test_set_position_moves_session)

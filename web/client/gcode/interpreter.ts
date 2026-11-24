@@ -3,7 +3,7 @@
 // axes only, X is radius. Positions are in the active work system. G53 is
 // not modal: it moves in machine coordinates on its own line (G0/G1, G90).
 // G10 L20 P0 is the active system, P1-P6 are G54-G59. Mirrors
-// main/lib/Gcode/GcodeInterpreter.{hpp,cpp}, which also takes M110 in MDI.
+// main/lib/Gcode/GcodeInterpreter.{hpp,cpp}.
 
 import { AXIS_X, AXIS_Z, DU_PER_INCH, DU_PER_MM, WCS_COUNT, type StepKind, type StepSink, type Word } from "./core"
 
@@ -182,8 +182,6 @@ export class Interpreter {
             case 300:
               mKind = "end"
               break
-            case 1100:
-              return "only in MDI"
             default:
               return "unsupported command"
           }
@@ -198,7 +196,6 @@ export class Interpreter {
         case "X":
         case "L":
         case "P":
-        case "R":
           if (has[w.letter]) {
             return "duplicate word"
           }
@@ -221,9 +218,6 @@ export class Interpreter {
 
     if ((has.L || has.P) && !hasG10) {
       return "L/P requires G10"
-    }
-    if (has.R) {
-      return "R requires M110"
     }
     if (hasG10 && hasMotionG) {
       return "axis words conflict"

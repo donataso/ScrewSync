@@ -236,8 +236,8 @@ How to operate ScrewSync. For wiring and flashing, see
 - After an error, the rest of the lines are skipped.
 - Stop, estop and motor power go out at once and skip all unfinished
   lines.
-- `G10 L20 P0 Z0` sets Z zero at the tool. `M110` sets the spindle angle
-  to 0.
+- `G10 L20 P0 Z0` sets Z zero at the tool. `spindle angle` sets the
+  spindle angle to 0.
 
 ## Probe
 

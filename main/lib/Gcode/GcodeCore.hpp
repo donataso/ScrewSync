@@ -53,7 +53,6 @@ namespace Gcode
         End,
         SetPosition,  // G10 L20: the axes in mask read zDu/xDu in system wcs
         SelectWcs,
-        SpindleAngle, // M110: the current angle becomes feed millidegrees
         Probe,        // G38.x: one axis toward zDu/xDu at feed, see the probe flags
         Print,        // MDI only: the queue holds the text
     };

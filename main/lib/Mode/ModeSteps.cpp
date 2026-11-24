@@ -21,7 +21,6 @@
 #include "Events.hpp"
 #include "Machine.hpp"
 #include "Mode.hpp"
-#include "Motion.hpp"
 #include "Pins.hpp"
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
@@ -204,10 +203,6 @@ namespace Mode::Detail
 
     const char *applyMachineStep(const Gcode::Step &s)
     {
-        if (s.kind == Gcode::StepKind::SpindleAngle) {
-            Motion::setSpindleAngle(s.feed / 1000.0);
-            return nullptr;
-        }
         if (s.kind == Gcode::StepKind::SelectWcs) {
             return Wcs::select(s.wcs);
         }

@@ -212,8 +212,6 @@ namespace
             return "set-position";
         case StepKind::SelectWcs:
             return "select-wcs";
-        case StepKind::SpindleAngle:
-            return "spindle-angle";
         case StepKind::Probe:
             return "probe";
         case StepKind::Print:
