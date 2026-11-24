@@ -433,7 +433,7 @@ namespace GcodeStore
         RoutineSlot &slot = g_slots[g_slotCount];
         slot.ast.init(g_routineMem[g_slotCount], ROUTINE_ARENA);
         uint32_t line;
-        error = Gcode::parse(text, len, slot.ast, line);
+        error = Gcode::parse(text, len, slot.ast, line, false);
         if (error) {
             return nullptr;
         }

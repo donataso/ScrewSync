@@ -17,6 +17,7 @@
  */
 #include "GcodeParser.hpp"
 #include "GcodeCore.hpp"
+#include "GcodeEval.hpp"
 #include "GcodeLexer.hpp"
 #include "GcodeParserInternal.hpp"
 
@@ -42,6 +43,11 @@ namespace
         {"endwhile", Node::Endwhile},
         {"repeat", Node::Repeat},
         {"endrepeat", Node::Endrepeat},
+        {"elseif", Node::Elseif},
+        {"do", Node::Do},
+        {"break", Node::Break},
+        {"continue", Node::Continue},
+        {"return", Node::Return},
     };
 
     uint32_t beginStmt(Emitter &e, Node kind, uint32_t line)
@@ -59,26 +65,33 @@ namespace
         e.patch(start + 1, &size, sizeof(size));
     }
 
-    const char *owordHead(const char *&p, Node &kind, char (&label)[LABEL_MAX + 1], size_t &labelLen)
+    const char *owordLabel(const char *&p, char (&label)[LABEL_MAX + 1], size_t &labelLen, bool &indirect)
     {
         p++;
-        if (*p == '<') {
-            if (!readName(p, label, labelLen)) {
-                return "bad O-word";
-            }
-        } else {
-            labelLen = 0;
-            while (isDigit(*p)) {
-                if (labelLen >= LABEL_MAX) {
-                    return "bad O-word";
-                }
-                label[labelLen++] = *p++;
-            }
-            if (!labelLen) {
-                return "bad O-word";
-            }
-            label[labelLen] = '\0';
+        indirect = *p == '[' || *p == '#';
+        labelLen = 0;
+        label[0] = '\0';
+        if (indirect) {
+            return nullptr;
         }
+        if (*p == '<') {
+            return readName(p, label, labelLen) ? nullptr : "bad O-word";
+        }
+        bool negative = *p == '-';
+        p += *p == '-' || *p == '+';
+        Number number;
+        if (!readNumber(p, number)) {
+            return "bad O-word";
+        }
+        if (!integerLabel(negative ? -number.value : number.value, label)) {
+            return "bad label";
+        }
+        labelLen = strlen(label);
+        return nullptr;
+    }
+
+    const char *owordKeyword(const char *&p, Node &kind)
+    {
         const char *start = p;
         while (isAlpha(*p)) {
             p++;
@@ -95,12 +108,19 @@ namespace
 
     const char *oword(Emitter &e, Resolver *resolver, const char *p, uint32_t line)
     {
-        Node kind;
+        Node kind = Node::Call;
         char label[LABEL_MAX + 1];
         size_t labelLen;
-        const char *err = owordHead(p, kind, label, labelLen);
+        bool indirect;
+        const char *err = owordLabel(p, label, labelLen, indirect);
+        if (!err && !indirect) {
+            err = owordKeyword(p, kind);
+        }
         if (err) {
             return err;
+        }
+        if (kind == Node::While && resolver && resolver->closesDo(label)) {
+            kind = Node::DoWhile;
         }
         uint32_t node = beginStmt(e, kind, line);
         e.put8((uint8_t)labelLen);
@@ -110,11 +130,30 @@ namespace
         case Node::Sub:
             e.put32(NO_LINK);
             e.put32(NO_LINK);
-            break;
-        case Node::Call:
+            e.put32(NO_LINK);
             e.put8(0);
             break;
         case Node::Endsub:
+        case Node::Return:
+            e.put32(NO_LINK);
+            e.put8(0);
+            break;
+        case Node::Call:
+            e.put8(0);
+            e.put8(indirect);
+            break;
+        case Node::If:
+        case Node::While:
+        case Node::Do:
+        case Node::Repeat:
+        case Node::Break:
+        case Node::Continue:
+            e.put32(NO_LINK);
+            e.put32(NO_LINK);
+            if (kind == Node::Break || kind == Node::Continue) {
+                e.put8(0);
+            }
+            break;
         case Node::Endif:
         case Node::Line:
             break;
@@ -122,13 +161,27 @@ namespace
             e.put32(NO_LINK);
             break;
         }
-        bool oneArg = kind == Node::If || kind == Node::While || kind == Node::Repeat;
+        if (indirect) {
+            err = compileOperand(e, p, 0);
+            Node named;
+            if (!err) {
+                err = owordKeyword(p, named);
+            }
+            if (!err && named != Node::Call) {
+                err = "bad O-word";
+            }
+            if (err) {
+                return err;
+            }
+        }
+        bool oneArg = kind == Node::If || kind == Node::Elseif || kind == Node::While || kind == Node::DoWhile || kind == Node::Repeat;
+        bool optionalArg = kind == Node::Endsub || kind == Node::Return;
         size_t count = 0;
         while (*p == '[') {
-            if (kind != Node::Call && !oneArg) {
+            if (kind != Node::Call && !oneArg && !optionalArg) {
                 return "unexpected O-word value";
             }
-            if (count >= (oneArg ? 1 : LOCAL_COUNT)) {
+            if (count >= (oneArg || optionalArg ? 1 : LOCAL_COUNT)) {
                 return "too many arguments";
             }
             err = compileOperand(e, p, 0);
@@ -143,9 +196,11 @@ namespace
         if (oneArg && count != 1) {
             return "O-word needs a value";
         }
+        uint8_t counted = (uint8_t)count;
         if (kind == Node::Call) {
-            uint8_t argc = (uint8_t)count;
-            e.patch(fields, &argc, sizeof(argc));
+            e.patch(fields, &counted, sizeof(counted));
+        } else if (optionalArg) {
+            e.patch(fields + sizeof(uint32_t), &counted, sizeof(counted));
         }
         endStmt(e, node);
         if (e.full() || !resolver) {
@@ -303,16 +358,77 @@ namespace
         const char *err = *p == 'o' ? oword(e, resolver, p, line) : lineStmt(e, prepared, p, line);
         return e.full() ? TOO_COMPLEX : err;
     }
+
+    bool isBlank(const char *raw, size_t len)
+    {
+        for (size_t i = 0; i < len; i++) {
+            if (!isSpace(raw[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool isPercent(const char *raw, size_t len)
+    {
+        size_t i = 0;
+        while (i < len && isSpace(raw[i])) {
+            i++;
+        }
+        return i < len && raw[i] == '%' && isBlank(raw + i + 1, len - i - 1);
+    }
+
+    bool opensSub(const char *raw, size_t len)
+    {
+        Prepared prepared;
+        if (!prepare(raw, len, prepared)) {
+            return false;
+        }
+        const char *p = skipLineNumber(prepared.text);
+        char label[LABEL_MAX + 1];
+        size_t labelLen;
+        bool indirect;
+        Node kind;
+        return *p == 'o' && !owordLabel(p, label, labelLen, indirect) && !indirect && !owordKeyword(p, kind) && kind == Node::Sub;
+    }
+
+    bool endsProgram(const Stmt &stmt)
+    {
+        const uint8_t *p = stmt.body;
+        size_t count = *p++;
+        p++;
+        for (size_t i = 0; i < count; i++) {
+            uint8_t letter = *p & ASSIGN_TAG;
+            uint8_t kind = *p >> 5;
+            if (letter == ASSIGN_TAG) {
+                p = skipOperand(skipOperand(p + 1));
+                continue;
+            }
+            if (letter == 'm' - 'a' && kind == Code::PUSH_I8 && (loadI8(p + 1) == 2 || loadI8(p + 1) == 30)) {
+                return true;
+            }
+            p = skipOperand(p);
+        }
+        return false;
+    }
 }
 
 namespace Gcode
 {
-    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line)
+    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired)
     {
         ast.clear();
         Emitter e(ast);
         Resolver resolver(ast);
         line = 0;
+        if (!resolver.ok()) {
+            return TOO_COMPLEX;
+        }
+        bool content = false;
+        bool percentOpen = false;
+        bool percentEnd = false;
+        bool ended = false;
+        bool hasEnd = false;
         size_t pos = 0;
         while (pos < len) {
             line++;
@@ -327,13 +443,52 @@ namespace Gcode
             if (n >= MAX_LINE_LEN) {
                 return "line too long";
             }
-            const char *err = statement(e, &resolver, text + pos, n, line);
+            const char *raw = text + pos;
+            pos = end < len ? end + 1 : end;
+            if (isBlank(raw, n)) {
+                continue;
+            }
+            size_t depth = resolver.depth();
+            bool ignored = ended && depth == 0;
+            if (isPercent(raw, n)) {
+                if (!content) {
+                    percentOpen = true;
+                    content = true;
+                    continue;
+                }
+                if (percentOpen) {
+                    percentEnd = true;
+                    break;
+                }
+                if (ignored) {
+                    continue;
+                }
+                return "unexpected %";
+            }
+            content = true;
+            if (ignored && !opensSub(raw, n)) {
+                continue;
+            }
+            uint32_t at = ast.size();
+            const char *err = statement(e, &resolver, raw, n, line);
             if (err) {
                 return err;
             }
-            pos = end < len ? end + 1 : end;
+            if (ast.size() != at && ast.at(at).kind == Node::Line && endsProgram(ast.at(at))) {
+                hasEnd = true;
+                ended = ended || depth == 0;
+            }
         }
-        return resolver.finish(line);
+        const char *err = resolver.finish(line);
+        if (err) {
+            return err;
+        }
+        if (endRequired && !hasEnd && !percentEnd) {
+            line = 0;
+            return "program end missing";
+        }
+        ast.setEnd(endRequired, percentEnd);
+        return nullptr;
     }
 
     const char *parseLine(const char *text, size_t len, Ast &ast)

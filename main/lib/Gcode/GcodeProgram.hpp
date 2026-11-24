@@ -101,6 +101,9 @@ namespace Gcode
         Status line(const Stmt &stmt, StepSink &sink);
         Status flow(const Stmt &stmt, uint32_t after);
         Status call(const Stmt &stmt);
+        Status pass(const Stmt &stmt);
+        Status leave(const Stmt &stmt);
+        Status evalReturn(const Stmt &stmt, bool passing);
         Context context() const;
 
         Setup setup_;
@@ -119,6 +122,10 @@ namespace Gcode
         uint32_t errorLine_;
         char message_[MESSAGE_MAX + 1];
         bool unknown_;
+        bool jumped_;
+        bool ended_;
+        uint8_t passed_[SUB_MAX / 8];
+        uint8_t called_[SUB_MAX / 8];
     };
 }
 

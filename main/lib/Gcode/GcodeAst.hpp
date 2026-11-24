@@ -32,16 +32,25 @@
 //              Item: operand, the tag has the letter (0-25), or 31 and two
 //              operands (target, value) for an assignment.
 //   O-words:   label (len u8, text, NUL), then
-//              Sub u32 exit, u32 next sub | Call count u8, operands |
-//              If u32 false target, operand | Else u32 exit |
-//              While u32 exit, operand | Endwhile u32 while |
-//              Repeat u32 exit, operand | Endrepeat u32 first body statement.
+//              Sub u32 exit, u32 next sub, u32 first return, u8 number |
+//              Endsub, Return u32 next return, has value u8, operand |
+//              Call count u8, indirect u8, label operand if indirect, operands |
+//              If u32 next branch, u32 next label, operand |
+//              Elseif u32 next branch, operand | Else u32 next branch |
+//              While u32 exit, u32 next label, operand | Endwhile u32 while |
+//              Do u32 unused, u32 next label |
+//              DoWhile u32 first body statement, operand |
+//              Repeat u32 exit, u32 next label, operand |
+//              Endrepeat u32 first body statement |
+//              Break, Continue u32 target, u32 next pending, u8 repeats to drop.
 // Operand: tag u8 (kind in the top 3 bits), then the payload of the kind.
 // Code: the instructions of a postfix expression.
 namespace Gcode
 {
     constexpr uint32_t NO_LINK = 0xFFFFFFFFu;
     constexpr size_t BLOCK_DEPTH = 16;
+    constexpr size_t SUB_MAX = 128;
+    constexpr size_t LABEL_BUCKETS = 64;
     constexpr size_t EXPR_DEPTH = 16;
     constexpr size_t EXPR_STACK = 32;
     constexpr size_t HEAD_SIZE = 7;
@@ -60,6 +69,12 @@ namespace Gcode
         Endwhile,
         Repeat,
         Endrepeat,
+        Elseif,
+        Do,
+        DoWhile,
+        Break,
+        Continue,
+        Return,
     };
 
     enum class Comment : uint8_t
@@ -80,6 +95,7 @@ namespace Gcode
         constexpr uint8_t PUSH_NUM = 4;    // i16: value of #n
         constexpr uint8_t PUSH_NAME = 5;   // len u8, text, NUL: value of #<name>
         constexpr uint8_t BLOCK = 6;       // operand only: len u16, instructions
+        constexpr uint8_t PUSH_EXISTS = 7; // len u8, text, NUL: 1 if #<name> is set
 
         constexpr uint8_t NEG = 8;
         constexpr uint8_t PARAM = 9; // value of #[top]
@@ -144,6 +160,27 @@ namespace Gcode
         return v;
     }
 
+    // After the operand at p.
+    inline const uint8_t *skipOperand(const uint8_t *p)
+    {
+        uint8_t kind = *p++ >> 5;
+        switch (kind) {
+        case Code::PUSH_I8:
+            return p + 1;
+        case Code::PUSH_I16:
+        case Code::PUSH_NUM:
+            return p + 2;
+        case Code::PUSH_SCALED:
+            return p + 5;
+        case Code::PUSH_DOUBLE:
+            return p + 8;
+        case Code::BLOCK:
+            return p + 2 + loadU16(p);
+        default:
+            return p + 2 + p[0];
+        }
+    }
+
     struct Stmt
     {
         Node kind;
@@ -192,6 +229,29 @@ namespace Gcode
             size_ = size;
         }
         void addSub(uint32_t offset);
+        uint32_t subCount() const
+        {
+            return subCount_;
+        }
+
+        // Memory for the parse only, from the end of the arena.
+        uint8_t *reserveTail(uint32_t count);
+        void releaseTail(uint32_t count);
+
+        // A program needs M2, M30 or a closing % to end.
+        bool endRequired() const
+        {
+            return endRequired_;
+        }
+        bool percentEnd() const
+        {
+            return percentEnd_;
+        }
+        void setEnd(bool required, bool percent)
+        {
+            endRequired_ = required;
+            percentEnd_ = percent;
+        }
 
     private:
         uint8_t *mem_ = nullptr;
@@ -199,6 +259,9 @@ namespace Gcode
         uint32_t size_ = 0;
         uint32_t firstSub_ = NO_LINK;
         uint32_t lastSub_ = NO_LINK;
+        uint32_t subCount_ = 0;
+        bool endRequired_ = false;
+        bool percentEnd_ = false;
         char name_[LABEL_MAX + 1] = "";
     };
 }

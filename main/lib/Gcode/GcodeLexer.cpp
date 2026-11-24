@@ -127,9 +127,6 @@ namespace Gcode::Lexer
             out.text[n++] = lower(c);
         }
         out.text[n] = '\0';
-        if (out.text[0] == '%' && out.text[1] == '\0') {
-            out.text[0] = '\0';
-        }
         return true;
     }
 

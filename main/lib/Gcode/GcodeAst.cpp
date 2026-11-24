@@ -39,6 +39,9 @@ namespace Gcode
         size_ = 0;
         firstSub_ = NO_LINK;
         lastSub_ = NO_LINK;
+        subCount_ = 0;
+        endRequired_ = false;
+        percentEnd_ = false;
         name_[0] = '\0';
     }
 
@@ -64,6 +67,20 @@ namespace Gcode
         return p;
     }
 
+    uint8_t *Ast::reserveTail(uint32_t count)
+    {
+        if (count > cap_ - size_) {
+            return nullptr;
+        }
+        cap_ -= count;
+        return mem_ + cap_;
+    }
+
+    void Ast::releaseTail(uint32_t count)
+    {
+        cap_ += count;
+    }
+
     uint32_t Ast::findSub(const char *label) const
     {
         for (uint32_t off = firstSub_; off != NO_LINK; off = nextSub(at(off))) {
@@ -82,5 +99,6 @@ namespace Gcode
             memcpy(mem_ + lastSub_ + HEAD_SIZE + 2 + mem_[lastSub_ + HEAD_SIZE] + sizeof(uint32_t), &offset, sizeof(offset));
         }
         lastSub_ = offset;
+        subCount_++;
     }
 }

@@ -28,12 +28,14 @@ namespace Gcode
     constexpr size_t LABEL_MAX = 31;
     constexpr size_t MESSAGE_MAX = 63;
     constexpr size_t LOCAL_COUNT = 30;
-    constexpr size_t CALL_DEPTH = 8;
+    constexpr size_t CALL_DEPTH = 9;
     constexpr size_t NAMED_MAX = 64;
     constexpr size_t ASSIGN_MAX = 8;
     constexpr int32_t PROBE_FIRST = 5061;
     constexpr int32_t PROBE_LAST = 5070;
     constexpr const char *PROBE_MOTOR = "_probe_motor";
+    constexpr const char *RETURN_VALUE = "_value";
+    constexpr const char *RETURN_RETURNED = "_value_returned";
 
     // Predefined read-only "_" parameters (settings, live inputs).
     struct ParamSource
@@ -62,6 +64,8 @@ namespace Gcode
         // Program units, work coordinates; motor: the probed axis's motor
         // position (#<_probe_motor>), without backlash compensation.
         void setProbe(double zValue, double xValue, bool found, double motor);
+        // #<_value> and #<_value_returned>, set by return and endsub.
+        void setReturn(double value, bool returned);
 
     private:
         struct Named
@@ -79,6 +83,8 @@ namespace Gcode
         size_t namedCount_ = 0;
         double probe_[PROBE_LAST - PROBE_FIRST + 1];
         double probeMotor_ = 0;
+        double returnValue_ = 0;
+        bool valueReturned_ = false;
         uint8_t depth_ = 0;
     };
 
@@ -87,6 +93,7 @@ namespace Gcode
         Params *params;
         ParamSource *source;
         int32_t unitScaleDu;
+        bool definingSub = false; // an undefined named parameter reads as 0
         bool dryRun = false; // a probe result, live or undefined value sets unknown
         bool unknown = false;
     };

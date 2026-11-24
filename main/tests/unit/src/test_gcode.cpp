@@ -365,7 +365,7 @@ namespace
         CollectSink sink;
 
         uint32_t errorLine = 0;
-        const char *errorMsg = parse(text, len, ast, errorLine);
+        const char *errorMsg = parse(text, len, ast, errorLine, false);
         if (!errorMsg) {
             program.begin({dialect, &params, nullptr, nullptr, false}, ast, 0, 0);
         }
@@ -453,8 +453,7 @@ ZTEST(gcode, test_tokenize_strips_comments)
     zassert_equal(words.words[1].letter, 'X');
     zassert_is_null(tokenize("(only a comment)", words));
     zassert_equal(words.count, 0);
-    zassert_is_null(tokenize("%", words));
-    zassert_equal(words.count, 0);
+    zassert_not_null(tokenize("%", words));
 }
 
 ZTEST(gcode, test_tokenize_crlf)

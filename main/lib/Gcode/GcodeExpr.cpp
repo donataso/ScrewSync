@@ -279,13 +279,37 @@ namespace
             return nullptr;
         }
 
-        const char *function()
+        const char *exists()
+        {
+            if (p[0] != '[' || p[1] != '#' || p[2] != '<') {
+                return "bad expression";
+            }
+            p += 2;
+            char text[LABEL_MAX + 1];
+            size_t len;
+            if (!readName(p, text, len)) {
+                return "bad parameter name";
+            }
+            if (*p++ != ']') {
+                return "bad expression";
+            }
+            emit(Code::PUSH_EXISTS);
+            e.put8((uint8_t)len);
+            e.put(text, len + 1);
+            return grow();
+        }
+
+        const char *function(bool &atom)
         {
             const char *start = p;
             while (isAlpha(*p)) {
                 p++;
             }
             size_t len = (size_t)(p - start);
+            atom = len == 6 && !strncmp(start, "exists", len);
+            if (atom) {
+                return exists();
+            }
             if (*p != '[') {
                 return "bad expression";
             }
@@ -346,12 +370,15 @@ namespace
                         return err;
                     }
                 } else if (isAlpha(c)) {
-                    err = function();
+                    bool atom;
+                    err = function(atom);
                     if (err) {
                         return err;
                     }
-                    signOk = true;
-                    continue;
+                    if (!atom) {
+                        signOk = true;
+                        continue;
+                    }
                 } else {
                     Number n;
                     if (!readNumber(p, n)) {
@@ -419,7 +446,7 @@ namespace
         uint8_t kind = Code::BLOCK;
         const uint8_t *code = e.at(codeStart);
         bool reads = target && !name && code[0] >= Code::PUSH_NUM;
-        if (c.instructions == 1 && code[0] <= Code::PUSH_NAME && !reads) {
+        if (c.instructions == 1 && (code[0] <= Code::PUSH_NAME || code[0] == Code::PUSH_EXISTS) && !reads) {
             kind = code[0];
             int32_t n = 0;
             if (target && kind == Code::PUSH_I8) {

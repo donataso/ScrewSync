@@ -53,6 +53,10 @@ namespace Gcode
 
     const char *evalOperand(const uint8_t *&p, Context &ctx, double &out);
 
+    // The label text of a number, read as LinuxCNC reads an integer (0.0001
+    // tolerance). False if it is not one.
+    bool integerLabel(double value, char (&out)[LABEL_MAX + 1]);
+
     const char *applyAssigns(const LineValues &line, Params &params, ParamSource *source);
 
     const char *formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax);

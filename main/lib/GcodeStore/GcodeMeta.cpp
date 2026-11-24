@@ -145,7 +145,7 @@ namespace GcodeMeta
             r.error = "axes mismatch: set AXES RIGHT DOWN in LatheCode and regenerate";
             return r;
         }
-        r.error = Gcode::parse(text, len, ast, r.line);
+        r.error = Gcode::parse(text, len, ast, r.line, dialect.endRequired());
         if (r.error) {
             return r;
         }

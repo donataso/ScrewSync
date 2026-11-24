@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include <zephyr/ztest.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "GcodeDialects.hpp"
@@ -72,13 +73,22 @@ namespace
         Routines(const RoutineText *texts, size_t count) : texts_(texts), count_(count)
         {}
 
+        void use(const RoutineText *texts, size_t count)
+        {
+            texts_ = texts;
+            count_ = count;
+        }
+
+        size_t finds = 0;
+
         const Ast *find(const char *label, const char *&) override
         {
+            finds++;
             for (size_t i = 0; i < count_; i++) {
                 if (!strcmp(texts_[i].label, label)) {
                     asts_[i].init(mem_[i], sizeof(mem_[i]));
                     uint32_t line;
-                    zassert_is_null(parse(texts_[i].text, texts_[i].len, asts_[i], line), "line %u", line);
+                    zassert_is_null(parse(texts_[i].text, texts_[i].len, asts_[i], line, false), "line %u", line);
                     asts_[i].setName(label);
                     return &asts_[i];
                 }
@@ -127,22 +137,22 @@ namespace
         return GcodeTest::evalText(text, ctx, g_values);
     }
 
-    Ast &parsed(const char *text, const char *&error, uint32_t &line)
+    Ast &parsed(const char *text, const char *&error, uint32_t &line, bool endRequired = false)
     {
         static uint8_t mem[256 * 1024];
         static Ast ast;
         ast.init(mem, sizeof(mem));
-        error = parse(text, strlen(text), ast, line);
+        error = parse(text, strlen(text), ast, line, endRequired);
         return ast;
     }
 
     // Runs to the end; probe steps trip at their target.
-    const char *run(const char *text, Collect &sink, Source *source = nullptr, RoutineSource *routines = nullptr)
+    const char *run(const char *text, Collect &sink, Source *source = nullptr, RoutineSource *routines = nullptr, bool endRequired = false)
     {
         static Program program;
         const char *error;
         uint32_t line;
-        Ast &ast = parsed(text, error, line);
+        Ast &ast = parsed(text, error, line, endRequired);
         if (error) {
             return error;
         }
@@ -164,10 +174,10 @@ namespace
         }
     }
 
-    const char *parseError(const char *text, uint32_t &line)
+    const char *parseError(const char *text, uint32_t &line, bool endRequired = false)
     {
         const char *error;
-        parsed(text, error, line);
+        parsed(text, error, line, endRequired);
         return error;
     }
 
@@ -279,6 +289,7 @@ ZTEST(gcode_ngc, test_oword_parse)
     zassert_str_equal(call.label(), "probez");
     const uint8_t *p = call.fields();
     zassert_equal(*p++, 2);
+    zassert_equal(*p++, 0);
     double v = 0;
     zassert_is_null(evalOperand(p, ctx, v));
     zassert_within(v, 1.0, 1e-9);
@@ -293,7 +304,7 @@ ZTEST(gcode_ngc, test_oword_parse)
     zassert_equal(parsedLine("G0 X1", error).kind, Node::Line);
     zassert_str_equal(parsedLine("o100 if", error).label(), "100");
     zassert_str_equal(error, "O-word needs a value");
-    parsedLine("o100 elseif [1]", error);
+    parsedLine("o100 foo [1]", error);
     zassert_str_equal(error, "unsupported O-word");
     parsedLine("G0 o100 endif", error);
     zassert_str_equal(error, "O-word not first");
@@ -392,7 +403,7 @@ ZTEST(gcode_ngc, test_parse_matches_blocks)
 ZTEST(gcode_ngc, test_validate_counts)
 {
     Dialect &dialect = *find("linuxcnc");
-    const char *loop = "o1 repeat [3]\nG0 X1\nG0 X0\no1 endrepeat\n";
+    const char *loop = "o1 repeat [3]\nG0 X1\nG0 X0\no1 endrepeat\nM2\n";
     static uint8_t mem[4096];
     static Ast ast;
     ast.init(mem, sizeof(mem));
@@ -401,12 +412,12 @@ ZTEST(gcode_ngc, test_validate_counts)
     zassert_true(r.stepsKnown);
     zassert_equal(r.steps, 6);
 
-    const char *probe = "G0 X1\nG38.2 Z-1 F10\nG0 X#5061\n";
+    const char *probe = "G0 X1\nG38.2 Z-1 F10\nG0 X#5061\nM2\n";
     r = GcodeMeta::validateProgram(probe, strlen(probe), dialect, ast);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 
-    const char *call = "G0 X1\no<elsewhere> call\n";
+    const char *call = "G0 X1\no<elsewhere> call\nM2\n";
     r = GcodeMeta::validateProgram(call, strlen(call), dialect, ast);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
@@ -667,15 +678,15 @@ ZTEST(gcode_ngc, test_spaces_have_no_meaning)
 
 ZTEST(gcode_ngc, test_arena_full)
 {
-    static uint8_t mem[64];
+    static uint8_t mem[560];
     static Ast ast;
     ast.init(mem, sizeof(mem));
     const char *text = "G1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\n";
     uint32_t line = 0;
-    zassert_str_equal(parse(text, strlen(text), ast, line), "program too complex");
-    zassert_equal(line, 3);
+    zassert_str_equal(parse(text, strlen(text), ast, line, false), "program too complex");
+    zassert_equal(line, 2);
     ast.init(mem, sizeof(mem));
-    zassert_is_null(parse(text, 50, ast, line));
+    zassert_is_null(parse(text, 25, ast, line, false));
 }
 
 ZTEST(gcode_ngc, test_loop_body_runs_from_the_parsed_program)
@@ -776,4 +787,585 @@ ZTEST(gcode_ngc, test_memory_per_text)
     Ast &mixedAst = parsed(text, error, line);
     zassert_is_null(error);
     zassert_true(mixedAst.size() <= n * 2, "%u bytes for %u", (unsigned)mixedAst.size(), (unsigned)n);
+}
+
+namespace
+{
+    int32_t mm(int32_t value)
+    {
+        return value * DU_PER_MM;
+    }
+
+    const char *runWith(const char *text, Collect &sink, const RoutineText *texts, size_t count)
+    {
+        static Routines routines(nullptr, 0);
+        routines.use(texts, count);
+        return run(text, sink, nullptr, &routines);
+    }
+}
+
+ZTEST(gcode_ngc, test_elseif_selects_one_branch)
+{
+    const char *chain = "#1 = %d\n"
+                        "o1 if [#1 EQ 1]\n"
+                        "  G0 X1\n"
+                        "o1 elseif [#1 EQ 2]\n"
+                        "  G0 X2\n"
+                        "o1 elseif [#1 EQ 2]\n"
+                        "  G0 X3\n"
+                        "o1 else\n"
+                        "  G0 X4\n"
+                        "o1 endif\n";
+    int expected[] = {1, 2, 4};
+    int input[] = {1, 2, 9};
+    for (size_t i = 0; i < 3; i++) {
+        char text[256];
+        snprintf(text, sizeof(text), chain, input[i]);
+        Collect sink;
+        zassert_is_null(run(text, sink));
+        zassert_equal(sink.count, 1);
+        zassert_equal(sink.steps[0].xDu, mm(expected[i]));
+    }
+    Collect none;
+    zassert_is_null(run("#1 = 9\no1 if [0]\no1 elseif [#1 EQ 1]\nG0 X1\no1 endif\n", none));
+    zassert_equal(none.count, 0);
+}
+
+ZTEST(gcode_ngc, test_elseif_conditions_are_all_evaluated)
+{
+    Collect sink;
+    zassert_str_equal(run("o1 if [1]\nG0 X1\no1 elseif [1 / 0]\nG0 X2\no1 endif\n", sink), "division by zero");
+    zassert_equal(sink.count, 1);
+    Collect later;
+    zassert_str_equal(run("o1 if [0]\no1 elseif [1]\nG0 X1\no1 elseif [1 / 0]\nG0 X2\no1 endif\n", later), "division by zero");
+    zassert_equal(later.count, 1);
+    uint32_t line;
+    zassert_str_equal(parseError("o1 if [1]\no1 else\no1 elseif [1]\no1 endif\n", line), "unmatched elseif");
+    zassert_equal(line, 3);
+    zassert_str_equal(parseError("o1 elseif [1]\n", line), "unmatched elseif");
+    zassert_str_equal(parseError("o1 if [1]\no1 elseif\no1 endif\n", line), "O-word needs a value");
+}
+
+ZTEST(gcode_ngc, test_do_while_runs_the_body_first)
+{
+    Collect sink;
+    zassert_is_null(run("#<n> = 0\no1 do\n#<n> = [#<n> + 1]\nG0 X#<n>\no1 while [#<n> LT 3]\n", sink));
+    zassert_equal(sink.count, 3);
+    zassert_equal(sink.steps[2].xDu, mm(3));
+    Collect once;
+    zassert_is_null(run("#<n> = 5\no1 do\nG0 X#<n>\no1 while [#<n> LT 3]\n", once));
+    zassert_equal(once.count, 1);
+    uint32_t line;
+    zassert_str_equal(parseError("o1 do\no2 while [1]\n", line), "O-word not closed");
+    zassert_equal(line, 2);
+    zassert_str_equal(parseError("o1 do\no1 endwhile\n", line), "unmatched O-word");
+    zassert_str_equal(parseError("o1 while [1]\no1 while [1]\no1 endwhile\n", line), "label already used");
+}
+
+ZTEST(gcode_ngc, test_labels_are_used_once_per_scope)
+{
+    uint32_t line;
+    zassert_str_equal(parseError("o1 do\no1 while [0]\no1 do\no1 while [0]\n", line), "label already used");
+    zassert_equal(line, 3);
+    zassert_str_equal(parseError("o1 while [0]\no1 endwhile\no1 while [0]\no1 endwhile\n", line), "label already used");
+    zassert_str_equal(parseError("o1 if [0]\no1 endif\no1 repeat [1]\no1 endrepeat\n", line), "label already used");
+    zassert_str_equal(parseError("o<A b> if [0]\no<ab> endif\no<AB> if [0]\no<ab> endif\n", line), "label already used");
+    zassert_is_null(parseError("o1 if [0]\no1 endif\no<a> sub\no1 if [0]\no1 endif\no<a> endsub\no<b> sub\no1 if [0]\no1 endif\no<b> endsub\n", line));
+    zassert_is_null(parseError("o100 if [0]\no<100> endif\n", line));
+    zassert_is_null(parseError("o0100 if [0]\no<100> endif\n", line));
+    zassert_str_equal(parseError("o<a> sub\no<a> endsub\no<a> sub\no<a> endsub\n", line), "sub already defined");
+    zassert_equal(line, 3);
+    static char text[8192];
+    size_t n = 0;
+    for (size_t i = 0; i <= SUB_MAX; i++) {
+        n += (size_t)sprintf(text + n, "o<s%u> sub\no<s%u> endsub\n", (unsigned)i, (unsigned)i);
+    }
+    zassert_str_equal(parseError(text, line), "too many subs");
+}
+
+ZTEST(gcode_ngc, test_break_and_continue)
+{
+    Collect sink;
+    const char *whileLoop = "#<n> = 0\n"
+                            "o1 while [1]\n"
+                            "  #<n> = [#<n> + 1]\n"
+                            "  o2 if [#<n> EQ 2]\n"
+                            "    o1 continue\n"
+                            "  o2 endif\n"
+                            "  o3 if [#<n> GT 4]\n"
+                            "    o1 break\n"
+                            "  o3 endif\n"
+                            "  G0 X#<n>\n"
+                            "o1 endwhile\n"
+                            "G0 X9\n";
+    zassert_is_null(run(whileLoop, sink));
+    zassert_equal(sink.count, 4);
+    zassert_equal(sink.steps[0].xDu, mm(1));
+    zassert_equal(sink.steps[1].xDu, mm(3));
+    zassert_equal(sink.steps[2].xDu, mm(4));
+    zassert_equal(sink.steps[3].xDu, mm(9));
+
+    Collect doLoop;
+    const char *doText = "#<n> = 0\n"
+                         "o1 do\n"
+                         "  #<n> = [#<n> + 1]\n"
+                         "  o2 if [#<n> LT 3]\n"
+                         "    o1 continue\n"
+                         "  o2 endif\n"
+                         "  G0 X#<n>\n"
+                         "  o3 if [#<n> EQ 4]\n"
+                         "    o1 break\n"
+                         "  o3 endif\n"
+                         "o1 while [#<n> LT 6]\n"
+                         "G0 X9\n";
+    zassert_is_null(run(doText, doLoop));
+    zassert_equal(doLoop.count, 3);
+    zassert_equal(doLoop.steps[0].xDu, mm(3));
+    zassert_equal(doLoop.steps[1].xDu, mm(4));
+    zassert_equal(doLoop.steps[2].xDu, mm(9));
+
+    uint32_t line;
+    zassert_str_equal(parseError("o1 repeat [2]\no1 break\no1 endrepeat\n", line), "no matching while or do");
+    zassert_str_equal(parseError("o1 if [1]\no1 continue\no1 endif\n", line), "no matching while or do");
+    zassert_str_equal(parseError("G0 X1\no9 break\n", line), "no matching while or do");
+    zassert_equal(line, 2);
+    zassert_str_equal(parseError("o1 while [1]\no1 endwhile\no1 break\n", line), "no matching while or do");
+    zassert_str_equal(parseError("o1 while [1]\no1 break [1]\no1 endwhile\n", line), "unexpected O-word value");
+}
+
+ZTEST(gcode_ngc, test_leaving_a_repeat_drops_its_count)
+{
+    Collect sink;
+    const char *text = "#<n> = 0\n"
+                       "#<k> = 0\n"
+                       "o1 while [#<n> LT 2]\n"
+                       "  #<n> = [#<n> + 1]\n"
+                       "  o2 repeat [3]\n"
+                       "    o3 if [#<n> EQ 1]\n"
+                       "      o1 continue\n"
+                       "    o3 endif\n"
+                       "    #<k> = [#<k> + 1]\n"
+                       "    G0 X#<k>\n"
+                       "  o2 endrepeat\n"
+                       "o1 endwhile\n";
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.count, 3);
+    Collect broken;
+    const char *breakText = "o1 while [1]\n"
+                            "  o2 repeat [5]\n"
+                            "    o3 repeat [5]\n"
+                            "      o1 break\n"
+                            "    o3 endrepeat\n"
+                            "  o2 endrepeat\n"
+                            "o1 endwhile\n"
+                            "#<k> = 0\n"
+                            "o4 repeat [2]\n"
+                            "  #<k> = [#<k> + 1]\n"
+                            "  G0 X#<k>\n"
+                            "o4 endrepeat\n";
+    zassert_is_null(run(breakText, broken));
+    zassert_equal(broken.count, 2);
+}
+
+ZTEST(gcode_ngc, test_repeat_count_rounds_ties_to_even)
+{
+    double counts[] = {2.5, 3.5, 0.5, 1.5, -1, 0, 2};
+    size_t expected[] = {2, 4, 0, 2, 0, 0, 2};
+    for (size_t i = 0; i < 7; i++) {
+        char text[128];
+        snprintf(text, sizeof(text), "#<k> = 0\no1 repeat [%s%f]\n#<k> = [#<k> + 1]\nG0 X#<k>\no1 endrepeat\n", counts[i] < 0 ? "0 - " : "", fabs(counts[i]));
+        Collect sink;
+        zassert_is_null(run(text, sink));
+        zassert_equal(sink.total, expected[i], "%f", counts[i]);
+    }
+}
+
+ZTEST(gcode_ngc, test_return_values)
+{
+    Collect sink;
+    const char *text = "o<f> sub\n"
+                       "  o1 if [#1 GT 0]\n"
+                       "    o<f> return [#1 * 2]\n"
+                       "  o1 endif\n"
+                       "o<f> endsub [-1]\n"
+                       "o<f> call [4]\n"
+                       "G0 X#<_value>\n"
+                       "G0 X#<_value_returned>\n"
+                       "o<f> call [0]\n"
+                       "G0 X#<_value>\n"
+                       "o<g> sub\n"
+                       "o<g> endsub\n"
+                       "o<g> call\n"
+                       "G0 X[#<_value> + #<_value_returned>]\n";
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.count, 4);
+    zassert_equal(sink.steps[0].xDu, mm(8));
+    zassert_equal(sink.steps[1].xDu, mm(1));
+    zassert_equal(sink.steps[2].xDu, mm(-1));
+    zassert_equal(sink.steps[3].xDu, 0);
+    Collect kept;
+    zassert_is_null(run("o<a> sub\no<a> endsub [5]\no<b> sub\nG0 X#<_value>\no<b> endsub\no<a> call\no<b> call\n", kept));
+    zassert_equal(kept.steps[0].xDu, mm(5));
+    Collect written;
+    zassert_str_equal(run("#<_value> = 1\n", written), "read-only parameter");
+    zassert_str_equal(run("#<_value_returned> = 1\n", written), "read-only parameter");
+    uint32_t line;
+    zassert_str_equal(parseError("G0 X1\no<f> return\n", line), "return outside a sub");
+    zassert_equal(line, 2);
+    zassert_is_null(parseError("o<a> sub\no<b> return\no<a> endsub\n", line));
+    zassert_str_equal(parseError("o<a> sub\no<a> return [1] [2]\no<a> endsub\n", line), "too many arguments");
+    zassert_is_null(parseError("o<a> sub\no1 if [1]\no<a> return\no1 endif\no<a> endsub\n", line));
+    Collect other;
+    zassert_is_null(run("o<a> sub\no<b> return [1 / 0]\nG0 X1\no<a> endsub\nG0 Z1\n", other));
+    zassert_equal(other.count, 1);
+    Collect early;
+    zassert_is_null(run("o<a> sub\nG0 X1\no<z> return\nG0 X2\no<a> endsub\no<a> call\nG0 Z1\n", early));
+    zassert_equal(early.count, 2);
+    zassert_equal(early.steps[0].xDu, mm(1));
+    zassert_str_equal(run("o<a> sub\no<b> return [1 / 0]\no<a> endsub\no<a> call\n", early), "division by zero");
+}
+
+ZTEST(gcode_ngc, test_return_values_are_read_when_main_passes_a_sub)
+{
+    Collect sink;
+    zassert_is_null(run("o<f> sub\no<f> return [2]\no<f> endsub [3]\nG0 X#<_value>\n", sink));
+    zassert_equal(sink.steps[0].xDu, mm(3));
+    Collect error;
+    zassert_str_equal(run("G0 X1\no<f> sub\no<f> endsub [1 / 0]\n", error), "division by zero");
+    zassert_equal(error.count, 1);
+    Collect inner;
+    zassert_is_null(run("o<f> sub\no<f> return [#<nope>]\no<f> endsub\n", inner));
+    zassert_str_equal(run("o<f> sub\no<f> return [#<nope>]\no<f> endsub\no<f> call\n", inner), "undefined parameter");
+}
+
+ZTEST(gcode_ngc, test_indirect_call_and_numeric_labels)
+{
+    Collect sink;
+    const char *text = "o<2> sub\n"
+                       "  G0 X#1\n"
+                       "o<2> endsub\n"
+                       "o<100> sub\n"
+                       "  G0 Z#1\n"
+                       "o<100> endsub\n"
+                       "#1 = 1\n"
+                       "o[#1 + 1] call [3]\n"
+                       "o0100 call [1]\n"
+                       "o[99.99995] call [2]\n"
+                       "o2 call [4]\n"
+                       "o[2.00005] call [5]\n";
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.count, 5);
+    zassert_equal(sink.steps[0].xDu, mm(3));
+    zassert_equal(sink.steps[1].zDu, mm(1));
+    zassert_equal(sink.steps[2].zDu, mm(2));
+    zassert_equal(sink.steps[3].xDu, mm(4));
+    zassert_equal(sink.steps[4].xDu, mm(5));
+    Collect bad;
+    zassert_str_equal(run("o[1.5] call\n", bad), "bad label");
+    zassert_str_equal(run("o[7] call\n", bad), "unknown routine");
+    zassert_str_equal(run("o[1 / 0] call\n", bad), "division by zero");
+    uint32_t line;
+    zassert_str_equal(parseError("o[1] if [1]\no[1] endif\n", line), "bad O-word");
+    zassert_str_equal(parseError("o[1] sub\n", line), "bad O-word");
+    zassert_is_null(parseError("o[1] call [2] [3]\n", line));
+    Collect hashed;
+    zassert_is_null(run("o<7> sub\nG0 X#1\no<7> endsub\n#<n> = 7\n#2 = 7\no#<n> call [1]\no#2 call [2]\n", hashed));
+    zassert_equal(hashed.count, 2);
+    zassert_equal(hashed.steps[1].xDu, mm(2));
+    zassert_str_equal(parseError("o#1 if [1]\no#1 endif\n", line), "bad O-word");
+}
+
+ZTEST(gcode_ngc, test_missing_arguments_are_zero_and_locals_are_restored)
+{
+    Collect sink;
+    zassert_is_null(run("o<s> sub\nG0 X#1 Z#2\no<s> endsub\n#1 = 7\n#2 = 8\no<s> call [5]\nG0 X#1 Z#2\n", sink));
+    zassert_equal(sink.steps[0].xDu, mm(5));
+    zassert_equal(sink.steps[0].zDu, 0);
+    zassert_equal(sink.steps[1].xDu, mm(7));
+    zassert_equal(sink.steps[1].zDu, mm(8));
+}
+
+ZTEST(gcode_ngc, test_call_depth)
+{
+    const char *recursion = "#<_d> = 0\n"
+                            "o<r> sub\n"
+                            "  #<_d> = [#<_d> + 1]\n"
+                            "  o1 if [#<_d> LT %d]\n"
+                            "    o<r> call\n"
+                            "  o1 endif\n"
+                            "o<r> endsub\n"
+                            "o<r> call\n";
+    char text[256];
+    Collect sink;
+    snprintf(text, sizeof(text), recursion, 9);
+    zassert_is_null(run(text, sink));
+    snprintf(text, sizeof(text), recursion, 10);
+    zassert_str_equal(run(text, sink), "calls too deep");
+}
+
+ZTEST(gcode_ngc, test_sub_after_its_call)
+{
+    Collect sink;
+    zassert_is_null(run("o<f> call\nM2\no<f> sub\nG0 X1\no<f> endsub\n", sink));
+    zassert_equal(sink.count, 2);
+    zassert_equal(sink.steps[0].xDu, mm(1));
+    zassert_equal(sink.steps[1].kind, StepKind::End);
+    Collect reached;
+    zassert_str_equal(run("o<f> call\no<f> sub\nG0 X1\no<f> endsub\n", reached), "sub reached after its call");
+    zassert_equal(reached.count, 1);
+}
+
+ZTEST(gcode_ngc, test_file_and_sub_resolution)
+{
+    static const char FILE_F[] = "o<f> sub\nG0 X5\no<f> endsub\n";
+    static const RoutineText TEXTS[] = {{"f", FILE_F, sizeof(FILE_F) - 1}};
+    Collect later;
+    zassert_is_null(runWith("o<f> call\nM2\no<f> sub\nG0 X1\no<f> endsub\n", later, TEXTS, 1));
+    zassert_equal(later.steps[0].xDu, mm(5));
+    Collect passed;
+    zassert_is_null(runWith("o<f> sub\nG0 X1\no<f> endsub\no<f> call\n", passed, TEXTS, 1));
+    zassert_equal(passed.steps[0].xDu, mm(1));
+    Collect file;
+    zassert_is_null(runWith("o<f> call\n", file, TEXTS, 1));
+    zassert_equal(file.steps[0].xDu, mm(5));
+}
+
+ZTEST(gcode_ngc, test_exists)
+{
+    Collect sink;
+    const char *text = "#<a> = 1\n"
+                       "#<e1> = EXISTS[#<a>]\n"
+                       "#<e2> = exists[#<nope>]\n"
+                       "G0 X#<e1> Z#<e2>\n"
+                       "o<s> sub\n"
+                       "  #<in> = EXISTS[#<a>]\n"
+                       "  #<ing> = EXISTS[#<_g>]\n"
+                       "  G0 X#<in> Z#<ing>\n"
+                       "o<s> endsub\n"
+                       "#<_g> = 3\n"
+                       "o<s> call\n";
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.steps[0].xDu, mm(1));
+    zassert_equal(sink.steps[0].zDu, 0);
+    zassert_equal(sink.steps[1].xDu, 0);
+    zassert_equal(sink.steps[1].zDu, mm(1));
+    uint32_t line;
+    zassert_str_equal(parseError("G0 X[EXISTS[#1]]\n", line), "bad expression");
+    zassert_str_equal(parseError("G0 X[EXISTS[1]]\n", line), "bad expression");
+    zassert_str_equal(parseError("G0 X[EXISTS[#<a> + 1]]\n", line), "bad expression");
+    zassert_str_equal(parseError("G0 X[EXISTS #<a>]\n", line), "bad expression");
+    zassert_is_null(parseError("#<b> = [1 + EXISTS[#<a>]]\n", line));
+}
+
+ZTEST(gcode_ngc, test_comparison_tolerance_and_precedence)
+{
+    zassert_within(eval("[1 EQ 1.0000005]"), 1.0, 1e-9);
+    zassert_within(eval("[1 EQ 1.00001]"), 0.0, 1e-9);
+    zassert_within(eval("[1 NE 1.0000005]"), 0.0, 1e-9);
+    zassert_within(eval("[1 NE 1.00001]"), 1.0, 1e-9);
+    zassert_within(eval("[1 GE 1.0000005]"), 1.0, 1e-9);
+    zassert_within(eval("[1 LE 0.9999995]"), 1.0, 1e-9);
+    zassert_within(eval("[1 GE 1.00001]"), 0.0, 1e-9);
+    zassert_within(eval("[1 GT 1.0000005]"), 0.0, 1e-9);
+    zassert_within(eval("[1.0000005 GT 1]"), 1.0, 1e-9);
+    zassert_within(eval("[1 LT 1.0000005]"), 1.0, 1e-9);
+    zassert_within(eval("[1.0000005 LT 1]"), 0.0, 1e-9);
+    zassert_within(eval("[2 ** 3 ** 2]"), 64.0, 1e-9);
+    zassert_within(eval("[2 - 3 - 4]"), -5.0, 1e-9);
+    zassert_within(eval("[8 / 2 / 2]"), 2.0, 1e-9);
+    zassert_within(eval("[-2 ** 2]"), 4.0, 1e-9);
+    zassert_within(eval("[-[2] ** 2]"), 4.0, 1e-9);
+    zassert_within(eval("[1 OR 0 AND 0]"), 0.0, 1e-9);
+    zassert_within(eval("[1 AND 0 OR 1]"), 1.0, 1e-9);
+    zassert_within(eval("[1 EQ 1 + 1]"), 0.0, 1e-9);
+    zassert_within(eval("[7 MOD -3]"), 1.0, 1e-9);
+    zassert_within(eval("[2.5 + ROUND[-2.5]]"), -0.5, 1e-9);
+    zassert_str_equal(evalError("[5 MOD 0]"), "division by zero");
+}
+
+ZTEST(gcode_ngc, test_parallel_assignments)
+{
+    Collect sink;
+    zassert_str_equal(run("#<a> = 5 #<b> = #<a>\n", sink), "undefined parameter");
+    double v;
+    zassert_false(g_params.named("a", v));
+    zassert_str_equal(run("#<a> = 5 G0 X#<nope>\n#<c> = 1\n", sink), "undefined parameter");
+    zassert_false(g_params.named("a", v));
+    zassert_false(g_params.named("c", v));
+}
+
+ZTEST(gcode_ngc, test_percent_lines)
+{
+    uint32_t line;
+    zassert_is_null(parseError("%\nG0 X1\nM2\n%\nthis is not parsed !!\n", line));
+    zassert_is_null(parseError("\n  \n % \nG0 X1\n%\n", line, true));
+    zassert_str_equal(parseError("G0 X1\n%\n", line), "unexpected %");
+    zassert_equal(line, 2);
+    zassert_str_equal(parseError("(note)\n%\nG0 X1\n%\n", line), "unexpected %");
+    zassert_is_null(parseError("%\nG0 X1\n%\n%\n", line));
+    zassert_str_equal(parseError("% (note)\nG0 X1\nM2\n%\n", line), "malformed word");
+    zassert_equal(line, 1);
+    zassert_str_equal(parseError("%\nG0 X1\n% x\n", line), "malformed word");
+    zassert_equal(line, 3);
+    zassert_is_null(parseError("%\nG0 X1\nM2\n", line, true));
+    Collect sink;
+    zassert_is_null(run("%\nG0 X1\n%\nG0 X2\n", sink));
+    zassert_equal(sink.count, 1);
+}
+
+ZTEST(gcode_ngc, test_program_needs_an_end)
+{
+    uint32_t line;
+    zassert_str_equal(parseError("G0 X1\n", line, true), "program end missing");
+    zassert_equal(line, 0);
+    zassert_is_null(parseError("G0 X1\nM2\n", line, true));
+    zassert_is_null(parseError("G0 X1\nm30 (done)\n", line, true));
+    zassert_is_null(parseError("%\nG0 X1\nM2\n", line, true));
+    zassert_str_equal(parseError("%\nG0 X1\n", line, true), "program end missing");
+    zassert_is_null(parseError("o1 if [1]\nM2\no1 endif\n", line, true));
+    zassert_is_null(parseError("o<s> sub\nM2\no<s> endsub\n", line, true));
+    zassert_str_equal(parseError("G0 X1\nM2x\n", line, true), "malformed word");
+    zassert_is_null(parseError("G0 X1\n", line, false));
+}
+
+ZTEST(gcode_ngc, test_text_after_the_end_is_ignored_but_subs)
+{
+    uint32_t line;
+    zassert_is_null(parseError("M2\nG0 X[1 +\n o1 foo bar\nM2\n(c) ((\n%\n", line, true));
+    zassert_is_null(parseError("G0 X1\nM30\no1 if [1]\no1 endif\n#<a> = \n", line, true));
+    zassert_str_equal(parseError("M2\no<s> sub\nG0 X[1 +\no<s> endsub\n", line, true), "malformed word");
+    zassert_equal(line, 3);
+    zassert_str_equal(parseError("M2\nG1 X1 Y\no<s> sub\n", line, true), "O-word not closed");
+    zassert_equal(line, 3);
+    zassert_is_null(parseError("M2\nn5 o<s> sub\nG0 X1\no<s> endsub\nG0 X[\n", line, true));
+    zassert_is_null(parseError("M2\nO <S> SUB\nG0 X1\nO <S> ENDSUB\n", line, true));
+    zassert_is_null(parseError("M2\n%\nG0 X[\n", line, true));
+    zassert_is_null(parseError("%\nG0 X1\nM2\n%\nG0 X[\n", line, true));
+    static char longLine[MAX_LINE_LEN + 8];
+    memset(longLine, 'x', sizeof(longLine));
+    longLine[sizeof(longLine) - 1] = '\0';
+    static char text[256];
+    snprintf(text, sizeof(text), "M2\n%s\n", longLine);
+    zassert_str_equal(parseError(text, line, true), "line too long");
+    zassert_equal(line, 2);
+}
+
+ZTEST(gcode_ngc, test_forward_call_to_a_sub_after_the_end)
+{
+    Collect sink;
+    const char *text = "o<f> call [1]\nM2\nthis is [ not ) parsed\no9 endif\no<f> sub\nG0 X#1\no<f> endsub\nM2\n@@\n";
+    zassert_is_null(run(text, sink, nullptr, nullptr, true));
+    zassert_equal(sink.count, 2);
+    zassert_equal(sink.steps[0].xDu, mm(1));
+    zassert_equal(sink.steps[1].kind, StepKind::End);
+    Collect none;
+    zassert_is_null(run("G0 X1\nM2\nG0 X[\n#<x\n", none, nullptr, nullptr, true));
+    zassert_equal(none.count, 2);
+}
+
+ZTEST(gcode_ngc, test_an_m2_anywhere_is_an_end)
+{
+    Collect taken;
+    zassert_is_null(run("o1 if [1]\nM2\no1 endif\nG0 X1\n", taken, nullptr, nullptr, true));
+    zassert_equal(taken.count, 1);
+    zassert_equal(taken.steps[0].kind, StepKind::End);
+    Collect untaken;
+    zassert_str_equal(run("o1 if [0]\nM2\no1 endif\nG0 X1\n", untaken, nullptr, nullptr, true), "program end missing");
+    zassert_equal(untaken.count, 1);
+    Collect called;
+    zassert_is_null(run("o<s> sub\nM30\no<s> endsub\no<s> call\nG0 X1\n", called, nullptr, nullptr, true));
+    zassert_equal(called.count, 1);
+    zassert_equal(called.steps[0].kind, StepKind::End);
+    Collect uncalled;
+    zassert_str_equal(run("o<s> sub\nM2\no<s> endsub\nG0 X1\n", uncalled, nullptr, nullptr, true), "program end missing");
+    zassert_equal(uncalled.count, 1);
+    uint32_t line;
+    zassert_str_equal(parseError("G0 X1\n(M2)\n", line, true), "program end missing");
+    zassert_equal(line, 0);
+}
+
+ZTEST(gcode_ngc, test_numeric_labels_are_read_as_integers)
+{
+    Collect sink;
+    const char *text = "o100.0 sub\nG0 X#1\no100 endsub\no+00100 call [1]\no100.00005 call [2]\no<100> call [3]\no[100] call [4]\n";
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.count, 4);
+    zassert_equal(sink.steps[3].xDu, mm(4));
+    Collect negative;
+    zassert_is_null(run("o-5.0 sub\nG0 X#1\no<-5> endsub\no[0 - 5] call [1]\no-5 call [2]\n", negative));
+    zassert_equal(negative.count, 2);
+    uint32_t line;
+    zassert_str_equal(parseError("o100.5 if [1]\no100 endif\n", line), "bad label");
+    zassert_equal(line, 1);
+    zassert_str_equal(parseError("o100.5 call\n", line), "bad label");
+    zassert_is_null(parseError("o99.99995 if [1]\no<100> endif\n", line));
+    zassert_str_equal(parseError("o.5 call\n", line), "bad label");
+    zassert_str_equal(parseError("o call\n", line), "bad O-word");
+    zassert_is_null(parseError("o00100 while [0]\no100 endwhile\n", line));
+}
+
+ZTEST(gcode_ngc, test_running_off_the_end_is_an_error)
+{
+    static Program program;
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed("G0 X1\n", error, line);
+    zassert_is_null(error);
+    ast.setEnd(true, false);
+    g_params.clear();
+    program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, false}, ast, 0, 0);
+    Collect sink;
+    Program::Status status = Program::Status::Steps;
+    while (status == Program::Status::Steps || status == Program::Status::Busy) {
+        status = program.next(sink, 100);
+    }
+    zassert_equal(status, Program::Status::Error);
+    zassert_str_equal(program.error(), "program end missing");
+    zassert_equal(program.errorLine(), 0);
+}
+
+ZTEST(gcode_ngc, test_validation_needs_an_end_for_linuxcnc_programs)
+{
+    static uint8_t mem[4096];
+    static Ast ast;
+    ast.init(mem, sizeof(mem));
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("linuxcnc"), ast);
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "program end missing");
+    r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("lathecode"), ast);
+    zassert_true(r.ok);
+    r = GcodeMeta::validateProgram("G0 X1\nM2\n", 9, *find("linuxcnc"), ast);
+    zassert_true(r.ok);
+}
+
+ZTEST(gcode_ngc, test_undefined_names_in_returns_read_as_zero_when_passing)
+{
+    const char *text = "o<f> sub\n#<r> = 3\nG0 X#<r>\no<f> endsub [#<r>]\no<f> call\nG0 Z#<_value>\n";
+    Collect sink;
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.count, 2);
+    zassert_equal(sink.steps[0].xDu, mm(3));
+    zassert_equal(sink.steps[1].zDu, mm(3));
+    static uint8_t mem[4096];
+    static Ast ast;
+    ast.init(mem, sizeof(mem));
+    static char withEnd[256];
+    snprintf(withEnd, sizeof(withEnd), "%sM2\n", text);
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(withEnd, strlen(withEnd), *find("linuxcnc"), ast);
+    zassert_true(r.ok);
+    zassert_true(r.stepsKnown);
+    zassert_equal(r.steps, 2);
+    Collect error;
+    zassert_str_equal(run("o<f> sub\no<f> endsub [#<r> / 0]\n", error), "division by zero");
+    zassert_str_equal(run("o<f> call\no<f> sub\n#<r> = 1\no<f> endsub [#<r>]\n", error), "sub reached after its call");
+}
+
+ZTEST(gcode_ngc, test_forward_sub_does_not_ask_the_routines_again)
+{
+    static Routines routines(nullptr, 0);
+    routines.finds = 0;
+    Collect sink;
+    zassert_is_null(run("o<f> call [1]\no<f> call [2]\no<f> call [3]\nM2\no<f> sub\nG0 X#1\no<f> endsub\n", sink, nullptr, &routines));
+    zassert_equal(sink.count, 4);
+    zassert_equal(routines.finds, 1);
 }

@@ -109,6 +109,11 @@ namespace Gcode
         // Resets interp and the dialect's own state for a new program.
         virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) = 0;
         virtual const char *translate(Words &words) = 0;
+        // A program of this dialect needs M2, M30 or a closing % to end.
+        virtual bool endRequired() const
+        {
+            return false;
+        }
         virtual ~Dialect()
         {}
     };

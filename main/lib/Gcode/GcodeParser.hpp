@@ -27,7 +27,7 @@
 // here, and O-words are matched and linked. No Zephyr dependency; no heap.
 namespace Gcode
 {
-    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line);
+    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired);
 
     // One line as it is, for MDI: its O-words are not matched.
     const char *parseLine(const char *text, size_t len, Ast &ast);

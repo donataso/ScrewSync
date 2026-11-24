@@ -30,6 +30,8 @@ namespace Gcode
         memset(locals_, 0, sizeof(locals_));
         memset(probe_, 0, sizeof(probe_));
         probeMotor_ = 0;
+        returnValue_ = 0;
+        valueReturned_ = false;
         namedCount_ = 0;
         depth_ = 0;
     }
@@ -119,6 +121,14 @@ namespace Gcode
             value = probeMotor_;
             return true;
         }
+        if (!strcmp(name, RETURN_VALUE)) {
+            value = returnValue_;
+            return true;
+        }
+        if (!strcmp(name, RETURN_RETURNED)) {
+            value = valueReturned_;
+            return true;
+        }
         const Named *e = find(name, levelOf(name));
         if (e) {
             value = e->value;
@@ -128,7 +138,7 @@ namespace Gcode
 
     const char *Params::setNamed(const char *name, double value)
     {
-        if (!strcmp(name, PROBE_MOTOR)) {
+        if (!strcmp(name, PROBE_MOTOR) || !strcmp(name, RETURN_VALUE) || !strcmp(name, RETURN_RETURNED)) {
             return "read-only parameter";
         }
         uint8_t level = levelOf(name);
@@ -144,6 +154,12 @@ namespace Gcode
         }
         e->value = value;
         return nullptr;
+    }
+
+    void Params::setReturn(double value, bool returned)
+    {
+        returnValue_ = value;
+        valueReturned_ = returned;
     }
 
     void Params::setProbe(double zValue, double xValue, bool found, double motor)

@@ -158,11 +158,21 @@ replies; see `docs/screen.md`.
   - Parameters keep their values until reboot. MDI and jobs share them.
   - `[...]` expressions: `**`, `* / MOD`, `+ -`, `EQ NE GT GE LT LE`,
     `AND OR XOR`, in that precedence; `ABS ACOS ASIN COS EXP FIX FUP ROUND
-    LN SIN SQRT TAN [x]` and `ATAN[y]/[x]`, in degrees.
+    LN SIN SQRT TAN [x]` and `ATAN[y]/[x]`, in degrees. `EQ`, `NE`, `GE`
+    and `LE` compare with the LinuxCNC tolerance, `GT` and `LT` are exact.
+    `EXISTS[#<name>]` is 1 if the parameter is set, else 0; a local name is
+    looked up in the current call level only.
   - Assignments on a line apply after its words.
-  - O-words: `sub`/`endsub`/`call`, `if`/`else`/`endif`,
-    `while`/`endwhile`, `repeat`/`endrepeat`. Labels are numbers or
-    `<names>`.
+  - O-words: `sub`/`endsub`/`return`/`call`, `if`/`elseif`/`else`/`endif`,
+    `while`/`endwhile`, `do`/`while`, `repeat`/`endrepeat`, `break` and
+    `continue` (of a `while` or `do`). Labels are numbers or `<names>`;
+    `o100` is `o<100>`. A label belongs to one block of its sub, or of the
+    main program; `sub` names are global. `o[<expr>] call` and
+    `o#<n> call` call a label that is computed. All `elseif` conditions of
+    an `if` are evaluated, also after the taken branch.
+  - `return [x]` and `endsub [x]` set `#<_value>` and
+    `#<_value_returned>` (1 if a value was given, else 0). Both are
+    read-only. Arguments that a call does not give are 0.
   - `(MSG, text)`: the job phase. `(ABORT, text)`: ends the job with
     `text` as the error. `(PRINT, text)`: each `#n` / `#<name>` in `text`
     is replaced by its value; the line is a push, `print <text>` on the
@@ -172,12 +182,21 @@ replies; see `docs/screen.md`.
     that line, an MDI line is refused. `MSG` and `ABORT` are for jobs only.
     In MDI, `PRINT` takes one queue slot, takes the values when the line
     is accepted and prints when the moves before it end.
+- A program of the `linuxcnc` dialect needs an M2 or M30 (in a block or a
+  sub too) or a closing `%`; without the `%`, a run that reaches the end
+  of the program stops with an error. A `%` as the first line that is
+  not blank starts the percent form, the next `%` line ends the file. After
+  an M2 or M30 outside all blocks only `sub` blocks are read; every other
+  line is ignored. A routine, an MDI line and a `call` command need no end.
+  Numeric labels are read as integers: `o100.0` and `o+00100` are `o<100>`.
 - Lines run at execution time: a line is evaluated after the moves before
   it end, so a G38 result is known to the next line.
-- `o<name> call` finds a sub in the same file, then in the program, then
-  a routine (see "G-code (HTTP)"), then a built-in routine
-  (`main/lib/GcodeStore/routines/`). A routine shares the modal state of
-  its caller.
+- `o<name> call` finds, in this order, a sub of the same file, a sub that
+  the program has passed, a routine (see "G-code (HTTP)"), a built-in
+  routine (`main/lib/GcodeStore/routines/`), then a sub that comes later
+  in the program. The program passes a sub when it runs over it; it is an
+  error if it does so after a call of that sub. A routine shares the modal
+  state of its caller.
 - `o<name> call [<arg>]...` as a command runs that routine as a G-code
   job, whatever the selected mode. Refused while a job or MDI runs. Its
   G0/G1 moves do not wait for the spindle. Claims only the enabled axes.

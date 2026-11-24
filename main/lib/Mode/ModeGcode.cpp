@@ -69,7 +69,7 @@ namespace
     Gcode::Program g_program;
     Routines g_routines;
     Job g_job;
-    constexpr size_t CALL_ARENA = 2048;
+    constexpr size_t CALL_ARENA = 4096;
     uint8_t g_callMem[CALL_ARENA];
     Gcode::Ast g_callAst;
     const char *g_call = nullptr;
@@ -183,7 +183,7 @@ namespace
             len = strlen(g_call);
             g_callAst.init(g_callMem, sizeof(g_callMem));
             uint32_t line;
-            const char *parseError = Gcode::parse(g_call, len, g_callAst, line);
+            const char *parseError = Gcode::parse(g_call, len, g_callAst, line, false);
             if (parseError) {
                 return parseError;
             }

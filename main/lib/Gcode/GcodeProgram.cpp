@@ -27,14 +27,26 @@ namespace
     {
         StepSink &sink;
         size_t count = 0;
+        bool ended = false;
         explicit Counter(StepSink &s) : sink(s)
         {}
         void emit(const Step &step) override
         {
             count++;
+            ended = ended || step.kind == StepKind::End;
             sink.emit(step);
         }
     };
+
+    bool testBit(const uint8_t *bits, size_t index)
+    {
+        return (bits[index / 8] & (1u << (index % 8))) != 0;
+    }
+
+    void setBit(uint8_t *bits, size_t index)
+    {
+        bits[index / 8] |= (uint8_t)(1u << (index % 8));
+    }
 
     template <size_t N>
     void copyStr(char (&out)[N], const char *s)
@@ -61,6 +73,10 @@ namespace Gcode
         errorLine_ = 0;
         message_[0] = '\0';
         unknown_ = false;
+        jumped_ = false;
+        ended_ = false;
+        memset(passed_, 0, sizeof(passed_));
+        memset(called_, 0, sizeof(called_));
     }
 
     Context Program::context() const
@@ -78,12 +94,78 @@ namespace Gcode
         return Status::Error;
     }
 
+    Program::Status Program::evalReturn(const Stmt &stmt, bool passing)
+    {
+        const uint8_t *fields = stmt.fields();
+        double v = 0;
+        bool has = fields[sizeof(uint32_t)] != 0;
+        if (has) {
+            Context ctx = context();
+            ctx.definingSub = passing;
+            const uint8_t *arg = fields + sizeof(uint32_t) + 1;
+            const char *err = evalOperand(arg, ctx, v);
+            if (ctx.unknown) {
+                unknown_ = true;
+                return Status::End;
+            }
+            if (err) {
+                return fail(err);
+            }
+        }
+        setup_.params->setReturn(v, has);
+        return Status::Busy;
+    }
+
+    Program::Status Program::leave(const Stmt &stmt)
+    {
+        Status status = evalReturn(stmt, false);
+        if (status != Status::Busy) {
+            return status;
+        }
+        repeatCount_ = frames_[depth_].repeatBase;
+        depth_--;
+        setup_.params->leave();
+        return Status::Busy;
+    }
+
+    Program::Status Program::pass(const Stmt &stmt)
+    {
+        const uint8_t *fields = stmt.fields();
+        size_t ordinal = fields[3 * sizeof(uint32_t)];
+        if (testBit(called_, ordinal)) {
+            return fail("sub reached after its call");
+        }
+        setBit(passed_, ordinal);
+        Frame &f = frames_[depth_];
+        for (uint32_t n = loadU32(fields + 2 * sizeof(uint32_t)); n != NO_LINK; n = loadU32(f.ast->at(n).fields())) {
+            Stmt ret = f.ast->at(n);
+            lineNo_ = ret.line;
+            Status status = evalReturn(ret, true);
+            if (status != Status::Busy) {
+                return status;
+            }
+        }
+        f.pc = loadU32(fields);
+        return Status::Busy;
+    }
+
     Program::Status Program::call(const Stmt &stmt)
     {
         const uint8_t *p = stmt.fields();
         size_t argc = *p++;
+        bool indirect = *p++ != 0;
         Context ctx = context();
         const char *err = nullptr;
+        char indirectLabel[LABEL_MAX + 1];
+        const char *label = stmt.label();
+        if (indirect) {
+            double v = 0;
+            err = evalOperand(p, ctx, v);
+            if (!err && !integerLabel(v, indirectLabel)) {
+                err = "bad label";
+            }
+            label = indirectLabel;
+        }
         for (size_t i = 0; i < argc && !err; i++) {
             err = evalOperand(p, ctx, args_[i]);
         }
@@ -97,27 +179,40 @@ namespace Gcode
         if (depth_ >= CALL_DEPTH) {
             return fail("calls too deep");
         }
-        const char *label = stmt.label();
+        const Ast *main = frames_[0].ast;
         const Ast *ast = frames_[depth_].ast;
-        uint32_t sub = ast->findSub(label);
-        if (sub == NO_LINK && depth_) {
-            ast = frames_[0].ast;
-            sub = ast->findSub(label);
+        uint32_t sub = ast == main ? NO_LINK : ast->findSub(label);
+        uint32_t mainSub = main->findSub(label);
+        size_t ordinal = mainSub == NO_LINK ? 0 : main->at(mainSub).fields()[3 * sizeof(uint32_t)];
+        bool mainCalled = mainSub != NO_LINK && testBit(called_, ordinal);
+        if (sub == NO_LINK && mainSub != NO_LINK && testBit(passed_, ordinal)) {
+            ast = main;
+            sub = mainSub;
+        }
+        if (sub == NO_LINK && !setup_.dryRun && !mainCalled) {
+            const char *error = nullptr;
+            ast = setup_.routines ? setup_.routines->find(label, error) : nullptr;
+            if (!ast && error) {
+                return fail(error);
+            }
+            if (ast) {
+                sub = ast->findSub(label);
+                if (sub == NO_LINK) {
+                    return fail("routine has no sub");
+                }
+            }
+        }
+        if (sub == NO_LINK && mainSub != NO_LINK && !setup_.dryRun) {
+            ast = main;
+            sub = mainSub;
+            setBit(called_, ordinal);
         }
         if (sub == NO_LINK) {
             if (setup_.dryRun) {
                 unknown_ = true;
                 return Status::End;
             }
-            const char *error = nullptr;
-            ast = setup_.routines ? setup_.routines->find(label, error) : nullptr;
-            if (!ast) {
-                return fail(error ? error : "unknown routine");
-            }
-            sub = ast->findSub(label);
-            if (sub == NO_LINK) {
-                return fail("routine has no sub");
-            }
+            return fail("unknown routine");
         }
         if (!setup_.params->enter(args_, argc)) {
             return fail("calls too deep");
@@ -130,20 +225,29 @@ namespace Gcode
     {
         Frame &f = frames_[depth_];
         const uint8_t *fields = stmt.fields();
+        bool jumped = jumped_;
+        jumped_ = false;
         switch (stmt.kind) {
         case Node::Sub:
-        case Node::Else:
-        case Node::Endwhile:
-            f.pc = loadU32(fields);
-            return Status::Busy;
+            return pass(stmt);
         case Node::Endsub:
-            repeatCount_ = f.repeatBase;
-            depth_--;
-            setup_.params->leave();
-            return Status::Busy;
+        case Node::Return:
+            return leave(stmt);
         case Node::Call:
             return call(stmt);
         case Node::Endif:
+        case Node::Do:
+            return Status::Busy;
+        case Node::Else:
+            f.pc = jumped ? after : loadU32(fields);
+            return Status::Busy;
+        case Node::Endwhile:
+            f.pc = loadU32(fields);
+            return Status::Busy;
+        case Node::Break:
+        case Node::Continue:
+            repeatCount_ -= fields[2 * sizeof(uint32_t)];
+            f.pc = loadU32(fields);
             return Status::Busy;
         case Node::Endrepeat:
             if (--repeats_[repeatCount_ - 1] > 0) {
@@ -155,7 +259,8 @@ namespace Gcode
         default:
             break;
         }
-        const uint8_t *arg = fields + sizeof(uint32_t);
+        bool labeled = stmt.kind == Node::If || stmt.kind == Node::While || stmt.kind == Node::Repeat;
+        const uint8_t *arg = fields + (labeled ? 2 : 1) * sizeof(uint32_t);
         double v = 0;
         Context ctx = context();
         const char *err = evalOperand(arg, ctx, v);
@@ -166,18 +271,36 @@ namespace Gcode
         if (err) {
             return fail(err);
         }
-        bool enter = v != 0;
-        if (stmt.kind == Node::Repeat) {
-            double count = round(v);
-            enter = count > 0;
-            if (enter) {
-                if (repeatCount_ >= REPEAT_MAX) {
-                    return fail("blocks too deep");
-                }
-                repeats_[repeatCount_++] = count > 1e9 ? 1000000000 : (int32_t)count;
+        uint32_t target = loadU32(fields);
+        switch (stmt.kind) {
+        case Node::If:
+            f.pc = v != 0 ? after : target;
+            jumped_ = v == 0;
+            break;
+        case Node::Elseif:
+            f.pc = jumped && v != 0 ? after : target;
+            jumped_ = jumped && v == 0;
+            break;
+        case Node::While:
+            f.pc = v != 0 ? after : target;
+            break;
+        case Node::DoWhile:
+            f.pc = v != 0 ? target : after;
+            break;
+        default:
+        {
+            double count = nearbyint(v);
+            if (count <= 0) {
+                f.pc = target;
+                break;
             }
+            if (repeatCount_ >= REPEAT_MAX) {
+                return fail("blocks too deep");
+            }
+            repeats_[repeatCount_++] = count > 1e9 ? 1000000000 : (int32_t)count;
+            break;
         }
-        f.pc = enter ? after : loadU32(fields);
+        }
         return Status::Busy;
     }
 
@@ -227,14 +350,22 @@ namespace Gcode
         if (err) {
             return fail(err);
         }
+        ended_ = counter.ended;
         return counter.count ? Status::Steps : Status::Busy;
     }
 
     Program::Status Program::next(StepSink &sink, uint32_t maxLines)
     {
         for (uint32_t n = 0; n < maxLines; n++) {
+            if (ended_) {
+                return Status::End;
+            }
             Frame &f = frames_[depth_];
             if (f.pc >= f.ast->size()) {
+                if (f.ast->endRequired() && !f.ast->percentEnd()) {
+                    lineNo_ = 0;
+                    return fail("program end missing");
+                }
                 return Status::End;
             }
             Stmt stmt = f.ast->at(f.pc);

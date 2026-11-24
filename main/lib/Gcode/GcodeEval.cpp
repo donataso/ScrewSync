@@ -23,7 +23,7 @@ namespace
 {
     using namespace Gcode;
 
-    constexpr double TOLERANCE_EQUAL = 0.0001;
+    constexpr double TOLERANCE_EQUAL = 1e-6;
     constexpr double DEG = 3.14159265358979323846 / 180.0;
     constexpr uint32_t POWERS_OF_TEN[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000};
 
@@ -70,11 +70,26 @@ namespace
         if (ctx.params->named(name, out)) {
             return nullptr;
         }
+        if (ctx.definingSub) {
+            return nullptr;
+        }
         if (ctx.dryRun) {
             ctx.unknown = true;
             return nullptr;
         }
         return "undefined parameter";
+    }
+
+    double existsNamed(Context &ctx, const char *name)
+    {
+        double v;
+        bool length;
+        bool live;
+        if ((name[0] == '_' && ctx.source && ctx.source->get(name, v, length, live)) || ctx.params->named(name, v)) {
+            return 1;
+        }
+        ctx.unknown = ctx.unknown || (ctx.dryRun && name[0] == '_');
+        return 0;
     }
 
     double scaled(int32_t mantissa, uint8_t decimals)
@@ -121,6 +136,10 @@ namespace
             used = sizeof(n);
             return readNumbered(ctx, n, out);
         }
+        case Code::PUSH_EXISTS:
+            used = (size_t)p[0] + 2;
+            out = existsNamed(ctx, (const char *)p + 1);
+            return nullptr;
         default:
             used = (size_t)p[0] + 2;
             return readNamed(ctx, (const char *)p + 1, out);
@@ -167,13 +186,13 @@ namespace
             out = a > b;
             break;
         case Code::GE:
-            out = a >= b;
+            out = fabs(a - b) < TOLERANCE_EQUAL || a >= b;
             break;
         case Code::LT:
             out = a < b;
             break;
         case Code::LE:
-            out = a <= b;
+            out = fabs(a - b) < TOLERANCE_EQUAL || a <= b;
             break;
         case Code::AND:
             out = a != 0 && b != 0;
@@ -245,7 +264,7 @@ namespace
         for (size_t i = 0; i < len;) {
             uint8_t op = code[i++];
             const char *err = nullptr;
-            if (op <= Code::PUSH_NAME) {
+            if (op <= Code::PUSH_NAME || op == Code::PUSH_EXISTS) {
                 size_t used;
                 err = pushValue(op, code + i, ctx, stack[top], used);
                 top++;
@@ -302,6 +321,21 @@ namespace
 
 namespace Gcode
 {
+    bool integerLabel(double value, char (&out)[LABEL_MAX + 1])
+    {
+        double whole = floor(value);
+        if (value - whole > 0.9999) {
+            whole = ceil(value);
+        } else if (value - whole > 0.0001) {
+            return false;
+        }
+        if (fabs(whole) > 1e9) {
+            return false;
+        }
+        snprintf(out, sizeof(out), "%d", (int)whole);
+        return true;
+    }
+
     const char *evalOperand(const uint8_t *&p, Context &ctx, double &out)
     {
         uint8_t kind = *p++ >> 5;
