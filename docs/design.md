@@ -190,10 +190,14 @@ User side: [pins.md](pins.md).
 - `main/lib/Gcode` has no Zephyr dependency and no heap. A `Dialect`
   (`lathecode`, `linuxcnc`, `ngc`) turns its lines into standard
   (LinuxCNC) words. `Interpreter` turns the words into `Step`s.
-- `Program` runs a program at execution time: it reads a line only after
-  the steps before it are done, so a G38 result is known to the next
-  line. It also runs the O-word flow and the routine calls. `GcodeNgc`
-  parses the parameters and expressions.
+- `parse` turns the text into an `Ast` once, when the program is loaded.
+  It finds all syntax errors and links the O-words. `Program` runs the
+  `Ast` at execution time: it evaluates a line only after the steps
+  before it are done, so a G38 result is known to the next line. It also
+  runs the O-word flow and the routine calls.
+- An `Ast` lives in a fixed arena. `GcodeStore` has two arenas in PSRAM,
+  one for the active program and one for the next check, and one arena
+  for each loaded routine. A program that does not fit is refused.
 - `Mdi` keeps the modal state between MDI lines. A `@` line runs on a
   fresh interpreter at the session position.
 - `ModeSteps` is the one step runner for programs, MDI and routines. It

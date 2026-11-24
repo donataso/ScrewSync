@@ -16,17 +16,20 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include <zephyr/ztest.h>
+#include <stdio.h>
 #include <string.h>
 #include "GcodeDialects.hpp"
 #include "GcodeMeta.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
+#include "gcode_test_util.hpp"
 
 using namespace Gcode;
 
 namespace
 {
     Params g_params;
-    Line g_line;
+    LineValues g_values;
 
     struct Source : ParamSource
     {
@@ -54,28 +57,53 @@ namespace
         }
     };
 
-    struct Routines : RoutineSource
+    struct RoutineText
     {
-        const char *find(const char *label, size_t &len) override
+        const char *label;
+        const char *text;
+        size_t len;
+    };
+
+    class Routines : public RoutineSource
+    {
+    public:
+        static constexpr size_t MAX = 4;
+
+        Routines(const RoutineText *texts, size_t count) : texts_(texts), count_(count)
+        {}
+
+        const Ast *find(const char *label, const char *&) override
         {
-            static const char *const BACK = "o<back> sub\nG91 G0 Z#1\nG90\no<back> endsub\n";
-            if (strcmp(label, "back") != 0) {
-                return nullptr;
+            for (size_t i = 0; i < count_; i++) {
+                if (!strcmp(texts_[i].label, label)) {
+                    asts_[i].init(mem_[i], sizeof(mem_[i]));
+                    uint32_t line;
+                    zassert_is_null(parse(texts_[i].text, texts_[i].len, asts_[i], line), "line %u", line);
+                    asts_[i].setName(label);
+                    return &asts_[i];
+                }
             }
-            len = strlen(BACK);
-            return BACK;
+            return nullptr;
         }
+
+    private:
+        const RoutineText *texts_;
+        size_t count_;
+        uint8_t mem_[MAX][4096];
+        Ast asts_[MAX];
     };
 
     struct Collect : StepSink
     {
         Step steps[32];
         size_t count = 0;
+        size_t total = 0;
         void emit(const Step &step) override
         {
             if (count < 32) {
                 steps[count++] = step;
             }
+            total++;
         }
     };
 
@@ -84,8 +112,8 @@ namespace
         char text[MAX_LINE_LEN];
         snprintf(text, sizeof(text), "#<_r> = %s", expr);
         Context ctx{&g_params, nullptr, DU_PER_MM};
-        zassert_is_null(parseLine(text, ctx, g_line), "%s", expr);
-        zassert_is_null(applyAssigns(g_line, g_params, nullptr));
+        zassert_is_null(GcodeTest::evalText(text, ctx, g_values), "%s", expr);
+        zassert_is_null(applyAssigns(g_values, g_params, nullptr));
         double v = 0;
         zassert_true(g_params.named("_r", v));
         return v;
@@ -96,16 +124,30 @@ namespace
         char text[MAX_LINE_LEN];
         snprintf(text, sizeof(text), "#<_r> = %s", expr);
         Context ctx{&g_params, nullptr, DU_PER_MM};
-        return parseLine(text, ctx, g_line);
+        return GcodeTest::evalText(text, ctx, g_values);
+    }
+
+    Ast &parsed(const char *text, const char *&error, uint32_t &line)
+    {
+        static uint8_t mem[256 * 1024];
+        static Ast ast;
+        ast.init(mem, sizeof(mem));
+        error = parse(text, strlen(text), ast, line);
+        return ast;
     }
 
     // Runs to the end; probe steps trip at their target.
-    const char *run(const char *text, Collect &sink, Source *source = nullptr)
+    const char *run(const char *text, Collect &sink, Source *source = nullptr, RoutineSource *routines = nullptr)
     {
         static Program program;
-        static Routines routines;
+        const char *error;
+        uint32_t line;
+        Ast &ast = parsed(text, error, line);
+        if (error) {
+            return error;
+        }
         g_params.clear();
-        program.begin({find("linuxcnc"), &g_params, source, &routines, false}, text, strlen(text), 0, 0);
+        program.begin({find("linuxcnc"), &g_params, source, routines, false}, ast, 0, 0);
         while (true) {
             size_t before = sink.count;
             Program::Status s = program.next(sink, 1000);
@@ -120,6 +162,20 @@ namespace
                 program.probeDone(p.zDu, p.xDu, p.zDu, p.xDu, true, p.zDu);
             }
         }
+    }
+
+    const char *parseError(const char *text, uint32_t &line)
+    {
+        const char *error;
+        parsed(text, error, line);
+        return error;
+    }
+
+    double namedValue(const char *name)
+    {
+        double v = 0;
+        zassert_true(g_params.named(name, v));
+        return v;
     }
 }
 
@@ -138,6 +194,8 @@ ZTEST(gcode_ngc, test_expressions)
     zassert_within(eval("[1 XOR 0]"), 1.0, 1e-9);
     zassert_within(eval("SIN[30]"), 0.5, 1e-9);
     zassert_within(eval("ATAN[1]/[1]"), 45.0, 1e-9);
+    zassert_within(eval("ATAN[-0]/[-1]"), -180.0, 1e-9);
+    zassert_within(eval("ATAN[0]/[-0]"), 180.0, 1e-9);
     zassert_within(eval("[SQRT[16] + ABS[-2]]"), 6.0, 1e-9);
     zassert_within(eval("FIX[-1.5]"), -2.0, 1e-9);
     zassert_within(eval("FUP[1.2]"), 2.0, 1e-9);
@@ -155,62 +213,90 @@ ZTEST(gcode_ngc, test_parameters)
     zassert_within(eval("5"), 5.0, 1e-9);
     Context ctx{&g_params, nullptr, DU_PER_MM};
     // Values on a line are read before its assignments apply.
-    zassert_is_null(parseLine("#1 = 2 #2 = #1", ctx, g_line));
-    zassert_is_null(applyAssigns(g_line, g_params, nullptr));
+    zassert_is_null(GcodeTest::evalText("#1 = 2 #2 = #1", ctx, g_values));
+    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
     double v;
     zassert_is_null(g_params.numbered(2, v));
     zassert_within(v, 0.0, 1e-9);
-    zassert_is_null(parseLine("#<My Value> = #[1 + 0]", ctx, g_line));
-    zassert_is_null(applyAssigns(g_line, g_params, nullptr));
+    zassert_is_null(GcodeTest::evalText("#<My Value> = #[1 + 0]", ctx, g_values));
+    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
     zassert_true(g_params.named("myvalue", v));
     zassert_within(v, 2.0, 1e-9);
-    zassert_not_null(parseLine("G0 X#<nope>", ctx, g_line));
-    zassert_not_null(parseLine("G0 X#31", ctx, g_line));
-    zassert_is_null(parseLine("#5061 = 1", ctx, g_line));
-    zassert_not_null(applyAssigns(g_line, g_params, nullptr));
+    zassert_not_null(GcodeTest::evalText("G0 X#<nope>", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("G0 X#31", ctx, g_values));
+    zassert_str_equal(GcodeTest::evalText("#[#2] = 1", ctx, g_values), "bad parameter");
+    zassert_is_null(GcodeTest::evalText("#<a> = 3", ctx, g_values));
+    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(GcodeTest::evalText("#[#<a> - 1] = 4", ctx, g_values));
+    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_is_null(g_params.numbered(2, v));
+    zassert_within(v, 4.0, 1e-9);
+    zassert_is_null(GcodeTest::evalText("#5061 = 1", ctx, g_values));
+    zassert_not_null(applyAssigns(g_values, g_params, nullptr));
 }
 
 ZTEST(gcode_ngc, test_source_in_program_units)
 {
     Source source;
     Context ctx{&g_params, &source, DU_PER_INCH};
-    zassert_is_null(parseLine("G1 F#<_probe_feed>", ctx, g_line));
-    zassert_within(g_line.words.words[1].value, 30.0 / 25.4, 1e-9);
-    zassert_is_null(parseLine("#<_probe_feed> = 1", ctx, g_line));
-    zassert_not_null(applyAssigns(g_line, g_params, &source));
+    zassert_is_null(GcodeTest::evalText("G1 F#<_probe_feed>", ctx, g_values));
+    zassert_within(g_values.words.words[1].value, 30.0 / 25.4, 1e-9);
+    zassert_is_null(GcodeTest::evalText("#<_probe_feed> = 1", ctx, g_values));
+    zassert_not_null(applyAssigns(g_values, g_params, &source));
 }
 
 ZTEST(gcode_ngc, test_comments)
 {
     Context ctx{&g_params, nullptr, DU_PER_MM};
-    zassert_is_null(parseLine("G0 X1 (MSG, back off) (msg, second)", ctx, g_line));
-    zassert_equal(g_line.comment, Comment::Msg);
-    zassert_str_equal(g_line.message, "back off");
-    zassert_equal(g_line.words.count, 2);
-    zassert_is_null(parseLine("(abort,  no contact )", ctx, g_line));
-    zassert_equal(g_line.comment, Comment::Abort);
-    zassert_str_equal(g_line.message, "no contact");
+    zassert_is_null(GcodeTest::evalText("G0 X1 (MSG, back off) (msg, second)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Msg);
+    zassert_str_equal(g_values.message(), "back off");
+    zassert_equal(g_values.words.count, 2);
+    zassert_is_null(GcodeTest::evalText("(abort,  no contact )", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Abort);
+    zassert_str_equal(g_values.message(), "no contact");
+}
+
+namespace
+{
+    Stmt parsedLine(const char *text, const char *&error)
+    {
+        static uint8_t mem[512];
+        static Ast ast;
+        ast.init(mem, sizeof(mem));
+        error = parseLine(text, strlen(text), ast);
+        return ast.size() ? ast.at(0) : Stmt{Node::Line, 0, 0, nullptr};
+    }
 }
 
 ZTEST(gcode_ngc, test_oword_parse)
 {
+    const char *error;
     Context ctx{&g_params, nullptr, DU_PER_MM};
-    zassert_is_null(parseLine("O<Probe Z> call [1] [-1 * 2]", ctx, g_line));
-    zassert_equal(g_line.okind, OKind::Call);
-    zassert_str_equal(g_line.label, "probez");
-    zassert_equal(g_line.argCount, 2);
-    zassert_within(g_line.args[1], -2.0, 1e-9);
-    zassert_is_null(parseLine("N10 o100 if [1]", ctx, g_line));
-    zassert_equal(g_line.okind, OKind::If);
-    zassert_str_equal(g_line.label, "100");
-    zassert_not_null(parseLine("o100 if", ctx, g_line));
-    zassert_not_null(parseLine("o100 elseif [1]", ctx, g_line));
-    zassert_not_null(parseLine("G0 o100 endif", ctx, g_line));
-    OKind kind;
-    char label[LABEL_MAX + 1];
-    zassert_true(scanOword("o101 endwhile (done)", kind, label));
-    zassert_equal(kind, OKind::Endwhile);
-    zassert_false(scanOword("G0 X1", kind, label));
+    Stmt call = parsedLine("O<Probe Z> call [1] [-1 * 2]", error);
+    zassert_is_null(error);
+    zassert_equal(call.kind, Node::Call);
+    zassert_str_equal(call.label(), "probez");
+    const uint8_t *p = call.fields();
+    zassert_equal(*p++, 2);
+    double v = 0;
+    zassert_is_null(evalOperand(p, ctx, v));
+    zassert_within(v, 1.0, 1e-9);
+    zassert_is_null(evalOperand(p, ctx, v));
+    zassert_within(v, -2.0, 1e-9);
+    Stmt ifLine = parsedLine("N10 o100 if [1]", error);
+    zassert_is_null(error);
+    zassert_equal(ifLine.kind, Node::If);
+    zassert_str_equal(ifLine.label(), "100");
+    zassert_equal(parsedLine("o101 endwhile (done)", error).kind, Node::Endwhile);
+    zassert_is_null(error);
+    zassert_equal(parsedLine("G0 X1", error).kind, Node::Line);
+    zassert_str_equal(parsedLine("o100 if", error).label(), "100");
+    zassert_str_equal(error, "O-word needs a value");
+    parsedLine("o100 elseif [1]", error);
+    zassert_str_equal(error, "unsupported O-word");
+    parsedLine("G0 o100 endif", error);
+    zassert_str_equal(error, "O-word not first");
 }
 
 ZTEST(gcode_ngc, test_flow)
@@ -245,6 +331,9 @@ ZTEST(gcode_ngc, test_flow)
 ZTEST(gcode_ngc, test_subs_and_routines)
 {
     Collect sink;
+    static const char BACK[] = "o<back> sub\nG91 G0 Z#1\nG90\no<back> endsub\n";
+    static const RoutineText ROUTINE_TEXTS[] = {{"back", BACK, sizeof(BACK) - 1}};
+    static Routines routines(ROUTINE_TEXTS, 1);
     const char *text = "o<twice> sub\n"
                        "  G0 Z[#1 * 2]\n"
                        "  o<back> call [-1]\n"
@@ -252,14 +341,14 @@ ZTEST(gcode_ngc, test_subs_and_routines)
                        "G0 X1\n"
                        "o<twice> call [3]\n"
                        "G0 X#1\n";
-    zassert_is_null(run(text, sink));
+    zassert_is_null(run(text, sink, nullptr, &routines));
     zassert_equal(sink.count, 4);
     zassert_equal(sink.steps[1].zDu, 6 * DU_PER_MM);
     zassert_equal(sink.steps[2].zDu, 5 * DU_PER_MM);
     zassert_equal(sink.steps[2].line, 2);
     // Locals of the sub are gone after it returns.
     zassert_equal(sink.steps[3].xDu, 0);
-    zassert_not_null(run("o<none> call\n", sink));
+    zassert_str_equal(run("o<none> call\n", sink, nullptr, &routines), "unknown routine");
 }
 
 ZTEST(gcode_ngc, test_probe_results)
@@ -284,21 +373,19 @@ ZTEST(gcode_ngc, test_abort)
     zassert_equal(sink.count, 0);
 }
 
-ZTEST(gcode_ngc, test_check_program)
+ZTEST(gcode_ngc, test_parse_matches_blocks)
 {
     uint32_t line;
-    const char *ok = "o<a> sub\no1 if [1]\no1 else\no1 endif\no<a> endsub\no<a> call\n";
-    zassert_is_null(checkProgram(ok, strlen(ok), line));
-    const char *open = "G0 X1\no1 while [1]\nG0 X2\n";
-    zassert_not_null(checkProgram(open, strlen(open), line));
+    zassert_is_null(parseError("o<a> sub\no1 if [1]\no1 else\no1 endif\no<a> endsub\no<a> call\n", line));
+    zassert_str_equal(parseError("G0 X1\no1 while [1]\nG0 X2\n", line), "O-word not closed");
     zassert_equal(line, 2);
-    const char *crossed = "o1 if [1]\no2 while [1]\no1 endif\no2 endwhile\n";
-    zassert_not_null(checkProgram(crossed, strlen(crossed), line));
+    zassert_str_equal(parseError("o1 if [1]\no2 while [1]\no1 endif\no2 endwhile\n", line), "unmatched O-word");
     zassert_equal(line, 3);
-    const char *nested = "o1 if [1]\no<a> sub\no<a> endsub\no1 endif\n";
-    zassert_not_null(checkProgram(nested, strlen(nested), line));
-    const char *bad = "G0 X1\nG0 X[1 +\n";
-    zassert_not_null(checkProgram(bad, strlen(bad), line));
+    zassert_str_equal(parseError("o1 if [1]\no<a> sub\no<a> endsub\no1 endif\n", line), "sub inside a block");
+    zassert_equal(line, 2);
+    zassert_str_equal(parseError("o1 if [1]\no1 else\no1 else\no1 endif\n", line), "unmatched else");
+    zassert_equal(line, 3);
+    zassert_str_equal(parseError("G0 X1\nG0 X[1 +\n", line), "malformed word");
     zassert_equal(line, 2);
 }
 
@@ -306,23 +393,26 @@ ZTEST(gcode_ngc, test_validate_counts)
 {
     Dialect &dialect = *find("linuxcnc");
     const char *loop = "o1 repeat [3]\nG0 X1\nG0 X0\no1 endrepeat\n";
-    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(loop, strlen(loop), dialect);
+    static uint8_t mem[4096];
+    static Ast ast;
+    ast.init(mem, sizeof(mem));
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(loop, strlen(loop), dialect, ast);
     zassert_true(r.ok);
     zassert_true(r.stepsKnown);
     zassert_equal(r.steps, 6);
 
     const char *probe = "G0 X1\nG38.2 Z-1 F10\nG0 X#5061\n";
-    r = GcodeMeta::validateProgram(probe, strlen(probe), dialect);
+    r = GcodeMeta::validateProgram(probe, strlen(probe), dialect, ast);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 
     const char *call = "G0 X1\no<elsewhere> call\n";
-    r = GcodeMeta::validateProgram(call, strlen(call), dialect);
+    r = GcodeMeta::validateProgram(call, strlen(call), dialect, ast);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 
     const char *routine = "o<r> sub\nG0 X1\no<r> endsub\n";
-    r = GcodeMeta::validateProgram(routine, strlen(routine), *find(ROUTINE_DIALECT));
+    r = GcodeMeta::validateProgram(routine, strlen(routine), *find(ROUTINE_DIALECT), ast);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 }
@@ -367,28 +457,22 @@ namespace
         }
     };
 
-    struct BuiltIn : RoutineSource
-    {
-        const char *find(const char *label, size_t &len) override
-        {
-            len = sizeof(PROBE_NGC);
-            return strcmp(label, "probe") != 0 ? nullptr : PROBE_NGC;
-        }
-    };
 }
 
 ZTEST(gcode_ngc, test_builtin_probe)
 {
-    uint32_t line = 0;
-    zassert_is_null(checkProgram(PROBE_NGC, sizeof(PROBE_NGC), line), "line %u", line);
-
+    static const RoutineText ROUTINE_TEXTS[] = {{"probe", PROBE_NGC, sizeof(PROBE_NGC)}};
+    static Routines routines(ROUTINE_TEXTS, 1);
     static Program program;
     ProbeSettings settings;
-    BuiltIn routines;
     Collect sink;
     const char *call = "o<probe> call [0] [-1]";
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed(call, error, line);
+    zassert_is_null(error);
     g_params.clear();
-    program.begin({find("linuxcnc"), &g_params, &settings, &routines, false}, call, strlen(call), 0, 0);
+    program.begin({find("linuxcnc"), &g_params, &settings, &routines, false}, ast, 0, 0);
     // Each touch trips 3 mm short of its target.
     while (true) {
         size_t before = sink.count;
@@ -429,20 +513,9 @@ namespace
 #include "routine_backlash.inc"
     };
 
-    struct AllBuiltIns : RoutineSource
-    {
-        const char *find(const char *label, size_t &len) override
-        {
-            if (!strcmp(label, "zero")) {
-                len = sizeof(ZERO_NGC);
-                return ZERO_NGC;
-            }
-            if (!strcmp(label, "backlash")) {
-                len = sizeof(BACKLASH_NGC);
-                return BACKLASH_NGC;
-            }
-            return nullptr;
-        }
+    const RoutineText BUILT_INS[] = {
+        {"zero", ZERO_NGC, sizeof(ZERO_NGC)},
+        {"backlash", BACKLASH_NGC, sizeof(BACKLASH_NGC)},
     };
 
     struct Prints : PrintSink
@@ -457,16 +530,17 @@ namespace
 
 ZTEST(gcode_ngc, test_builtin_zero)
 {
-    uint32_t line = 0;
-    zassert_is_null(checkProgram(ZERO_NGC, sizeof(ZERO_NGC), line), "line %u", line);
     static Program program;
-    AllBuiltIns routines;
+    static Routines routines(BUILT_INS, 2);
     Collect sink;
     const char *call = "o<zero> call [1] [1]";
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed(call, error, line);
+    zassert_is_null(error);
     g_params.clear();
     Source source;
-    program.begin({find("linuxcnc"), &g_params, &source, &routines, false}, call, strlen(call), 5 * DU_PER_MM,
-                  2 * DU_PER_MM);
+    program.begin({find("linuxcnc"), &g_params, &source, &routines, false}, ast, 5 * DU_PER_MM, 2 * DU_PER_MM);
     while (program.next(sink, 1000) == Program::Status::Steps) {
     }
     zassert_equal(sink.count, 2);
@@ -478,8 +552,7 @@ ZTEST(gcode_ngc, test_builtin_zero)
     Collect skipped;
     source.hasX = 0;
     g_params.clear();
-    program.begin({find("linuxcnc"), &g_params, &source, &routines, false}, call, strlen(call), 5 * DU_PER_MM,
-                  2 * DU_PER_MM);
+    program.begin({find("linuxcnc"), &g_params, &source, &routines, false}, ast, 5 * DU_PER_MM, 2 * DU_PER_MM);
     while (program.next(skipped, 1000) == Program::Status::Steps) {
     }
     zassert_equal(skipped.count, 1);
@@ -491,9 +564,13 @@ namespace
     {
         static Program program;
         Collect sink;
+        const char *parseFailure;
+        uint32_t line;
+        Ast &ast = parsed(text, parseFailure, line);
+        zassert_is_null(parseFailure);
         g_params.clear();
         g_params.setNumbered(1, 2.5);
-        program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, false, &prints}, text, strlen(text), 0, 0);
+        program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, false, &prints}, ast, 0, 0);
         Program::Status status;
         while ((status = program.next(sink, 1000)) == Program::Status::Steps) {
         }
@@ -530,17 +607,19 @@ ZTEST(gcode_ngc, test_print_undefined_named_parameter_is_job_error)
 
 ZTEST(gcode_ngc, test_builtin_backlash)
 {
-    uint32_t line = 0;
-    zassert_is_null(checkProgram(BACKLASH_NGC, sizeof(BACKLASH_NGC), line), "line %u", line);
     static Program program;
+    static Routines routines(BUILT_INS, 2);
     ProbeSettings settings;
-    AllBuiltIns routines;
     Prints prints;
     Collect sink;
     const char *call = "o<backlash> call [1] [-1] [2]";
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed(call, error, line);
+    zassert_is_null(error);
     g_params.clear();
     Program::Setup setup = {find("linuxcnc"), &g_params, &settings, &routines, false, &prints};
-    program.begin(setup, call, strlen(call), 0, 0);
+    program.begin(setup, ast, 0, 0);
     // Touches trip at their target. The motor travels 0.02 mm, then 0.04 mm,
     // more than the work position to open the contact.
     int32_t motor = 0;
@@ -571,4 +650,130 @@ ZTEST(gcode_ngc, test_builtin_backlash)
     zassert_equal(sink.steps[3].xDu, -8 * DU_PER_MM - 3 * DU_PER_MM / 2);
     zassert_equal(sink.steps[3].feed, 10 * DU_PER_MM);
     zassert_str_equal(prints.last, "backlash 0.030000");
+}
+
+ZTEST(gcode_ngc, test_spaces_have_no_meaning)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_is_null(GcodeTest::evalText("G1 X1 2.5 Z - 3 F 1 0 0", ctx, g_values));
+    zassert_equal(g_values.words.count, 4);
+    zassert_within(g_values.words.words[1].value, 12.5, 1e-9);
+    zassert_within(g_values.words.words[2].value, -3.0, 1e-9);
+    zassert_within(g_values.words.words[3].value, 100.0, 1e-9);
+    zassert_is_null(GcodeTest::evalText("#<My  Long Name> = [1 2 + 3]", ctx, g_values));
+    zassert_is_null(applyAssigns(g_values, g_params, nullptr));
+    zassert_within(namedValue("mylongname"), 15.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_arena_full)
+{
+    static uint8_t mem[64];
+    static Ast ast;
+    ast.init(mem, sizeof(mem));
+    const char *text = "G1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\n";
+    uint32_t line = 0;
+    zassert_str_equal(parse(text, strlen(text), ast, line), "program too complex");
+    zassert_equal(line, 3);
+    ast.init(mem, sizeof(mem));
+    zassert_is_null(parse(text, 50, ast, line));
+}
+
+ZTEST(gcode_ngc, test_loop_body_runs_from_the_parsed_program)
+{
+    Collect sink;
+    const char *text = "#<count> = 0\n"
+                       "o1 while [#<count> LT 5000]\n"
+                       "  #<count> = [#<count> + 1]\n"
+                       "  G0 X[#<count> MOD 7]\n"
+                       "o1 endwhile\n"
+                       "#<sum> = 0\n"
+                       "o2 repeat [100000]\n"
+                       "  #<sum> = [#<sum> + 2]\n"
+                       "o2 endrepeat\n";
+    const char *error;
+    uint32_t line;
+    uint32_t size = parsed(text, error, line).size();
+    zassert_is_null(error);
+    zassert_is_null(run(text, sink));
+    zassert_equal(sink.total, 5000);
+    zassert_within(namedValue("count"), 5000.0, 1e-9);
+    zassert_within(namedValue("sum"), 200000.0, 1e-9);
+    zassert_equal(parsed(text, error, line).size(), size);
+}
+
+namespace
+{
+    // count nested blocks, each with its own label.
+    size_t nestedIfs(char *text, size_t blocks)
+    {
+        size_t n = 0;
+        for (size_t i = 0; i < blocks; i++) {
+            n += (size_t)sprintf(text + n, "o%u if [1]\n", (unsigned)i + 1);
+        }
+        n += (size_t)sprintf(text + n, "G0 X1\n");
+        for (size_t i = blocks; i > 0; i--) {
+            n += (size_t)sprintf(text + n, "o%u endif\n", (unsigned)i);
+        }
+        return n;
+    }
+
+    void nestedBrackets(char *text, size_t depth)
+    {
+        size_t n = (size_t)sprintf(text, "G0 X");
+        memset(text + n, '[', depth);
+        n += depth;
+        text[n++] = '1';
+        memset(text + n, ']', depth);
+        text[n + depth] = '\0';
+    }
+}
+
+ZTEST(gcode_ngc, test_nesting_limits)
+{
+    static char text[2048];
+    uint32_t line;
+    nestedIfs(text, BLOCK_DEPTH);
+    zassert_is_null(parseError(text, line));
+    nestedIfs(text, BLOCK_DEPTH + 1);
+    zassert_str_equal(parseError(text, line), "blocks too deep");
+    zassert_equal(line, BLOCK_DEPTH + 1);
+
+    nestedBrackets(text, EXPR_DEPTH);
+    zassert_is_null(parseError(text, line));
+    nestedBrackets(text, EXPR_DEPTH + 1);
+    zassert_str_equal(parseError(text, line), "expression too deep");
+    size_t n = (size_t)sprintf(text, "G0 X[1");
+    for (int i = 0; i < 40; i++) {
+        n += (size_t)sprintf(text + n, "+%d", i % 10);
+    }
+    sprintf(text + n, "]");
+    zassert_is_null(parseError(text, line));
+
+    Collect sink;
+    zassert_str_equal(run("o<r> sub\no<r> call\no<r> endsub\no<r> call\n", sink), "calls too deep");
+    zassert_is_null(run("o<r> sub\nG0 X1\no<r> endsub\n", sink));
+}
+
+ZTEST(gcode_ngc, test_memory_per_text)
+{
+    static char text[64 * 1024];
+    const char *plain = "G1 X10.123 Z-12.456 F100\n";
+    size_t n = 0;
+    while (n + strlen(plain) < sizeof(text) / 2) {
+        n += (size_t)sprintf(text + n, "%s", plain);
+    }
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed(text, error, line);
+    zassert_is_null(error);
+    zassert_true((size_t)ast.size() * 10 <= n * 18, "%u bytes for %u", (unsigned)ast.size(), (unsigned)n);
+
+    n = 0;
+    const char *mixed = "N10 G1 X[#<radius> * 2] Z-#1 F[100 + 5] (MSG, cut)\n";
+    while (n + strlen(mixed) < sizeof(text) / 2) {
+        n += (size_t)sprintf(text + n, "%s", mixed);
+    }
+    Ast &mixedAst = parsed(text, error, line);
+    zassert_is_null(error);
+    zassert_true(mixedAst.size() <= n * 2, "%u bytes for %u", (unsigned)mixedAst.size(), (unsigned)n);
 }

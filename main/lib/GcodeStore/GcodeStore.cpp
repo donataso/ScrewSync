@@ -18,7 +18,7 @@
 #include "GcodeStore.hpp"
 #include "GcodeFiles.hpp"
 #include "GcodeDialects.hpp"
-#include "GcodeProgram.hpp"
+#include "GcodeParser.hpp"
 #include "Mode.hpp"
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -51,14 +51,21 @@ namespace
     uint8_t g_activeBuf[GcodeStore::PROGRAM_MAX] EXT_RAM_BSS;
     GcodeStore::ActiveInfo g_active;
 
+    // One parsed program runs, the other one is for the next check.
+    constexpr size_t PROGRAM_ARENA = 1024 * 1024;
+    uint8_t g_programMem[2][PROGRAM_ARENA] EXT_RAM_BSS;
+    Gcode::Ast g_programAst[2];
+    size_t g_activeAst = 0;
+
     constexpr size_t ROUTINE_MAX = 32 * 1024;
+    constexpr size_t ROUTINE_ARENA = 32 * 1024;
     constexpr size_t ROUTINE_SLOTS = 8;
-    uint8_t g_routineBuf[ROUTINE_SLOTS][ROUTINE_MAX] EXT_RAM_BSS;
+    uint8_t g_routineText[ROUTINE_MAX] EXT_RAM_BSS;
+    uint8_t g_routineMem[ROUTINE_SLOTS][ROUTINE_ARENA] EXT_RAM_BSS;
     struct RoutineSlot
     {
         char label[Gcode::LABEL_MAX + 1];
-        const char *text;
-        size_t len;
+        Gcode::Ast ast;
     };
     RoutineSlot g_slots[ROUTINE_SLOTS];
     size_t g_slotCount = 0;
@@ -108,9 +115,18 @@ namespace
         out[N - 1] = '\0';
     }
 
+    Gcode::Ast &checkAst(size_t arena)
+    {
+        Gcode::Ast &ast = g_programAst[g_activeAst ^ 1];
+        ast.init(g_programMem[g_activeAst ^ 1], arena);
+        return ast;
+    }
+
+    // The program that the last validate() parsed becomes the active one.
     void setActive(const char *text, size_t len, const char *dialect, const char *name, const char *savedId,
                    uint32_t steps, bool stepsKnown)
     {
+        g_activeAst ^= 1;
         memcpy(g_activeBuf, text, len);
         g_active.present = true;
         g_active.size = len;
@@ -147,19 +163,18 @@ namespace
         if (!dialect) {
             return fail("unknown dialect");
         }
-        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect);
+        Gcode::Ast &ast = checkAst(isRoutine(dialectId) ? ROUTINE_ARENA : PROGRAM_ARENA);
+        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast);
         if (!v.ok) {
             return fail(v.error, v.line);
         }
         if (isRoutine(dialectId)) {
             char label[Gcode::LABEL_MAX + 1];
             char other[GcodeStore::ID_LEN + 1];
-            size_t pos;
-            uint32_t line;
             if (!Gcode::routineLabel(name, strlen(name), label)) {
                 return fail("bad routine name");
             }
-            if (!Gcode::findSub(text, len, label, pos, line)) {
+            if (ast.findSub(label) == Gcode::NO_LINK) {
                 return fail("routine needs o<name> sub");
             }
             if (GcodeFiles::findRoutine(label, exceptId, other)) {
@@ -376,43 +391,56 @@ namespace GcodeStore
         return text;
     }
 
-    const char *routine(const char *label, size_t &len)
+    const Gcode::Ast *activeProgram()
     {
         Guard guard;
+        return g_active.present ? &g_programAst[g_activeAst] : nullptr;
+    }
+
+    const Gcode::Ast *routine(const char *label, const char *&error)
+    {
+        Guard guard;
+        error = nullptr;
         for (size_t i = 0; i < g_slotCount; i++) {
             if (!strcmp(g_slots[i].label, label)) {
-                len = g_slots[i].len;
-                return g_slots[i].text;
+                return &g_slots[i].ast;
             }
         }
         if (g_slotCount >= ROUTINE_SLOTS) {
             return nullptr;
         }
-        RoutineSlot &slot = g_slots[g_slotCount];
-        slot.text = nullptr;
+        const char *text = nullptr;
+        size_t len = 0;
         char id[ID_LEN + 1];
         ProgramInfo info;
         if (GcodeFiles::findRoutine(label, "", id)) {
-            if (GcodeFiles::load(id, info, g_routineBuf[g_slotCount], ROUTINE_MAX)) {
+            if (GcodeFiles::load(id, info, g_routineText, ROUTINE_MAX)) {
                 return nullptr;
             }
-            slot.text = (const char *)g_routineBuf[g_slotCount];
-            slot.len = info.size;
+            text = (const char *)g_routineText;
+            len = info.size;
         } else {
             for (const BuiltIn &b : BUILT_INS) {
                 if (!strcmp(b.label, label)) {
-                    slot.text = b.text;
-                    slot.len = b.len;
+                    text = b.text;
+                    len = b.len;
                 }
             }
         }
-        if (!slot.text) {
+        if (!text) {
             return nullptr;
         }
+        RoutineSlot &slot = g_slots[g_slotCount];
+        slot.ast.init(g_routineMem[g_slotCount], ROUTINE_ARENA);
+        uint32_t line;
+        error = Gcode::parse(text, len, slot.ast, line);
+        if (error) {
+            return nullptr;
+        }
+        slot.ast.setName(label);
         copyStr(slot.label, label);
         g_slotCount++;
-        len = slot.len;
-        return slot.text;
+        return &slot.ast;
     }
 
     void resetRoutines()

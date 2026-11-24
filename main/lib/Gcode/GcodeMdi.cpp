@@ -16,6 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "GcodeMdi.hpp"
+#include "GcodeEval.hpp"
+#include "GcodeParser.hpp"
 #include <string.h>
 
 namespace
@@ -33,6 +35,12 @@ namespace
             }
         }
     };
+
+    constexpr size_t LINE_ARENA = 2048;
+
+    uint8_t g_lineMem[LINE_ARENA];
+    Ast g_lineAst;
+    LineValues g_values;
 
     bool isProgramFlow(StepKind kind)
     {
@@ -82,29 +90,40 @@ namespace Gcode
         if (ui) {
             work.begin(interp_.zDu(), interp_.xDu());
         }
-        static Line parsed;
         Context ctx{params_, source_, work.unitScaleDu()};
-        const char *err = parseLine(text, ctx, parsed);
+        g_lineAst.init(g_lineMem, sizeof(g_lineMem));
+        const char *err = parseLine(text, strlen(text), g_lineAst);
         if (err) {
             return err;
         }
-        if (parsed.okind != OKind::None) {
-            return "O-word not in MDI";
+        if (g_lineAst.size()) {
+            Stmt stmt = g_lineAst.at(0);
+            if (stmt.kind != Node::Line) {
+                return "O-word not in MDI";
+            }
+            err = evalLine(stmt, ctx, g_values);
+            if (err) {
+                return err;
+            }
+        } else {
+            g_values.words.count = 0;
+            g_values.assignCount = 0;
+            g_values.comment = Comment::None;
         }
         char printText[MESSAGE_MAX * 2];
-        bool printLine = parsed.comment == Comment::Print && printer_;
+        bool printLine = g_values.comment == Comment::Print && printer_;
         if (printLine) {
-            err = formatPrint(parsed.message, ctx, printText, sizeof(printText));
+            err = formatPrint(g_values.commentData, ctx, printText, sizeof(printText));
             if (err) {
                 return err;
             }
         }
         Buffer buf;
         ++lineNo_;
-        if (parsed.words.count) {
-            err = dialect_->translate(parsed.words);
+        if (g_values.words.count) {
+            err = dialect_->translate(g_values.words);
             if (!err) {
-                err = work.line(parsed.words, lineNo_, buf);
+                err = work.line(g_values.words, lineNo_, buf);
             }
             if (err) {
                 return err;
@@ -118,7 +137,7 @@ namespace Gcode
         if (stepCount > room) {
             return "queue full";
         }
-        err = applyAssigns(parsed, *params_, source_);
+        err = applyAssigns(g_values, *params_, source_);
         if (err) {
             return err;
         }

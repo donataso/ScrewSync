@@ -19,7 +19,7 @@
 #define ModeMdiQueue_h
 
 #include "GcodeCore.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParams.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>

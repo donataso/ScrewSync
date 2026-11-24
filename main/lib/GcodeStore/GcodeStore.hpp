@@ -110,9 +110,14 @@ namespace GcodeStore
     // The active program's text and length; nullptr/0 if none.
     const char *activeText(size_t &len);
 
-    // A routine by O-word label: the saved one, else the built-in one.
-    // Loaded once per job; valid until resetRoutines(). nullptr if none.
-    const char *routine(const char *label, size_t &len);
+    // The active program, parsed; nullptr if none. Valid until the next
+    // upload, update or select that activates a program.
+    const Gcode::Ast *activeProgram();
+
+    // A routine by O-word label: the saved one, else the built-in one,
+    // parsed. Loaded once per job; valid until resetRoutines(). nullptr if
+    // none, and then the parse error in error, if any.
+    const Gcode::Ast *routine(const char *label, const char *&error);
     // At the start of each job.
     void resetRoutines();
 }

@@ -20,6 +20,7 @@
 #include <string.h>
 #include "GcodeDialects.hpp"
 #include "GcodeMdi.hpp"
+#include "gcode_test_util.hpp"
 
 using namespace Gcode;
 
@@ -63,10 +64,10 @@ namespace
 
     const char *interpretLine(Interpreter &interp, const char *text, StepSink &sink)
     {
-        static Line line;
+        static LineValues values;
         Context ctx{&g_params, nullptr, DU_PER_MM};
-        const char *err = parseLine(text, ctx, line);
-        return err ? err : interp.line(line.words, 1, sink);
+        const char *err = GcodeTest::evalText(text, ctx, values);
+        return err ? err : interp.line(values.words, 1, sink);
     }
 }
 

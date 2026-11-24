@@ -20,7 +20,7 @@
 
 #include "GcodeCore.hpp"
 #include "GcodeInterpreter.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParams.hpp"
 
 namespace Gcode
 {

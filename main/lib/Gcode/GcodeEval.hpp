@@ -1,0 +1,61 @@
+/*
+ * This file is part of the ScrewSync project.
+ * Copyright (c) 2026 Donatas Olsevičius
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+#ifndef GcodeEval_h
+#define GcodeEval_h
+
+#include "GcodeAst.hpp"
+#include "GcodeCore.hpp"
+#include "GcodeParams.hpp"
+
+// Values of the statements of an Ast. A value is computed only when its
+// statement runs. No Zephyr dependency; no heap.
+namespace Gcode
+{
+    struct Assignment
+    {
+        int32_t number;
+        const char *name;
+        double value;
+    };
+
+    struct LineValues
+    {
+        Words words;
+        Assignment assigns[ASSIGN_MAX];
+        size_t assignCount;
+        Comment comment;
+        const uint8_t *commentData;
+
+        const char *message() const
+        {
+            return (const char *)commentData + 1;
+        }
+    };
+
+    // nullptr on success, else the reason. A value that is not known in a
+    // dry run sets ctx.unknown.
+    const char *evalLine(const Stmt &stmt, Context &ctx, LineValues &out);
+
+    const char *evalOperand(const uint8_t *&p, Context &ctx, double &out);
+
+    const char *applyAssigns(const LineValues &line, Params &params, ParamSource *source);
+
+    const char *formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax);
+}
+
+#endif

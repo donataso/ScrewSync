@@ -21,7 +21,9 @@
 #include "GcodeCore.hpp"
 #include "GcodeDialects.hpp"
 #include "GcodeInterpreter.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
+#include "gcode_test_util.hpp"
 
 using namespace Gcode;
 
@@ -30,10 +32,10 @@ namespace
     const char *tokenize(const char *text, Words &out)
     {
         static Params params;
-        static Line line;
+        static LineValues values;
         Context ctx{&params, nullptr, DU_PER_MM};
-        const char *err = parseLine(text, ctx, line);
-        out = line.words;
+        const char *err = GcodeTest::evalText(text, ctx, values);
+        out = values.words;
         return err;
     }
 
@@ -354,15 +356,20 @@ namespace
             len += n;
             text[len++] = '\n';
         }
+        static uint8_t mem[128 * 1024];
+        static Ast ast;
         static Params params;
         static Program program;
+        ast.init(mem, sizeof(mem));
         params.clear();
-        program.begin({dialect, &params, nullptr, nullptr, false}, text, len, 0, 0);
         CollectSink sink;
 
-        const char *errorMsg = nullptr;
         uint32_t errorLine = 0;
-        while (true) {
+        const char *errorMsg = parse(text, len, ast, errorLine);
+        if (!errorMsg) {
+            program.begin({dialect, &params, nullptr, nullptr, false}, ast, 0, 0);
+        }
+        while (!errorMsg) {
             Program::Status status = program.next(sink, 1000);
             if (status == Program::Status::Error) {
                 errorMsg = program.error();

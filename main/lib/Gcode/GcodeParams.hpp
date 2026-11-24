@@ -15,15 +15,14 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef GcodeNgc_h
-#define GcodeNgc_h
+#ifndef GcodeParams_h
+#define GcodeParams_h
 
-#include "GcodeCore.hpp"
 #include <stddef.h>
 #include <stdint.h>
 
-// LinuxCNC NGC line syntax: parameters, [...] expressions, O-words and
-// (MSG,...)/(ABORT,...) comments. No Zephyr dependency; no heap allocation.
+// NGC parameters: #1-#30 per call level, named #<x> per call level, named
+// #<_x> global, #5061-#5070 probe results. No Zephyr dependency; no heap.
 namespace Gcode
 {
     constexpr size_t LABEL_MAX = 31;
@@ -34,6 +33,7 @@ namespace Gcode
     constexpr size_t ASSIGN_MAX = 8;
     constexpr int32_t PROBE_FIRST = 5061;
     constexpr int32_t PROBE_LAST = 5070;
+    constexpr const char *PROBE_MOTOR = "_probe_motor";
 
     // Predefined read-only "_" parameters (settings, live inputs).
     struct ParamSource
@@ -45,8 +45,6 @@ namespace Gcode
         {}
     };
 
-    // #1-#30 per call level, named #<x> per call level, named #<_x> global,
-    // #5061-#5070 probe results.
     class Params
     {
     public:
@@ -89,69 +87,9 @@ namespace Gcode
         Params *params;
         ParamSource *source;
         int32_t unitScaleDu;
-        bool check = false;   // syntax only: reads give 0, math errors are ignored
-        bool dryRun = false;  // a probe result, live or undefined value sets unknown
+        bool dryRun = false; // a probe result, live or undefined value sets unknown
         bool unknown = false;
     };
-
-    enum class OKind : uint8_t
-    {
-        None,
-        Sub,
-        Endsub,
-        Call,
-        If,
-        Else,
-        Endif,
-        While,
-        Endwhile,
-        Repeat,
-        Endrepeat,
-    };
-
-    enum class Comment : uint8_t
-    {
-        None,
-        Msg,
-        Abort,
-        Print,
-    };
-
-    struct Assign
-    {
-        int32_t number; // 0 for a named parameter
-        char name[LABEL_MAX + 1];
-        double value;
-    };
-
-    struct Line
-    {
-        Words words;
-        Assign assigns[ASSIGN_MAX];
-        size_t assignCount;
-        OKind okind;
-        char label[LABEL_MAX + 1];
-        double args[LOCAL_COUNT]; // call arguments; if/while/repeat: args[0]
-        size_t argCount;
-        Comment comment;
-        char message[MESSAGE_MAX + 1];
-    };
-
-    // Words in upper case, N words dropped. Assignments are evaluated but
-    // not applied. nullptr on success, else the reason.
-    const char *parseLine(const char *text, Context &ctx, Line &out);
-
-    // The O-word of a line, nothing evaluated. False if it has none.
-    bool scanOword(const char *text, OKind &kind, char (&label)[LABEL_MAX + 1]);
-
-    // A program name as an O-word label: lower case, no spaces.
-    bool routineLabel(const char *name, size_t len, char (&label)[LABEL_MAX + 1]);
-
-    // After the line's words, as LinuxCNC does.
-    const char *applyAssigns(const Line &line, Params &params, ParamSource *source);
-
-    // (PRINT, ...) text with each #n / #<name> replaced by its value.
-    const char *formatPrint(const char *message, Context &ctx, char *out, size_t outMax);
 }
 
 #endif

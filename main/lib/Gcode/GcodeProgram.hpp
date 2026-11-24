@@ -18,19 +18,19 @@
 #ifndef GcodeProgram_h
 #define GcodeProgram_h
 
+#include "GcodeAst.hpp"
 #include "GcodeCore.hpp"
+#include "GcodeEval.hpp"
 #include "GcodeInterpreter.hpp"
-#include "GcodeNgc.hpp"
 
-// Runs a program line by line at execution time, with O-word flow and
-// routine calls. A line is read only after the steps before it are done.
+// Runs a parsed program one statement at a time, with O-word flow and
+// routine calls. A line is evaluated only after the steps before it are
+// done. No Zephyr dependency; no heap.
 namespace Gcode
 {
     struct RoutineSource
     {
-        // Text that defines o<label> sub; nullptr if none. Valid while the
-        // program runs.
-        virtual const char *find(const char *label, size_t &len) = 0;
+        virtual const Ast *find(const char *label, const char *&error) = 0;
         virtual ~RoutineSource()
         {}
     };
@@ -56,7 +56,7 @@ namespace Gcode
             PrintSink *printer = nullptr; // (PRINT, ...) lines
         };
 
-        void begin(const Setup &setup, const char *text, size_t len, int32_t startZDu, int32_t startXDu, const WcsState &wcs = {});
+        void begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs = {});
         Status next(StepSink &sink, uint32_t maxLines);
 
         // Error: the reason, the routine ("" = the program) and its line.
@@ -90,41 +90,29 @@ namespace Gcode
     private:
         struct Frame
         {
-            const char *text;
-            size_t len;
-            size_t pos;
-            uint32_t lineNo;
-            char label[LABEL_MAX + 1]; // the sub
-            char file[LABEL_MAX + 1];  // the routine, "" = the program
-            size_t blockBase;
+            const Ast *ast;
+            uint32_t pc;
+            uint32_t repeatBase;
         };
 
-        struct Block
-        {
-            OKind kind;
-            char label[LABEL_MAX + 1];
-            size_t pos;
-            uint32_t lineNo;
-            int32_t remaining;
-        };
-
-        static constexpr size_t BLOCK_MAX = 16;
+        static constexpr size_t REPEAT_MAX = 16;
 
         Status fail(const char *reason);
-        Status oword();
-        bool skipTo(OKind a, OKind b, OKind &found);
-        bool call();
-        bool push(OKind kind, size_t pos, uint32_t lineNo, int32_t remaining);
-        Block *top(OKind kind);
+        Status line(const Stmt &stmt, StepSink &sink);
+        Status flow(const Stmt &stmt, uint32_t after);
+        Status call(const Stmt &stmt);
+        Context context() const;
 
         Setup setup_;
         Interpreter interp_;
         Frame frames_[CALL_DEPTH + 1];
         size_t depth_;
-        Block blocks_[BLOCK_MAX];
-        size_t blockCount_;
-        Line line_;
-        size_t lineStart_;
+        int32_t repeats_[REPEAT_MAX];
+        size_t repeatCount_;
+        LineValues values_;
+        double args_[LOCAL_COUNT];
+        char printText_[MESSAGE_MAX * 2];
+        uint32_t lineNo_;
         const char *error_;
         char errorText_[MESSAGE_MAX + 1];
         char errorRoutine_[LABEL_MAX + 1];
@@ -132,16 +120,6 @@ namespace Gcode
         char message_[MESSAGE_MAX + 1];
         bool unknown_;
     };
-
-    // Reads the line at pos into buf and moves pos past it. False if too long.
-    bool readLine(const char *text, size_t len, size_t &pos, char (&buf)[MAX_LINE_LEN]);
-
-    // Where o<label> sub starts in text: the line after it, and its line number.
-    bool findSub(const char *text, size_t len, const char *label, size_t &pos, uint32_t &lineNo);
-
-    // Every line parses (nothing evaluated), O-words match up and subs are
-    // not nested. nullptr on success, else the reason and line.
-    const char *checkProgram(const char *text, size_t len, uint32_t &line);
 }
 
 #endif

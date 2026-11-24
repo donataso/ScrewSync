@@ -17,6 +17,7 @@
  */
 #include "GcodeMeta.hpp"
 #include "GcodeDialects.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
 #include <ctype.h>
 #include <stdio.h>
@@ -127,7 +128,7 @@ namespace GcodeMeta
         return allowEmpty || (out.dialectLen > 0 && out.nameLen > 0);
     }
 
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect)
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast)
     {
         ValidateResult r = {false, nullptr, 0, 0, false};
         if (len == 0) {
@@ -144,7 +145,7 @@ namespace GcodeMeta
             r.error = "axes mismatch: set AXES RIGHT DOWN in LatheCode and regenerate";
             return r;
         }
-        r.error = Gcode::checkProgram(text, len, r.line);
+        r.error = Gcode::parse(text, len, ast, r.line);
         if (r.error) {
             return r;
         }
@@ -157,7 +158,7 @@ namespace GcodeMeta
         static Gcode::Params params;
         static Gcode::Program program;
         params.clear();
-        program.begin({&dialect, &params, nullptr, nullptr, true}, text, len, 0, 0);
+        program.begin({&dialect, &params, nullptr, nullptr, true}, ast, 0, 0);
         CountingSink sink;
         bool known = true;
         for (uint32_t lines = 0;; lines++) {

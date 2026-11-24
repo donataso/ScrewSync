@@ -172,8 +172,8 @@ replies; see `docs/screen.md`.
     that line, an MDI line is refused. `MSG` and `ABORT` are for jobs only.
     In MDI, `PRINT` takes one queue slot, takes the values when the line
     is accepted and prints when the moves before it end.
-- Lines run at execution time: a line is read after the moves before it
-  end, so a G38 result is known to the next line.
+- Lines run at execution time: a line is evaluated after the moves before
+  it end, so a G38 result is known to the next line.
 - `o<name> call` finds a sub in the same file, then in the program, then
   a routine (see "G-code (HTTP)"), then a built-in routine
   (`main/lib/GcodeStore/routines/`). A routine shares the modal state of
@@ -296,12 +296,13 @@ replies; see `docs/screen.md`.
   routine replaces the built-in one of the same label. Routines can not
   change while a G-code job runs.
 - Upload body: `<dialect>\t<name>\n`, then the program text. Every upload
-  is checked line by line, then dry run to count the steps (not for a
-  routine). The count is unknown past a G38 move, a routine call, or a
-  value known only at run time. A failure replies 400
-  `{"ok":false,"error","line"}` (line 0 = not tied to a line). A LatheCode
-  `; Axes expected:` header other than `Z+ points right, X+ points down` is
-  refused.
+  is parsed, then dry run to count the steps (not for a routine). All
+  syntax errors are found at upload. A program that is too complex for
+  the parser is refused with `program too complex`. The count is unknown
+  past a G38 move, a routine call, or a value known only at run time. A
+  failure replies 400 `{"ok":false,"error","line"}` (line 0 = not tied to
+  a line). A LatheCode `; Axes expected:` header other than `Z+ points
+  right, X+ points down` is refused.
 - `POST /gcode/save`: stores a new program. `POST /gcode/run`: makes it the
   active program without saving. `POST /gcode/update?id=`: replaces a saved
   one; an empty dialect, name or program keeps the stored one.

@@ -22,6 +22,17 @@
 
 using namespace GcodeMeta;
 
+namespace
+{
+    ValidateResult validate(const char *text, size_t len, Gcode::Dialect &dialect)
+    {
+        static uint8_t mem[64 * 1024];
+        static Gcode::Ast ast;
+        ast.init(mem, sizeof(mem));
+        return validateProgram(text, len, dialect, ast);
+    }
+}
+
 ZTEST_SUITE(gcode_meta, NULL, NULL, NULL, NULL, NULL);
 
 ZTEST(gcode_meta, test_valid_name)
@@ -84,7 +95,7 @@ ZTEST(gcode_meta, test_validate_program_ok)
 {
     Gcode::Lathecode dialect;
     const char *text = "G0 Z-1 X0\nG1 X1 Z-2 F100\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_true(r.ok);
     zassert_is_null(r.error);
     zassert_equal(r.steps, 2);
@@ -94,7 +105,7 @@ ZTEST(gcode_meta, test_validate_program_axes_mismatch)
 {
     Gcode::Lathecode dialect;
     const char *text = "; Axes expected: Z+ points left, X+ points up\nG1 X1 Z-2 F100\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_not_null(strstr(r.error, "axes mismatch"));
 }
@@ -102,7 +113,7 @@ ZTEST(gcode_meta, test_validate_program_axes_mismatch)
 ZTEST(gcode_meta, test_validate_program_empty)
 {
     Gcode::Lathecode dialect;
-    ValidateResult r = validateProgram("", 0, dialect);
+    ValidateResult r = validate("", 0, dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "empty program");
 }
@@ -111,7 +122,7 @@ ZTEST(gcode_meta, test_validate_program_embedded_nul)
 {
     Gcode::Lathecode dialect;
     char text[] = {'G', '0', ' ', 'X', '0', '\0', '\n'};
-    ValidateResult r = validateProgram(text, sizeof(text), dialect);
+    ValidateResult r = validate(text, sizeof(text), dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "embedded NUL byte");
 }
@@ -129,7 +140,7 @@ ZTEST(gcode_meta, test_validate_program_line_too_long)
         text[n++] = '0';
     }
     text[n++] = '\n';
-    ValidateResult r = validateProgram(text, n, dialect);
+    ValidateResult r = validate(text, n, dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "line too long");
     zassert_equal(r.line, 1);
@@ -139,7 +150,7 @@ ZTEST(gcode_meta, test_validate_program_syntax_error_reports_line)
 {
     Gcode::Lathecode dialect;
     const char *text = "G0 X0 Z0\nG97\nG1 X1\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_not_null(r.error);
     zassert_equal(r.line, 2);
@@ -149,7 +160,7 @@ ZTEST(gcode_meta, test_validate_program_no_motion_steps)
 {
     Gcode::Lathecode dialect;
     const char *text = "G20\nG90\n(just comments)\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "no motion steps");
 }

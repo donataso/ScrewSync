@@ -19,6 +19,7 @@
 #include "ModeSteps.hpp"
 #include "GcodeDialects.hpp"
 #include "GcodeMeta.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
 #include "GcodeStore.hpp"
 #include "Pins.hpp"
@@ -46,9 +47,9 @@ namespace
 
     struct Routines : Gcode::RoutineSource
     {
-        const char *find(const char *label, size_t &len) override
+        const Gcode::Ast *find(const char *label, const char *&error) override
         {
-            return GcodeStore::routine(label, len);
+            return GcodeStore::routine(label, error);
         }
     };
 
@@ -68,7 +69,9 @@ namespace
     Gcode::Program g_program;
     Routines g_routines;
     Job g_job;
-    char g_callText[Gcode::MAX_LINE_LEN];
+    constexpr size_t CALL_ARENA = 2048;
+    uint8_t g_callMem[CALL_ARENA];
+    Gcode::Ast g_callAst;
     const char *g_call = nullptr;
     char g_error[96];
 
@@ -135,7 +138,7 @@ namespace
         }
     };
 
-    const char *scanUnavailable(Gcode::Dialect *dialect, const char *text, size_t len, int32_t zDu, int32_t xDu)
+    const char *scanUnavailable(Gcode::Dialect *dialect, const Gcode::Ast &ast, const char *text, size_t len, int32_t zDu, int32_t xDu)
     {
         const char *xRefusal = Stepper::unavailable(Stepper::Axis::X);
         if (!xRefusal && !Pins::unavailable(PinMap::Feature::Probe)) {
@@ -146,7 +149,7 @@ namespace
         }
         static Gcode::Params params;
         params.clear();
-        g_program.begin({dialect, &params, &paramSource(), &g_routines, true}, text, len, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params, &paramSource(), &g_routines, true}, ast, zDu, xDu, wcsState());
         ScanSink sink;
         sink.xDu = xDu;
         for (uint32_t i = 0; i < PRESCAN_TICKS_MAX && !sink.refusal; i++) {
@@ -174,21 +177,25 @@ namespace
     {
         const char *text;
         size_t len;
+        const Gcode::Ast *ast;
         Gcode::Dialect *dialect;
         if (g_call) {
-            Gcode::OKind kind;
-            char label[Gcode::LABEL_MAX + 1];
-            if (!Gcode::scanOword(g_call, kind, label) || kind != Gcode::OKind::Call) {
+            len = strlen(g_call);
+            g_callAst.init(g_callMem, sizeof(g_callMem));
+            uint32_t line;
+            const char *parseError = Gcode::parse(g_call, len, g_callAst, line);
+            if (parseError) {
+                return parseError;
+            }
+            if (!g_callAst.size() || g_callAst.at(0).kind != Gcode::Node::Call) {
                 return "not a call";
             }
             const char *refusal = claimEnabled();
             if (refusal) {
                 return refusal;
             }
-            strncpy(g_callText, g_call, sizeof(g_callText) - 1);
-            g_callText[sizeof(g_callText) - 1] = '\0';
-            text = g_callText;
-            len = strlen(g_callText);
+            text = g_call;
+            ast = &g_callAst;
             dialect = Gcode::find("linuxcnc");
         } else {
             GcodeStore::ActiveInfo info = GcodeStore::active();
@@ -207,14 +214,15 @@ namespace
                 return refusal;
             }
             text = GcodeStore::activeText(len);
-            if (!text) {
+            ast = GcodeStore::activeProgram();
+            if (!text || !ast) {
                 return "no program loaded";
             }
         }
         int32_t zDu = (int32_t)Wcs::position(Stepper::Axis::Z);
         int32_t xDu = (int32_t)Wcs::position(Stepper::Axis::X);
         GcodeStore::resetRoutines();
-        const char *refusal = scanUnavailable(dialect, text, len, zDu, xDu);
+        const char *refusal = scanUnavailable(dialect, *ast, text, len, zDu, xDu);
         if (refusal) {
             GcodeStore::resetRoutines();
             return refusal;
@@ -222,8 +230,7 @@ namespace
         g_job = {};
         g_job.spindleGated = g_call == nullptr;
         GcodeStore::resetRoutines();
-        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink()}, text, len, zDu, xDu,
-                        wcsState());
+        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink()}, *ast, zDu, xDu, wcsState());
         return nullptr;
     }
 

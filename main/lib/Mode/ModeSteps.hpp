@@ -19,7 +19,7 @@
 #define ModeSteps_h
 
 #include "GcodeCore.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParams.hpp"
 #include "ModeInternal.hpp"
 #include "Stepper.hpp"
 #include "Sync.hpp"

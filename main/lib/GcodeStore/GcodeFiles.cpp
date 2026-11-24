@@ -17,7 +17,7 @@
  */
 #include "GcodeFiles.hpp"
 #include "GcodeDialects.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParser.hpp"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
