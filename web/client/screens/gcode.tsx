@@ -55,7 +55,7 @@ return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
   const sink: StepSink = { emit: (s) => steps.push(s) }
   const lines = text.split("\n")
   for (let i = 0; i < lines.length; i++) {
-    const err = interpretLine(dialect, interp, lines[i], i + 1, sink)
+    const err = interpretLine(dialect, interp, lines[i], i + 1, sink, i < lines.length - 1)
     if (err) {
 return { steps, error: { line: i + 1, message: err }, ngc: false }
 }

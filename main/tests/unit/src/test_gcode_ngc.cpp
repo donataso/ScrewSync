@@ -262,11 +262,10 @@ ZTEST(gcode_ngc, test_comments)
     Context ctx{&g_params, nullptr, DU_PER_MM};
     zassert_is_null(GcodeTest::evalText("G0 X1 (MSG, back off) (msg, second)", ctx, g_values));
     zassert_equal(g_values.comment, Comment::Msg);
-    zassert_str_equal(g_values.message(), "back off");
+    zassert_str_equal(g_values.message(), "second");
     zassert_equal(g_values.words.count, 2);
     zassert_is_null(GcodeTest::evalText("(abort,  no contact )", ctx, g_values));
     zassert_equal(g_values.comment, Comment::Abort);
-    zassert_str_equal(g_values.message(), "no contact");
 }
 
 namespace
@@ -534,8 +533,12 @@ namespace
     struct Prints : PrintSink
     {
         char last[128] = "";
-        void print(const char *text) override
+        PrintKind lastKind = PrintKind::Print;
+        size_t count = 0;
+        void print(PrintKind kind, const char *text) override
         {
+            lastKind = kind;
+            count++;
             strncpy(last, text, sizeof(last) - 1);
         }
     };
@@ -573,7 +576,7 @@ ZTEST(gcode_ngc, test_builtin_zero)
 
 namespace
 {
-    Program::Status runPrint(const char *text, Prints &prints, const char *&error)
+    Program::Status runPrint(const char *text, Prints &prints, const char *&error, bool dryRun = false)
     {
         static Program program;
         Collect sink;
@@ -582,9 +585,10 @@ namespace
         Ast &ast = parsed(text, parseFailure, line);
         zassert_is_null(parseFailure);
         g_params.clear();
+        memset(g_params.storage, 0, sizeof(g_params.storage));
         bool known;
         g_params.setNumbered(1, 2.5, known);
-        program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, false, &prints}, ast, 0, 0);
+        program.begin({find("linuxcnc"), &g_params, nullptr, nullptr, dryRun, &prints}, ast, 0, 0);
         Program::Status status;
         while ((status = program.next(sink, 1000)) == Program::Status::Steps) {
         }
@@ -601,22 +605,14 @@ ZTEST(gcode_ngc, test_print_formats_supported_parameters)
     zassert_str_equal(prints.last, "a 2.500000");
 }
 
-ZTEST(gcode_ngc, test_print_out_of_range_parameter_is_job_error)
+ZTEST(gcode_ngc, test_print_unreadable_parameter_prints_hashes)
 {
     Prints prints;
     const char *error = nullptr;
-    zassert_equal(runPrint("(PRINT, x #5602)\n", prints, error), Program::Status::Error);
-    zassert_str_equal(error, "parameter number out of range");
-    zassert_str_equal(prints.last, "");
-}
-
-ZTEST(gcode_ngc, test_print_undefined_named_parameter_is_job_error)
-{
-    Prints prints;
-    const char *error = nullptr;
-    zassert_equal(runPrint("(PRINT, x #<nope>)\n", prints, error), Program::Status::Error);
-    zassert_str_equal(error, "undefined parameter");
-    zassert_str_equal(prints.last, "");
+    zassert_not_equal(runPrint("(PRINT, x #5602)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "x ######");
+    zassert_not_equal(runPrint("(PRINT, x #<nope>)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "x ######");
 }
 
 ZTEST(gcode_ngc, test_builtin_backlash)
@@ -1247,7 +1243,7 @@ ZTEST(gcode_ngc, test_text_after_the_end_is_ignored_but_subs)
     static char longLine[MAX_LINE_LEN + 8];
     memset(longLine, 'x', sizeof(longLine));
     longLine[sizeof(longLine) - 1] = '\0';
-    static char text[256];
+    static char text[MAX_LINE_LEN + 16];
     snprintf(text, sizeof(text), "M2\n%s\n", longLine);
     zassert_str_equal(parseError(text, line, true), "line too long");
     zassert_equal(line, 2);
@@ -1954,4 +1950,358 @@ ZTEST(gcode_ngc, test_version_names)
     zassert_is_null(s.run("#<a> = #<_vmajor> #<b> = #<_vminor>\n"));
     zassert_within(s.named("a"), 0.0, 1e-9);
     zassert_within(s.named("b"), 0.0, 1e-9);
+}
+
+namespace
+{
+    constexpr char MOVE[] = "G0 X1";
+
+    // n characters of G0 X1 and blanks, then the ending.
+    const char *paddedLine(size_t n, const char *ending, uint32_t &line)
+    {
+        static char text[MAX_LINE_LEN + 16];
+        memset(text, ' ', n);
+        memcpy(text, MOVE, sizeof(MOVE) - 1);
+        strcpy(text + n, ending);
+        return parseError(text, line);
+    }
+
+    Stmt lineOf(const char *text, const char *&error)
+    {
+        return parsedLine(text, error);
+    }
+}
+
+ZTEST(gcode_ngc, test_file_line_length_as_in_linuxcnc)
+{
+    uint32_t line;
+    zassert_is_null(paddedLine(252, "\n", line));
+    zassert_str_equal(paddedLine(253, "\n", line), "line too long");
+    zassert_equal(line, 1);
+    zassert_is_null(paddedLine(253, "", line));
+    zassert_str_equal(paddedLine(254, "", line), "line too long");
+    zassert_is_null(paddedLine(251, "\r\n", line));
+    zassert_str_equal(paddedLine(252, "\r\n", line), "line too long");
+    zassert_equal(MAX_LINE_LEN, 255);
+}
+
+ZTEST(gcode_ngc, test_mdi_line_length_as_in_linuxcnc)
+{
+    static char text[MAX_LINE_LEN + 8];
+    const char *error;
+    memset(text, ' ', sizeof(text));
+    memcpy(text, MOVE, sizeof(MOVE) - 1);
+    text[254] = '\0';
+    lineOf(text, error);
+    zassert_is_null(error);
+    text[254] = ' ';
+    text[255] = '\0';
+    lineOf(text, error);
+    zassert_str_equal(error, "line too long");
+}
+
+ZTEST(gcode_ngc, test_block_delete_skips_the_line)
+{
+    Collect sink;
+    zassert_is_null(run("#1 = 1\n/#1 = 9\n  /  #1 = 8\n\t/G0 X1\n/n10 G0 X1\n//G0 X1\n", sink));
+    zassert_equal(sink.count, 0);
+    double v;
+    bool known;
+    zassert_is_null(g_params.numbered(1, v, known));
+    zassert_within(v, 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_block_delete_after_n_word_is_an_error)
+{
+    uint32_t line;
+    zassert_not_null(parseError("N10 /G0 X1\n", line));
+    zassert_not_null(parseError("G0 /X1\n", line));
+    zassert_not_null(parseError("(c) /G0 X1\n", line));
+    zassert_is_null(parseError("/N10 G0 X1\n", line));
+}
+
+ZTEST(gcode_ngc, test_block_delete_skips_the_whole_line)
+{
+    uint32_t line;
+    zassert_is_null(parseError("/o1 if [1]\nG0 X1\n", line));
+    zassert_is_null(parseError("/G0 X[\n", line));
+    zassert_is_null(parseError("/o<s> sub\n/o<s> endsub\n/o<s> call\n", line));
+    zassert_str_equal(parseError("o1 if [0]\n/o1 endif\n", line), "O-word not closed");
+    zassert_str_equal(parseError("/(msg, open\n", line), "unclosed comment");
+    zassert_str_equal(parseError("/(a (b))\n", line), "nested comment");
+    Collect sink;
+    zassert_is_null(run("o1 if [0]\nG0 X1\n/o1 endif\nG0 X2\no1 endif\n", sink));
+    zassert_equal(sink.count, 0);
+    zassert_is_null(run("/(abort, no)\n/(print, no)\n", sink));
+}
+
+ZTEST(gcode_ngc, test_block_delete_lines_do_not_end_the_program)
+{
+    uint32_t line;
+    zassert_str_equal(parseError("G0 X1\n/M2\n", line, true), "program end missing");
+    zassert_str_equal(parseError("G0 X1\n/M30\n", line, true), "program end missing");
+    zassert_is_null(parseError("G0 X1\n/%\nM2\n", line, true));
+    zassert_str_equal(parseError("G0 X1\n/ %\n", line, true), "program end missing");
+    zassert_is_null(parseError("%\nG0 X1\n/%\nG0 X1\n%\n", line, true));
+}
+
+ZTEST(gcode_ngc, test_block_delete_after_the_end)
+{
+    Collect sink;
+    zassert_is_null(run("o<s> call\nM2\no<s> sub\nG0 X1\no<s> endsub\n", sink));
+    zassert_equal(sink.count, 2, "%u", (unsigned)sink.count);
+    sink = Collect();
+    zassert_str_equal(run("o<s> call\nM2\n/o<s> sub\nG0 X1\n/o<s> endsub\n", sink), "unknown routine");
+    uint32_t line;
+    zassert_is_null(parseError("M2\n/o<s> sub\n/(open\n", line, true));
+}
+
+ZTEST(gcode_ngc, test_last_comment_counts)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_is_null(GcodeTest::evalText("(print, a) (msg, b)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Msg);
+    zassert_str_equal(g_values.message(), "b");
+    zassert_is_null(GcodeTest::evalText("(msg, a) (b)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::None);
+    zassert_is_null(GcodeTest::evalText("(msg, a) () G0 X1", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::None);
+    zassert_equal(g_values.words.count, 2);
+    zassert_is_null(GcodeTest::evalText("(msg, a) (print, b)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Print);
+}
+
+ZTEST(gcode_ngc, test_semicolon_comments_are_never_active)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_is_null(GcodeTest::evalText(";(msg, a)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::None);
+    zassert_is_null(GcodeTest::evalText("G0 X1 ; (print, a)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::None);
+    zassert_equal(g_values.words.count, 2);
+    zassert_is_null(GcodeTest::evalText("(msg, a) ; (print, b)", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Msg);
+    zassert_str_equal(g_values.message(), "a");
+    zassert_is_null(GcodeTest::evalText("(msg, a;b) G0 X1", ctx, g_values));
+    zassert_str_equal(g_values.message(), "a;b");
+    zassert_equal(g_values.words.count, 2);
+    zassert_is_null(GcodeTest::evalText("G0 X1 ; ((", ctx, g_values));
+    zassert_is_null(GcodeTest::evalText("(msg, a) ; (", ctx, g_values));
+}
+
+ZTEST(gcode_ngc, test_nested_and_unclosed_comments_are_errors)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_str_equal(GcodeTest::evalText("G0 X1 (a (b) c)", ctx, g_values), "nested comment");
+    zassert_str_equal(GcodeTest::evalText("G0 X1 ((", ctx, g_values), "nested comment");
+    zassert_str_equal(GcodeTest::evalText("G0 X1 (a", ctx, g_values), "unclosed comment");
+    zassert_str_equal(GcodeTest::evalText("(a) (b", ctx, g_values), "unclosed comment");
+    zassert_not_null(GcodeTest::evalText("G0 X1 )", ctx, g_values));
+    zassert_str_equal(GcodeTest::evalText("G0 X1\nG0 X2", ctx, g_values), "newline inside line");
+    zassert_is_null(GcodeTest::evalText("G0 X1\n", ctx, g_values));
+    zassert_is_null(GcodeTest::evalText("(msg, a\nb)", ctx, g_values));
+}
+
+ZTEST(gcode_ngc, test_blanks_in_comment_words_are_not_recognized)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    for (const char *text : {"( M S G , a)", "(msg ,a)", "(pr int,a)", "(de bug,a)", "(l og,a)", "(abort ,a)", "(logopen, a)", "(logappend, a)", "(logclose)"}) {
+        zassert_is_null(GcodeTest::evalText(text, ctx, g_values), "%s", text);
+        zassert_equal(g_values.comment, Comment::None, "%s", text);
+    }
+    zassert_is_null(GcodeTest::evalText("(  MsG,  a )", ctx, g_values));
+    zassert_equal(g_values.comment, Comment::Msg);
+    zassert_str_equal(g_values.message(), "a");
+}
+
+ZTEST(gcode_ngc, test_comments_only_between_words)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_is_null(GcodeTest::evalText("N10 (c) G0 (c) X1 (c) Z2 (c)", ctx, g_values));
+    zassert_equal(g_values.words.count, 3);
+    zassert_not_null(GcodeTest::evalText("G0 X1 (c) 2", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("G0 X(c)1", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("G0 X[1 (c) + 2]", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("#1 (c) = 2", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("(c) o1 sub", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("N10 (c) o1 sub", ctx, g_values));
+    zassert_not_null(GcodeTest::evalText("o1 (c) sub", ctx, g_values));
+}
+
+ZTEST(gcode_ngc, test_comments_on_oword_lines)
+{
+    const char *error;
+    Stmt call = lineOf("o<s> call (c) [1] (d) [2] (e)", error);
+    zassert_is_null(error);
+    zassert_equal(call.kind, Node::Call);
+    zassert_equal(call.fields()[0], 2);
+    zassert_equal(lineOf("o1 if [1] (c)", error).kind, Node::If);
+    zassert_is_null(error);
+    zassert_equal(lineOf("o1 endif (c) (d)", error).kind, Node::Endif);
+    zassert_is_null(error);
+    lineOf("o1 if (c) [1]", error);
+    zassert_not_null(error);
+    lineOf("o1 return (c) [1]", error);
+    zassert_not_null(error);
+    Collect sink;
+    zassert_is_null(run("o1 if [1] (abort, no)\nG0 X1\no1 endif (abort, no)\n", sink));
+    zassert_equal(sink.count, 1);
+    zassert_is_null(run("o<s> sub (abort, no)\no<s> endsub (abort, no)\no1 while [0] (abort, no)\no1 endwhile (abort, no)\n", sink));
+}
+
+ZTEST(gcode_ngc, test_comments_in_skipped_blocks_do_not_run)
+{
+    Collect sink;
+    zassert_is_null(run("o1 if [0]\n(abort, no)\no1 else\nG0 X1\no1 endif\n", sink));
+    zassert_equal(sink.count, 1);
+    zassert_is_null(run("o<s> sub\n(abort, no)\no<s> endsub\n", sink));
+    zassert_is_null(run("o1 while [0]\n(abort, no)\no1 endwhile\n", sink));
+}
+
+ZTEST(gcode_ngc, test_assignments_are_stored_before_the_comment_runs)
+{
+    Prints prints;
+    const char *error = nullptr;
+    zassert_not_equal(runPrint("#1 = 5 (PRINT, v #1)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "v 5.000000");
+    zassert_not_equal(runPrint("#<a> = 7 (PRINT, v #<a>)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "v 7.000000");
+    zassert_not_equal(runPrint("#5599 = 1 (DEBUG, on)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "on");
+    Collect sink;
+    zassert_str_equal(run("#1 = 7 (ABORT, stop #1)\n", sink), "stop 7.000000");
+    double v;
+    bool known;
+    zassert_is_null(g_params.numbered(1, v, known));
+    zassert_within(v, 7.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_print_formats)
+{
+    Prints prints;
+    const char *error = nullptr;
+    const struct
+    {
+        const char *program;
+        const char *printed;
+    } cases[] = {
+        {"#1 = 2.6\n(PRINT, %d#1)\n", "3"},
+        {"#1 = 1.23456\n(PRINT, %f#1)\n", "1.2346"},
+        {"#1 = 1.23456\n(PRINT, %.2f#1)\n", "1.23"},
+        {"#1 = 1.23456\n(PRINT, %.0f#1)\n", "1"},
+        {"#1 = 1.26\n(PRINT, #1 %d#1 %.1f#1 %f#1)\n", "1.260000 1 1.3 1.2600"},
+        {"#<a> = 1.26\n(PRINT, %d#<A> #1)\n", "1 2"},
+        {"(PRINT, 50% %x %.5x %. %.f %d)\n", "50% %x %.5x %. %.f "},
+        {"(PRINT, a # b #x)\n", "a # b #x"},
+        {"#<my val> = 4\n(PRINT, #<MY  Val>)\n", "4.000000"},
+        {"#1 = 0.0000001\n(PRINT, #1)\n", "0.000000"},
+        {"#1 = -0.0000001\n(PRINT, #1)\n", "0.000000"},
+        {"#1 = -0.4\n(PRINT, %d#1)\n", "-0"},
+        {"#1 = [10 ** 21]\n(PRINT, #1)\n", "1000000000000000000000.000000"},
+        {"#1 = [10 ** 22]\n(PRINT, #1)\n", "######"},
+    };
+    for (const auto &c : cases) {
+        zassert_not_equal(runPrint(c.program, prints, error), Program::Status::Error, "%s: %s", c.program, error);
+        zassert_str_equal(prints.last, c.printed, "%s -> %s", c.program, prints.last);
+    }
+}
+
+ZTEST(gcode_ngc, test_unreadable_parameters_print_hashes)
+{
+    Prints prints;
+    const char *error = nullptr;
+    zassert_not_equal(runPrint("(LOG, #<nope> #0 #99999999999 #<0123456789012345678901234567890123>)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "###### 0.000000 ###### ######");
+    zassert_not_equal(runPrint("#5599 = 1\n(DEBUG, %d#<nope>)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "######");
+    zassert_not_equal(runPrint("(PRINT, #<>)\n", prints, error), Program::Status::Error);
+    zassert_str_equal(prints.last, "######");
+    Collect sink;
+    zassert_str_equal(run("(ABORT, a #<nope>)\n", sink), "a ######");
+}
+
+ZTEST(gcode_ngc, test_unterminated_parameter_in_a_comment_is_an_error)
+{
+    uint32_t line;
+    for (const char *kind : {"PRINT", "DEBUG", "LOG", "ABORT"}) {
+        char text[64];
+        snprintf(text, sizeof(text), "(%s, a #)\n", kind);
+        zassert_str_equal(parseError(text, line), "parameter not terminated", "%s", text);
+        snprintf(text, sizeof(text), "(%s, a #<b)\n", kind);
+        zassert_str_equal(parseError(text, line), "parameter not terminated", "%s", text);
+    }
+    zassert_is_null(parseError("(MSG, a #)\n(MSG, #<b)\n", line));
+}
+
+ZTEST(gcode_ngc, test_msg_does_not_expand_and_abort_does)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    zassert_is_null(GcodeTest::evalText("(MSG, #1 #<a> %d)", ctx, g_values));
+    zassert_str_equal(g_values.message(), "#1 #<a> %d");
+    Collect sink;
+    zassert_str_equal(run("#1 = 3.5\n(ABORT, at %.1f#1)\n", sink), "at 3.5");
+}
+
+ZTEST(gcode_ngc, test_comment_kinds_reach_the_printer)
+{
+    Prints prints;
+    const char *error = nullptr;
+    zassert_not_equal(runPrint("(PRINT, p #1)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.lastKind, PrintKind::Print);
+    zassert_not_equal(runPrint("(LOG, l #1)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.lastKind, PrintKind::Log);
+    zassert_str_equal(prints.last, "l 2.500000");
+    zassert_not_equal(runPrint("#5599 = 1\n(DEBUG, d #1)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.lastKind, PrintKind::Debug);
+    zassert_str_equal(prints.last, "d 2.500000");
+}
+
+ZTEST(gcode_ngc, test_debug_needs_5599_above_zero)
+{
+    Prints prints;
+    const char *error = nullptr;
+    zassert_not_equal(runPrint("(DEBUG, a)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.count, 0, "unset");
+    zassert_not_equal(runPrint("#5599 = 0\n(DEBUG, a)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.count, 0);
+    zassert_not_equal(runPrint("#5599 = -1\n(DEBUG, a)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.count, 0, "neg");
+    zassert_not_equal(runPrint("#5599 = 2\n(DEBUG, a)\n#5599 = 0\n(DEBUG, b)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.count, 1);
+    zassert_str_equal(prints.last, "a");
+}
+
+ZTEST(gcode_ngc, test_log_file_comments_are_ignored)
+{
+    Prints prints;
+    const char *error = nullptr;
+    zassert_not_equal(runPrint("(LOGOPEN, /x)\n(LOGAPPEND, /x)\n(LOGCLOSE)\n(LOG, a)\n", prints, error), Program::Status::Error);
+    zassert_equal(prints.count, 1);
+    zassert_str_equal(prints.last, "a");
+}
+
+ZTEST(gcode_ngc, test_nothing_is_logged_in_a_dry_run)
+{
+    Prints prints;
+    const char *error = nullptr;
+    runPrint("(PRINT, a)\n(LOG, b)\n#5599 = 1\n(DEBUG, c)\nG0 X1\n", prints, error, true);
+    zassert_equal(prints.count, 0);
+}
+
+ZTEST(gcode_ngc, test_n_word_only_at_the_start_as_unsigned_integer)
+{
+    Context ctx{&g_params, nullptr, DU_PER_MM};
+    for (const char *text : {"N10 G0 X1", "n0 G0 X1", "N10.5 G0 X1", "/N10 G0 X1", "N10 (c) G0 X1", "N10"}) {
+        zassert_is_null(GcodeTest::evalText(text, ctx, g_values), "%s", text);
+    }
+    zassert_is_null(GcodeTest::evalText("N10 G0 X1", ctx, g_values));
+    zassert_equal(g_values.words.count, 2);
+    for (const char *text : {"N-5 G0 X1", "N+5 G0 X1", "N.5 G0 X1", "N5. G0 X1", "N#1 G0 X1", "N[1] G0 X1", "N G0 X1", "G0 N5 X1", "G0 X1 N5",
+                             "N5 N6 G0 X1", "(c) N5 G0 X1"}) {
+        zassert_not_null(GcodeTest::evalText(text, ctx, g_values), "%s", text);
+    }
+    uint32_t line;
+    zassert_not_null(parseError("N-5 o1 sub\no1 endsub\n", line));
+    zassert_is_null(parseError("M2\nN-5 o<s> sub\nG0 X1\no<s> endsub\n", line, true));
+    zassert_is_null(parseError("M2\nN5 o<s> sub\nG0 X1\no<s> endsub\no<s> call\n", line, true));
 }

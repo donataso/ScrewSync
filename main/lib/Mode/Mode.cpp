@@ -165,11 +165,24 @@ namespace
         }
     }
 
+    Events::PrintKind eventKind(Gcode::PrintKind kind)
+    {
+        switch (kind) {
+        case Gcode::PrintKind::Log:
+            return Events::PrintKind::Log;
+        case Gcode::PrintKind::Debug:
+            return Events::PrintKind::Debug;
+        default:
+            return Events::PrintKind::Print;
+        }
+    }
+
     struct Printer : Gcode::PrintSink
     {
-        void print(const char *text) override
+        void print(Gcode::PrintKind kind, const char *text) override
         {
             Events::Print msg = {};
+            msg.kind = eventKind(kind);
             strncpy(msg.text, text, sizeof(msg.text) - 1);
             Events::publish(&PRINT_CHAN, &msg);
         }

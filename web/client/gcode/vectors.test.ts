@@ -81,7 +81,7 @@ function runVector(dialectId: string, gcodeText: string): { steps: Step[]; error
   let errorLine = 0
   for (let i = 0; i < lines.length && !errorMsg; i++) {
     const lineNo = i + 1
-    const err = interpretLine(dialect, interp, lines[i], lineNo, sink)
+    const err = interpretLine(dialect, interp, lines[i], lineNo, sink, i < lines.length - 1)
     if (err) {
       errorMsg = err
       errorLine = lineNo

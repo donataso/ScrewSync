@@ -43,10 +43,12 @@ namespace
     struct Printed : PrintSink
     {
         char text[4][64];
+        PrintKind kind[4];
         size_t count = 0;
-        void print(const char *line) override
+        void print(PrintKind printKind, const char *line) override
         {
             if (count < 4) {
+                kind[count] = printKind;
                 strncpy(text[count], line, sizeof(text[count]) - 1);
                 text[count][sizeof(text[count]) - 1] = '\0';
                 count++;
@@ -57,6 +59,7 @@ namespace
     Mdi session(PrintSink *printer = nullptr)
     {
         g_params.clear();
+        memset(g_params.storage, 0, sizeof(g_params.storage));
         Mdi mdi;
         mdi.begin(*find("linuxcnc"), 0, 0, g_params, nullptr, printer);
         return mdi;
@@ -122,16 +125,14 @@ ZTEST(gcode_mdi, test_print_takes_one_queue_slot)
     zassert_equal(sink.steps[2].kind, StepKind::Rapid);
 }
 
-ZTEST(gcode_mdi, test_print_unsupported_parameter_refuses_line)
+ZTEST(gcode_mdi, test_print_unreadable_parameter_prints_hashes)
 {
     Printed printed;
     Mdi mdi = session(&printed);
     Collect sink;
-    zassert_str_equal(mdi.line("G0 Z1 (PRINT, x #5602)", false, 4, sink), "parameter number out of range");
-    zassert_str_equal(mdi.line("(PRINT, x #<nope>)", false, 4, sink), "undefined parameter");
-    zassert_equal(sink.count, 0);
-    zassert_equal(printed.count, 0);
-    zassert_equal(mdi.zDu(), 0);
+    zassert_is_null(mdi.line("G0 Z1 (PRINT, x #5602 #<nope> #0)", false, 4, sink));
+    zassert_str_equal(printed.text[0], "x ###### ###### 0.000000");
+    zassert_equal(sink.count, 2);
 }
 
 ZTEST(gcode_mdi, test_print_supported_parameters_format)
@@ -152,6 +153,62 @@ ZTEST(gcode_mdi, test_other_comments_do_not_print)
     zassert_is_null(mdi.line("G0 Z1 (MSG, hello)", false, 4, sink));
     zassert_is_null(mdi.line("(just a note)", false, 4, sink));
     zassert_equal(printed.count, 0);
+}
+
+ZTEST(gcode_mdi, test_assignments_are_stored_before_the_comment_runs)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("#1 = 5 (PRINT, v #1)", false, 4, sink));
+    zassert_equal(printed.count, 1);
+    zassert_str_equal(printed.text[0], "v 5.000000");
+    zassert_is_null(mdi.line("#5599 = 1 (DEBUG, on)", false, 4, sink));
+    zassert_equal(printed.count, 2);
+    zassert_equal(printed.kind[1], PrintKind::Debug);
+}
+
+ZTEST(gcode_mdi, test_comment_kinds)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("(PRINT, a)", false, 4, sink));
+    zassert_is_null(mdi.line("(LOG, b %d#1)", false, 4, sink));
+    zassert_is_null(mdi.line("(DEBUG, c)", false, 4, sink));
+    zassert_equal(printed.count, 2);
+    zassert_equal(printed.kind[0], PrintKind::Print);
+    zassert_equal(printed.kind[1], PrintKind::Log);
+    zassert_str_equal(printed.text[1], "b 0");
+    zassert_equal(sink.count, 2);
+    zassert_is_null(mdi.line("(LOGOPEN, x) (PRINT, d) (msg, e)", false, 4, sink));
+    zassert_equal(printed.count, 2);
+}
+
+ZTEST(gcode_mdi, test_block_delete_line_does_nothing)
+{
+    Printed printed;
+    Mdi mdi = session(&printed);
+    Collect sink;
+    zassert_is_null(mdi.line("/G0 Z1 (PRINT, a)", false, 4, sink));
+    zassert_equal(sink.count, 0);
+    zassert_equal(printed.count, 0);
+    zassert_equal(mdi.zDu(), 0);
+}
+
+ZTEST(gcode_mdi, test_line_length_as_in_linuxcnc)
+{
+    constexpr char MOVE[] = "G0 Z1";
+    Mdi mdi = session();
+    Collect sink;
+    static char text[MAX_LINE_LEN + 4];
+    memset(text, ' ', sizeof(text));
+    memcpy(text, MOVE, sizeof(MOVE) - 1);
+    text[254] = '\0';
+    zassert_is_null(mdi.line(text, false, 4, sink));
+    text[254] = ' ';
+    text[255] = '\0';
+    zassert_str_equal(mdi.line(text, false, 4, sink), "line too long");
 }
 
 ZTEST(gcode_mdi, test_modal_state_kept)

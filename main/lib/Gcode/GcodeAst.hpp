@@ -31,6 +31,7 @@
 //   Line:      count u8, comment u8, items, comment text.
 //              Item: operand, the tag has the letter (0-25), or 31 and two
 //              operands (target, value) for an assignment.
+//              Comment text: MSG: len u8, text, NUL | PRINT, DEBUG, LOG, ABORT: pieces.
 //   O-words:   label (len u8, text, NUL), then
 //              Sub u32 exit, u32 next sub, u32 first return, u8 number |
 //              Endsub, Return u32 next return, has value u8, operand |
@@ -83,6 +84,8 @@ namespace Gcode
         Msg,
         Abort,
         Print,
+        Debug,
+        Log,
     };
 
     namespace Code
@@ -132,13 +135,14 @@ namespace Gcode
         constexpr uint8_t BIN_LAST = 46;
     }
 
-    // The text of a (PRINT, ...) comment: pieces up to END.
+    // The text of a PRINT, DEBUG, LOG or ABORT comment: pieces up to END.
     namespace Piece
     {
         constexpr uint8_t END = 0;
         constexpr uint8_t TEXT = 1;   // len u8, text
         constexpr uint8_t NUMBER = 2; // u32 number of #n
         constexpr uint8_t NAME = 3;   // len u8, text, NUL: #<name>
+        constexpr uint8_t FORMAT = 4; // u8 decimals of the numbers after it
     }
 
     inline uint16_t loadU16(const uint8_t *p)

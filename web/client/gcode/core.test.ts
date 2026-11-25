@@ -47,8 +47,49 @@ describe("tokenize", () => {
     expect(tokenize("1G5").error).toBe("malformed word")
   })
 
-  it("rejects lines that are too long", () => {
-    expect(tokenize("G1 X" + "1".repeat(200)).error).toBe("line too long")
+  it("limits the line length as LinuxCNC does", () => {
+    const line = (n: number) => "G1 X" + "1".repeat(n - 4)
+    expect(tokenize(line(252)).error).toBeNull()
+    expect(tokenize(line(253)).error).toBe("line too long")
+    expect(tokenize(line(253), false).error).toBeNull()
+    expect(tokenize(line(254), false).error).toBe("line too long")
+  })
+
+  it("skips a line that starts with '/'", () => {
+    for (const text of ["/G1 X5", "  / G1 X5", "//G1 X5", "/G1 X[", "/N-5 G1 X5 N6"]) {
+      expect(tokenize(text), text).toEqual({ error: null, words: [] })
+    }
+    expect(tokenize("/G1 (open").error).toBe("unclosed comment")
+    expect(tokenize("G1 /X5").error).toBe("malformed word")
+    expect(tokenize("N10 /G1 X5").error).toBe("malformed word")
+    expect(tokenize("(c) /G1 X5").error).toBe("malformed word")
+  })
+
+  it("keeps the comment rules of the firmware", () => {
+    expect(tokenize("G1 (a (b) c)").error).toBe("nested comment")
+    expect(tokenize("G1 (a").error).toBe("unclosed comment")
+    expect(tokenize("G1 X1 (a;b) Z2").words).toHaveLength(3)
+    expect(tokenize("G1 X1 ; (a (b").error).toBeNull()
+    expect(tokenize("G1 X(c)1").error).toBe("malformed word")
+    expect(tokenize("G1 X1 (c) 2").error).toBe("malformed word")
+    expect(tokenize("N10 (c) G1 (c) X1 (c)").words).toHaveLength(2)
+    expect(tokenize("G1 X1\nG1 X2").error).toBe("newline inside line")
+    expect(tokenize("G1 X1\n").error).toBeNull()
+  })
+
+  it("takes an N word only at the start, as an unsigned integer", () => {
+    expect(tokenize("N10.5 G1").words).toEqual([{ letter: "G", value: 1 }])
+    expect(tokenize("N1 0 G1").words).toEqual([{ letter: "G", value: 1 }])
+    for (const text of ["N-5 G1", "N+5 G1", "N.5 G1", "N5. G1", "N#1 G1", "N[1] G1", "N G1", "(c) N5 G1"]) {
+      expect(tokenize(text).error, text).toMatch(/^(bad line number|malformed word|N word not first)$/)
+    }
+    expect(tokenize("N-5 G1").error).toBe("bad line number")
+    expect(tokenize("G1 N5").error).toBe("N word not first")
+    expect(tokenize("N5 N6 G1").error).toBe("N word not first")
+  })
+
+  it("ignores spaces inside words", () => {
+    expect(tokenize("G 1 X 1 2").words).toEqual([{ letter: "G", value: 1 }, { letter: "X", value: 12 }])
   })
 
   it("rejects too many words", () => {

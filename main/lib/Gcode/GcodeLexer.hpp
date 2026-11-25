@@ -22,7 +22,8 @@
 #include "GcodeCore.hpp"
 
 // Text to tokens for the parser. Spaces have no meaning and case does not
-// matter, so a line is cleaned first: no comments, no spaces, lower case.
+// matter, so a line is cleaned first: no spaces, lower case, each comment
+// is one '(' and the last one is kept.
 namespace Gcode::Lexer
 {
     bool isSpace(char c);
@@ -33,11 +34,13 @@ namespace Gcode::Lexer
     struct Prepared
     {
         char text[MAX_LINE_LEN];
+        bool blockDelete;
         Comment comment;
         char message[MESSAGE_MAX + 1];
     };
 
-    bool prepare(const char *raw, size_t len, Prepared &out);
+    // nullptr on success, else the reason.
+    const char *prepare(const char *raw, size_t len, Prepared &out);
 
     struct Number
     {
@@ -51,7 +54,8 @@ namespace Gcode::Lexer
 
     bool readName(const char *&p, char (&out)[LABEL_MAX + 1], size_t &len);
 
-    const char *skipLineNumber(const char *p);
+    // An N word at the start: unsigned integer, optional .digits. False if malformed.
+    bool skipLineNumber(const char *&p);
 }
 
 #endif

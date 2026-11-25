@@ -112,14 +112,7 @@ namespace Gcode
             g_values.assignCount = 0;
             g_values.comment = Comment::None;
         }
-        char printText[MESSAGE_MAX * 2];
-        bool printLine = g_values.comment == Comment::Print && printer_;
-        if (printLine) {
-            err = formatPrint(g_values.commentData, ctx, printText, sizeof(printText));
-            if (err) {
-                return err;
-            }
-        }
+        bool printLine = printer_ && (g_values.comment == Comment::Print || g_values.comment == Comment::Debug || g_values.comment == Comment::Log);
         Buffer buf;
         ++lineNo_;
         err = applyOffsetAssigns(g_values, ctx, buf, lineNo_);
@@ -147,12 +140,19 @@ namespace Gcode
         if (err) {
             return err;
         }
+        char printText[MESSAGE_MAX * 2];
+        if (printLine) {
+            err = expandComment(g_values, ctx, printText, sizeof(printText), printLine);
+            if (err) {
+                return err;
+            }
+        }
         if (work.wcs().active != interp_.wcs().active) {
             bool known = true;
             params_->setNumbered(ACTIVE_WCS_NUMBER, work.wcs().active + 1, known);
         }
         if (printLine) {
-            printer_->print(printText);
+            printer_->print(printKind(g_values.comment), printText);
             Step printStep = {};
             printStep.kind = StepKind::Print;
             printStep.line = lineNo_;

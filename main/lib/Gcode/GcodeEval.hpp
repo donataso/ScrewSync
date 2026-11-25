@@ -64,7 +64,11 @@ namespace Gcode
     // The other assignments; a dry run that cannot keep a value sets ctx.unknown.
     const char *applyAssigns(const LineValues &line, Context &ctx);
 
-    const char *formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax);
+    // PRINT, DEBUG, LOG and ABORT: the text with the parameters in. A DEBUG
+    // that #5599 does not turn on gives shown false.
+    const char *expandComment(const LineValues &line, Context &ctx, char *out, size_t outMax, bool &shown);
+
+    PrintKind printKind(Comment comment);
 }
 
 #endif

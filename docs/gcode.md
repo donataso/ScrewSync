@@ -21,11 +21,21 @@ Stricter:
 - `MOD` by 0 is an error, also in a condition.
 - `#<a>=5 #<b>=#<a>` is an error if `a` is new.
 - `EXISTS` takes named parameters only.
-- A parameter that cannot be read in `PRINT` is an error.
 - A write to the offsets of G55–G59 needs home switches, as `G10 L20`.
 
 Other:
 
+- `/` lines are skipped; block delete cannot be turned off.
+- A line that comes by the serial console, the display or the WebSocket can
+  be shorter than a LinuxCNC line.
+- The text of a `MSG`, `PRINT`, `DEBUG`, `LOG` or `ABORT` comment loses its
+  leading and trailing blanks and is cut if it is too long. A `PRINT` or
+  `ABORT` text that grows by its parameters is cut too.
+- `PY`, `PYRUN` and `PYRELOAD` comments are plain comments.
+- `%` and `%.` that do not make a format are printed as they are. LinuxCNC
+  drops the `%` of `%.`.
+- `PRINT`, `LOG` and `DEBUG` go to the log of the firmware.
+- In MDI, `MSG` and `ABORT` do nothing.
 - If a program calls a `sub` before it passes it, the step count of the
   program is unknown, and the check for axes and probe at job start stops
   at that call. Each move is still checked when it runs.

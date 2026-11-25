@@ -53,6 +53,11 @@ describe("flipMismatchedAxes", () => {
     )
   })
 
+  it("does not end a '(...)' comment at a ';'", () => {
+    const text = "; Axes expected: Z+ points left, X+ points down\nG0 (a;b) Z5 ; Z7\n"
+    expect(flipMismatchedAxes(text)).toBe("; Axes expected: Z+ points right, X+ points down\nG0 (a;b) Z-5 ; Z7\n")
+  })
+
   it("flips only Z when Z+ points left", () => {
     const text = "; Axes expected: Z+ points left, X+ points down\nG0 X20 Z-5\n"
     expect(flipMismatchedAxes(text)).toBe("; Axes expected: Z+ points right, X+ points down\nG0 X20 Z5\n")

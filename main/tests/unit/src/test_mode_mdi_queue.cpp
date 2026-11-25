@@ -39,7 +39,7 @@ ZTEST(mode_mdi_queue, test_print_reaches_head_after_earlier_steps)
 {
     MdiQueue queue;
     queue.push(motion(1));
-    queue.pushPrint("done");
+    queue.pushPrint(Gcode::PrintKind::Print, "done");
     queue.push(motion(2));
     zassert_equal(queue.count(), 3);
     zassert_equal(queue.head().kind, Gcode::StepKind::Feed);
@@ -54,7 +54,7 @@ ZTEST(mode_mdi_queue, test_print_uses_one_slot)
 {
     MdiQueue queue;
     zassert_equal(queue.free(), MdiQueue::LEN);
-    queue.pushPrint("a");
+    queue.pushPrint(Gcode::PrintKind::Print, "a");
     zassert_equal(queue.free(), MdiQueue::LEN - 1);
     queue.pop();
     zassert_equal(queue.free(), MdiQueue::LEN);
@@ -65,8 +65,8 @@ ZTEST(mode_mdi_queue, test_texts_stay_in_order_when_wrapping)
     MdiQueue queue;
     for (int round = 0; round < 3; round++) {
         queue.push(motion(0));
-        queue.pushPrint("first");
-        queue.pushPrint("second");
+        queue.pushPrint(Gcode::PrintKind::Print, "first");
+        queue.pushPrint(Gcode::PrintKind::Print, "second");
         queue.pop();
         zassert_str_equal(queue.headText(), "first");
         queue.pop();
@@ -80,7 +80,7 @@ ZTEST(mode_mdi_queue, test_completed_counts_pops_not_clears)
 {
     MdiQueue queue;
     queue.push(motion(1));
-    queue.pushPrint("a");
+    queue.pushPrint(Gcode::PrintKind::Print, "a");
     queue.push(motion(2));
     zassert_equal(queue.completed(), 0);
     queue.pop();
@@ -90,13 +90,23 @@ ZTEST(mode_mdi_queue, test_completed_counts_pops_not_clears)
     zassert_equal(queue.completed(), 2);
 }
 
+ZTEST(mode_mdi_queue, test_print_keeps_its_kind)
+{
+    MdiQueue queue;
+    queue.pushPrint(Gcode::PrintKind::Debug, "d");
+    queue.pushPrint(Gcode::PrintKind::Log, "l");
+    zassert_equal(queue.headKind(), Gcode::PrintKind::Debug);
+    queue.pop();
+    zassert_equal(queue.headKind(), Gcode::PrintKind::Log);
+}
+
 ZTEST(mode_mdi_queue, test_clear_drops_prints)
 {
     MdiQueue queue;
-    queue.pushPrint("old");
+    queue.pushPrint(Gcode::PrintKind::Print, "old");
     queue.push(motion(1));
     queue.clear();
     zassert_equal(queue.count(), 0);
-    queue.pushPrint("new");
+    queue.pushPrint(Gcode::PrintKind::Print, "new");
     zassert_str_equal(queue.headText(), "new");
 }

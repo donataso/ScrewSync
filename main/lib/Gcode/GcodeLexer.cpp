@@ -32,42 +32,50 @@ namespace
         return true;
     }
 
+    struct Keyword
+    {
+        const char *text;
+        Comment kind;
+    };
+
+    const Keyword KEYWORDS[] = {
+        {"msg,", Comment::Msg},
+        {"debug,", Comment::Debug},
+        {"print,", Comment::Print},
+        {"log,", Comment::Log},
+        {"abort,", Comment::Abort},
+    };
+
     void takeComment(const char *c, size_t len, Prepared &out)
     {
         while (len && isSpace(*c)) {
             c++;
             len--;
         }
-        Comment kind = Comment::None;
-        size_t skip = 0;
-        if (len >= 4 && startsWith(c, "msg,")) {
-            kind = Comment::Msg;
-            skip = 4;
-        } else if (len >= 6 && startsWith(c, "abort,")) {
-            kind = Comment::Abort;
-            skip = 6;
-        } else if (len >= 6 && startsWith(c, "print,")) {
-            kind = Comment::Print;
-            skip = 6;
-        }
-        if (kind == Comment::None || out.comment != Comment::None) {
+        out.comment = Comment::None;
+        out.message[0] = '\0';
+        for (const Keyword &keyword : KEYWORDS) {
+            size_t skip = strlen(keyword.text);
+            if (len < skip || !startsWith(c, keyword.text)) {
+                continue;
+            }
+            c += skip;
+            len -= skip;
+            while (len && isSpace(*c)) {
+                c++;
+                len--;
+            }
+            while (len && isSpace(c[len - 1])) {
+                len--;
+            }
+            if (len > MESSAGE_MAX) {
+                len = MESSAGE_MAX;
+            }
+            memcpy(out.message, c, len);
+            out.message[len] = '\0';
+            out.comment = keyword.kind;
             return;
         }
-        c += skip;
-        len -= skip;
-        while (len && isSpace(*c)) {
-            c++;
-            len--;
-        }
-        while (len && isSpace(c[len - 1])) {
-            len--;
-        }
-        if (len > MESSAGE_MAX) {
-            len = MESSAGE_MAX;
-        }
-        memcpy(out.message, c, len);
-        out.message[len] = '\0';
-        out.comment = kind;
     }
 }
 
@@ -93,41 +101,51 @@ namespace Gcode::Lexer
         return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
     }
 
-    bool prepare(const char *raw, size_t len, Prepared &out)
+    const char *prepare(const char *raw, size_t len, Prepared &out)
     {
+        out.blockDelete = false;
         out.comment = Comment::None;
         out.message[0] = '\0';
         size_t n = 0;
         const char *commentStart = nullptr;
-        for (size_t i = 0;; i++) {
-            char c = i < len ? raw[i] : '\0';
+        for (size_t i = 0; i < len; i++) {
+            char c = raw[i];
             if (commentStart) {
-                if (!c || c == ')') {
+                if (c == '(') {
+                    return "nested comment";
+                }
+                if (c == ')') {
                     takeComment(commentStart, (size_t)(raw + i - commentStart), out);
                     commentStart = nullptr;
                 }
-                if (!c) {
-                    break;
-                }
                 continue;
             }
-            if (!c || c == ';') {
+            if (c == ';') {
                 break;
             }
-            if (c == '(') {
-                commentStart = raw + i + 1;
-                continue;
+            if (c == '\n' && i + 1 < len) {
+                return "newline inside line";
             }
             if (isSpace(c)) {
                 continue;
             }
+            if (c == '/' && n == 0 && !out.blockDelete) {
+                out.blockDelete = true;
+                continue;
+            }
             if (n + 1 >= sizeof(out.text)) {
-                return false;
+                return "line too long";
+            }
+            if (c == '(') {
+                commentStart = raw + i + 1;
             }
             out.text[n++] = lower(c);
         }
+        if (commentStart) {
+            return "unclosed comment";
+        }
         out.text[n] = '\0';
-        return true;
+        return nullptr;
     }
 
     bool readNumber(const char *&p, Number &out)
@@ -189,15 +207,28 @@ namespace Gcode::Lexer
         return true;
     }
 
-    const char *skipLineNumber(const char *p)
+    bool skipLineNumber(const char *&p)
     {
-        if (*p == 'n') {
-            const char *s = p + 1;
-            Number number;
-            if (readNumber(s, number)) {
-                return s;
+        if (*p != 'n') {
+            return true;
+        }
+        const char *s = p + 1;
+        if (!isDigit(*s)) {
+            return false;
+        }
+        while (isDigit(*s)) {
+            s++;
+        }
+        if (*s == '.') {
+            s++;
+            if (!isDigit(*s)) {
+                return false;
+            }
+            while (isDigit(*s)) {
+                s++;
             }
         }
-        return p;
+        p = s;
+        return true;
     }
 }

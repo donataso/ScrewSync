@@ -187,8 +187,13 @@ replies; see `docs/screen.md`.
     and `LE` compare with the LinuxCNC tolerance, `GT` and `LT` are exact.
     `EXISTS[#<name>]` is 1 if the parameter is set, else 0; a local name is
     looked up in the current call level only.
-  - All values of a line are read first, then its assignments are stored, then
-    its words run: `#5241=7 G55` loads 7.
+  - All values of a line are read first, then its assignments are stored,
+    then its comment runs, then its words run: `#5241=7 G55` loads 7 and
+    `#1=5 (PRINT, #1)` prints 5.
+  - A line that starts with `/` is skipped as a whole, O-words and comments
+    included (block delete). After an `N` word `/` is an error. A line is
+    limited to the length of a LinuxCNC line; a longer line gives
+    `line too long`.
   - O-words: `sub`/`endsub`/`return`/`call`, `if`/`elseif`/`else`/`endif`,
     `while`/`endwhile`, `do`/`while`, `repeat`/`endrepeat`, `break` and
     `continue` (of a `while` or `do`). Labels are numbers or `<names>`;
@@ -199,15 +204,26 @@ replies; see `docs/screen.md`.
   - `return [x]` and `endsub [x]` set `#<_value>` and
     `#<_value_returned>` (1 if a value was given, else 0). Both are
     read-only. Arguments that a call does not give are 0.
+  - Comments: `;` starts a comment that never runs. Of the `( )` comments
+    of a line only the last one runs. A `(` inside a comment, a comment that
+    is not closed, and a comment inside a word or an expression are errors.
+    Blanks are not allowed inside `MSG,`, `PRINT,` and the other keywords.
+    A comment on an O-word line, or in a block that is skipped, does not run.
   - `(MSG, text)`: the job phase. `(ABORT, text)`: ends the job with
-    `text` as the error. `(PRINT, text)`: each `#n` / `#<name>` in `text`
-    is replaced by its value; the line is a push, `print <text>` on the
-    serial console, `{"type":"print","msg":"<text>"}` on the WebSocket.
-    A parameter that cannot be read (`parameter number out of range`, or
-    `undefined parameter` for an unset name) is an error: the job stops at
-    that line, an MDI line is refused. `MSG` and `ABORT` are for jobs only.
-    In MDI, `PRINT` takes one queue slot, takes the values when the line
-    is accepted and prints when the moves before it end.
+    `text` as the error. `(PRINT, text)`: the line is a push, `print <text>`
+    on the serial console, `{"type":"print","msg":"<text>"}` on the
+    WebSocket, and it goes to the log. `(LOG, text)` and `(DEBUG, text)` go
+    to the log only; `DEBUG` only if `#5599` is above 0. The log module is
+    `gcode`: `PRINT` and `LOG` are info, `DEBUG` is debug. `LOGOPEN`,
+    `LOGAPPEND` and `LOGCLOSE` are ignored. Nothing is logged in a dry run.
+  - In `PRINT`, `DEBUG`, `LOG` and `ABORT`, each `#n` / `#<name>` in `text`
+    is replaced by its value. `%d` (no decimals), `%f` and `%.<n>f` (`n` is
+    one digit) set the decimals of the values after them, up to the end of
+    the comment. `MSG` does not replace anything.
+    A parameter that cannot be read gives `######`. `MSG` and `ABORT` are
+    for jobs only.
+    In MDI, `PRINT`, `LOG` and `DEBUG` take one queue slot, take the values
+    when the line is accepted and go out when the moves before them end.
 - A program of the `linuxcnc` dialect needs an M2 or M30 (in a block or a
   sub too) or a closing `%`; without the `%`, a run that reaches the end
   of the program stops with an error. A `%` as the first line that is

@@ -50,7 +50,7 @@ function negateAxisWordsInLine(line: string, letters: Set<string>): string {
   let inParen = false
   while (i < line.length) {
     const c = line[i]
-    if (c === ";") {
+    if (c === ";" && !inParen) {
       out += line.slice(i)
       break
     }

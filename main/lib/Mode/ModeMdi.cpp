@@ -34,9 +34,11 @@ namespace
 
     struct PendingPrint : Gcode::PrintSink
     {
+        Gcode::PrintKind kind;
         char text[MdiQueue::TEXT_MAX];
-        void print(const char *line) override
+        void print(Gcode::PrintKind printKind, const char *line) override
         {
+            kind = printKind;
             strncpy(text, line, sizeof(text) - 1);
             text[sizeof(text) - 1] = '\0';
         }
@@ -160,7 +162,7 @@ namespace Mode::Detail
     {
         const Gcode::Step &s = g_queue.head();
         if (s.kind == Gcode::StepKind::Print) {
-            printSink().print(g_queue.headText());
+            printSink().print(g_queue.headKind(), g_queue.headText());
             pop();
             if (!g_queue.count()) {
                 releaseAxes();
@@ -276,7 +278,7 @@ namespace Mode
         }
         for (size_t i = 0; i < steps.count; i++) {
             if (steps.steps[i].kind == Gcode::StepKind::Print) {
-                g_queue.pushPrint(g_pendingPrint.text);
+                g_queue.pushPrint(g_pendingPrint.kind, g_pendingPrint.text);
             } else {
                 g_queue.push(steps.steps[i]);
             }

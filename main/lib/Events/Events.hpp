@@ -67,10 +67,19 @@ namespace Events
 
     constexpr size_t PRINT_MAX = 128;
 
+    // PRINT goes to the clients and the log; LOG and DEBUG only to the log.
+    enum class PrintKind : uint8_t
+    {
+        Print,
+        Log,
+        Debug,
+    };
+
     // A G-code (PRINT, ...) line, parameters filled in.
     struct Print
     {
         char text[PRINT_MAX];
+        PrintKind kind;
     };
 
     void publish(const struct zbus_channel *chan, const void *msg);

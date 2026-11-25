@@ -45,8 +45,8 @@ namespace
     constexpr size_t VECTORS_BLOB_LEN = sizeof(VECTORS_BLOB);
     constexpr size_t MAX_BLOB_CHARS = 32768;
     constexpr size_t MAX_LINES = 1024;
-    constexpr size_t MAX_BLOCKS = 128;
-    constexpr size_t MAX_VECTORS = 64;
+    constexpr size_t MAX_BLOCKS = 256;
+    constexpr size_t MAX_VECTORS = 128;
     constexpr size_t MAX_STEPS_PER_VECTOR = 64;
 
     // Splits buf in place on sep, writing up to maxToks non-empty token

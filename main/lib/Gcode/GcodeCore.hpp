@@ -29,7 +29,7 @@ namespace Gcode
     constexpr int32_t DU_PER_INCH = 254000;
 
     constexpr size_t MAX_WORDS = 16;
-    constexpr size_t MAX_LINE_LEN = 128;
+    constexpr size_t MAX_LINE_LEN = 255; // a line and its NUL, as LinuxCNC LINELEN
 
     struct Word
     {
@@ -100,9 +100,16 @@ namespace Gcode
         {}
     };
 
+    enum class PrintKind : uint8_t
+    {
+        Print,
+        Log,
+        Debug,
+    };
+
     struct PrintSink
     {
-        virtual void print(const char *text) = 0;
+        virtual void print(PrintKind kind, const char *text) = 0;
         virtual ~PrintSink()
         {}
     };

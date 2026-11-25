@@ -317,27 +317,6 @@ namespace Gcode
         if (err) {
             return fail(err);
         }
-        if (values_.comment == Comment::Abort) {
-            if (setup_.dryRun) {
-                unknown_ = true;
-                return Status::End;
-            }
-            copyStr(errorText_, values_.message());
-            error_ = errorText_;
-            errorLine_ = 0;
-            errorRoutine_[0] = '\0';
-            return Status::Error;
-        }
-        if (values_.comment == Comment::Msg) {
-            copyStr(message_, values_.message());
-        }
-        if (values_.comment == Comment::Print && setup_.printer && !setup_.dryRun) {
-            const char *printErr = formatPrint(values_.commentData, ctx, printText_, sizeof(printText_));
-            if (printErr) {
-                return fail(printErr);
-            }
-            setup_.printer->print(printText_);
-        }
         Counter counter(sink);
         uint8_t activeBefore = interp_.wcs().active;
         err = applyOffsetAssigns(values_, ctx, counter, stmt.line);
@@ -346,6 +325,28 @@ namespace Gcode
         }
         if (err) {
             return fail(err);
+        }
+        if (values_.comment == Comment::Msg) {
+            copyStr(message_, values_.message());
+        } else if (values_.comment != Comment::None && !setup_.dryRun) {
+            bool shown;
+            err = expandComment(values_, ctx, printText_, sizeof(printText_), shown);
+            if (err) {
+                return fail(err);
+            }
+            if (values_.comment == Comment::Abort) {
+                copyStr(errorText_, printText_);
+                error_ = errorText_;
+                errorLine_ = 0;
+                errorRoutine_[0] = '\0';
+                return Status::Error;
+            }
+            if (shown && setup_.printer) {
+                setup_.printer->print(printKind(values_.comment), printText_);
+            }
+        } else if (values_.comment == Comment::Abort) {
+            unknown_ = true;
+            return Status::End;
         }
         if (values_.words.count) {
             err = setup_.dialect->translate(values_.words);

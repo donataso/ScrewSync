@@ -22,11 +22,14 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include "Command.hpp"
 #include "Events.hpp"
 #ifdef CONFIG_SCREWSYNC_DISPLAY_IMAGE
 #include "DisplayImage.hpp"
 #endif
+
+LOG_MODULE_REGISTER(gcode, LOG_LEVEL_DBG);
 
 #ifdef CONFIG_ESP_SPIRAM
 #define EXT_RAM_BSS __attribute__((section(".ext_ram.bss")))
@@ -36,6 +39,23 @@
 
 namespace
 {
+    bool ngcLoggingOn()
+    {
+        return true;
+    }
+
+    void logPrint(const Events::Print &print)
+    {
+        if (!ngcLoggingOn()) {
+            return;
+        }
+        if (print.kind == Events::PrintKind::Debug) {
+            LOG_DBG("%s", print.text);
+        } else {
+            LOG_INF("%s", print.text);
+        }
+    }
+
 #ifdef CONFIG_SCREWSYNC_DISPLAY_IMAGE
     constexpr const char *UPLOAD_PREFIX = "display upload ";
     constexpr uint32_t UPLOAD_IDLE_TIMEOUT_MS = 5000;
@@ -137,7 +157,10 @@ void consolePoll()
     }
     static Events::Print print;
     while (k_msgq_get(&g_prints, &print, K_NO_WAIT) == 0) {
-        printf("print %s\n", print.text);
+        if (print.kind == Events::PrintKind::Print) {
+            printf("print %s\n", print.text);
+        }
+        logPrint(print);
     }
 
     unsigned char c;

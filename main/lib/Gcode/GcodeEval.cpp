@@ -26,6 +26,8 @@ namespace
     using namespace Gcode;
 
     constexpr double TOLERANCE_EQUAL = 1e-6;
+    constexpr int DEFAULT_DECIMALS = 6;
+    constexpr size_t VALUE_MAX = 30;
     constexpr double DEG = 3.14159265358979323846 / 180.0;
     constexpr uint32_t POWERS_OF_TEN[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000};
 
@@ -336,6 +338,45 @@ namespace
         return nullptr;
     }
 
+    // A number that cannot be read or does not fit is "######", as in LinuxCNC.
+    void formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax)
+    {
+        int decimals = DEFAULT_DECIMALS;
+        size_t n = 0;
+        for (const uint8_t *p = pieces; *p != Piece::END && n + 1 < outMax;) {
+            uint8_t piece = *p++;
+            if (piece == Piece::TEXT) {
+                size_t len = *p++;
+                for (size_t i = 0; i < len && n + 1 < outMax; i++) {
+                    out[n++] = (char)p[i];
+                }
+                p += len;
+                continue;
+            }
+            if (piece == Piece::FORMAT) {
+                decimals = *p++;
+                continue;
+            }
+            double v = 0;
+            const char *err;
+            if (piece == Piece::NUMBER) {
+                uint32_t number = loadU32(p);
+                p += sizeof(number);
+                err = number == 0 ? nullptr : readNumbered(ctx, (int32_t)number, v);
+            } else {
+                err = readNamed(ctx, (const char *)p + 1, v);
+                p += (size_t)p[0] + 2;
+            }
+            char value[VALUE_MAX];
+            int w = snprintf(value, sizeof(value), "%.*f", decimals, fabs(v) < TOLERANCE_EQUAL ? 0.0 : v);
+            const char *shown = !err && w > 0 && (size_t)w < sizeof(value) ? value : "######";
+            for (; *shown && n + 1 < outMax; shown++) {
+                out[n++] = *shown;
+            }
+        }
+        out[n] = '\0';
+    }
+
     const char *evalAssignment(const uint8_t *&p, Context &ctx, Assignment &out)
     {
         uint8_t kind = *p >> 5;
@@ -416,7 +457,7 @@ namespace Gcode
             } else {
                 double v;
                 err = evalOperand(p, ctx, v);
-                if (!err && letter != 'n' - 'a') {
+                if (!err) {
                     out.words.words[out.words.count++] = {(char)('A' + letter), v};
                 }
             }
@@ -488,36 +529,34 @@ namespace Gcode
         return nullptr;
     }
 
-    const char *formatPrint(const uint8_t *pieces, Context &ctx, char *out, size_t outMax)
+    const char *expandComment(const LineValues &line, Context &ctx, char *out, size_t outMax, bool &shown)
     {
-        size_t n = 0;
-        for (const uint8_t *p = pieces; *p != Piece::END && n + 1 < outMax;) {
-            uint8_t piece = *p++;
-            if (piece == Piece::TEXT) {
-                size_t len = *p++;
-                for (size_t i = 0; i < len && n + 1 < outMax; i++) {
-                    out[n++] = (char)p[i];
-                }
-                p += len;
-                continue;
-            }
-            double v = 0;
-            const char *err;
-            if (piece == Piece::NUMBER) {
-                uint32_t number = loadU32(p);
-                p += sizeof(number);
-                err = readNumbered(ctx, (int32_t)number, v);
-            } else {
-                err = readNamed(ctx, (const char *)p + 1, v);
-                p += (size_t)p[0] + 2;
-            }
+        shown = true;
+        if (line.comment == Comment::Debug) {
+            double flag = 0;
+            const char *err = readNumbered(ctx, DEBUG_NUMBER, flag);
             if (err) {
                 return err;
             }
-            int w = snprintf(out + n, outMax - n, "%.6f", v);
-            n = w > 0 && (size_t)w < outMax - n ? n + (size_t)w : outMax - 1;
+            shown = flag > 0;
+            if (!shown) {
+                out[0] = '\0';
+                return nullptr;
+            }
         }
-        out[n] = '\0';
+        formatPrint(line.commentData, ctx, out, outMax);
         return nullptr;
+    }
+
+    PrintKind printKind(Comment comment)
+    {
+        switch (comment) {
+        case Comment::Log:
+            return PrintKind::Log;
+        case Comment::Debug:
+            return PrintKind::Debug;
+        default:
+            return PrintKind::Print;
+        }
     }
 }

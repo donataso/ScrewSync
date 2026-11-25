@@ -50,6 +50,11 @@ namespace
         {"return", Node::Return},
     };
 
+    bool blockDeleteOn()
+    {
+        return true;
+    }
+
     uint32_t beginStmt(Emitter &e, Node kind, uint32_t line)
     {
         uint32_t start = e.pos();
@@ -177,7 +182,11 @@ namespace
         bool oneArg = kind == Node::If || kind == Node::Elseif || kind == Node::While || kind == Node::DoWhile || kind == Node::Repeat;
         bool optionalArg = kind == Node::Endsub || kind == Node::Return;
         size_t count = 0;
-        while (*p == '[') {
+        while (*p == '[' || (kind == Node::Call && *p == '(')) {
+            if (*p == '(') {
+                p++;
+                continue;
+            }
             if (kind != Node::Call && !oneArg && !optionalArg) {
                 return "unexpected O-word value";
             }
@@ -189,6 +198,9 @@ namespace
                 return err;
             }
             count++;
+        }
+        while (*p == '(') {
+            p++;
         }
         if (*p) {
             return "malformed O-word";
@@ -209,7 +221,29 @@ namespace
         return resolver->add(kind, node, line);
     }
 
-    void compilePrint(Emitter &e, const char *message)
+    constexpr uint8_t DECIMALS_D = 0;
+    constexpr uint8_t DECIMALS_F = 4;
+    constexpr uint32_t NUMBER_CAP = 100000;
+
+    // The characters after a '%' that make a format, and its decimals; 0 if none.
+    size_t readFormat(const char *p, uint8_t &decimals)
+    {
+        if (p[0] == 'd') {
+            decimals = DECIMALS_D;
+            return 1;
+        }
+        if (p[0] == 'f') {
+            decimals = DECIMALS_F;
+            return 1;
+        }
+        if (p[0] == '.' && isDigit(p[1]) && p[2] == 'f') {
+            decimals = (uint8_t)(p[1] - '0');
+            return 3;
+        }
+        return 0;
+    }
+
+    const char *compilePrint(Emitter &e, const char *message)
     {
         char text[MESSAGE_MAX + 1];
         size_t textLen = 0;
@@ -222,60 +256,65 @@ namespace
             }
         };
         for (const char *p = message; *p;) {
+            uint8_t decimals;
+            size_t used = *p == '%' ? readFormat(p + 1, decimals) : 0;
+            if (used) {
+                flush();
+                e.put8(Piece::FORMAT);
+                e.put8(decimals);
+                p += 1 + used;
+                continue;
+            }
             if (*p != '#') {
                 text[textLen++] = *p++;
                 continue;
             }
-            char ref[LABEL_MAX + 3];
-            size_t len = 0;
             const char *s = p + 1;
-            bool isName = *s == '<';
-            if (isName) {
-                while (*s && *s != '>' && len + 2 < sizeof(ref)) {
-                    if (!isSpace(*s)) {
-                        ref[len++] = lower(*s);
-                    }
-                    s++;
-                }
-                if (*s == '>') {
-                    ref[len++] = *s++;
-                }
-            } else {
-                while (isDigit(*s) && len + 1 < sizeof(ref)) {
-                    ref[len++] = *s++;
-                }
+            if (!*s) {
+                return "parameter not terminated";
             }
-            ref[len] = '\0';
-            const char *r = ref;
-            char name[LABEL_MAX + 1];
-            size_t nameLen = 0;
-            double number = 0;
-            bool valid = len > 0;
-            if (valid && isName) {
-                valid = readName(r, name, nameLen) && !*r;
-            } else if (valid) {
-                for (; *r; r++) {
-                    number = number * 10 + (*r - '0');
+            if (isDigit(*s)) {
+                uint32_t number = 0;
+                for (; isDigit(*s); s++) {
+                    number = number >= NUMBER_CAP ? NUMBER_CAP : number * 10 + (uint32_t)(*s - '0');
                 }
-                valid = number >= 1 && number <= 1e9;
-            }
-            if (!valid) {
-                text[textLen++] = *p++;
+                flush();
+                e.put8(Piece::NUMBER);
+                e.put32(number);
+                p = s;
                 continue;
             }
-            flush();
-            if (isName) {
+            if (*s == '<') {
+                char name[LABEL_MAX + 1];
+                size_t nameLen = 0;
+                bool tooLong = false;
+                for (s++; *s && *s != '>'; s++) {
+                    if (isSpace(*s)) {
+                        continue;
+                    }
+                    if (nameLen < LABEL_MAX) {
+                        name[nameLen++] = lower(*s);
+                    } else {
+                        tooLong = true;
+                    }
+                }
+                if (!*s) {
+                    return "parameter not terminated";
+                }
+                nameLen = tooLong ? 0 : nameLen;
+                name[nameLen] = '\0';
+                flush();
                 e.put8(Piece::NAME);
                 e.put8((uint8_t)nameLen);
                 e.put(name, nameLen + 1);
-            } else {
-                e.put8(Piece::NUMBER);
-                e.put32((uint32_t)number);
+                p = s + 1;
+                continue;
             }
-            p = s;
+            text[textLen++] = *p++;
         }
         flush();
         e.put8(Piece::END);
+        return nullptr;
     }
 
     const char *lineStmt(Emitter &e, const Prepared &prepared, const char *p, uint32_t line)
@@ -288,7 +327,10 @@ namespace
         size_t assigns = 0;
         while (*p) {
             char c = *p;
-            uint32_t item = e.pos();
+            if (c == '(') {
+                p++;
+                continue;
+            }
             const char *err;
             if (c == '#') {
                 if (assigns >= ASSIGN_MAX) {
@@ -313,16 +355,11 @@ namespace
                 if (c == 'o') {
                     return "O-word not first";
                 }
+                if (c == 'n') {
+                    return "N word not first";
+                }
                 p++;
                 err = compileOperand(e, p, (uint8_t)(c - 'a'));
-                if (!err && c == 'n') {
-                    if ((e.at(item)[0] >> 5) <= Code::PUSH_DOUBLE) {
-                        e.truncate(item);
-                    } else {
-                        count++;
-                    }
-                    continue;
-                }
                 if (!err && words++ >= MAX_WORDS) {
                     return "too many words";
                 }
@@ -337,12 +374,15 @@ namespace
             return nullptr;
         }
         e.patch(start + HEAD_SIZE, &count, sizeof(count));
-        if (prepared.comment == Comment::Print) {
-            compilePrint(e, prepared.message);
-        } else if (prepared.comment != Comment::None) {
+        if (prepared.comment == Comment::Msg) {
             size_t len = strlen(prepared.message);
             e.put8((uint8_t)len);
             e.put(prepared.message, len + 1);
+        } else if (prepared.comment != Comment::None) {
+            const char *err = compilePrint(e, prepared.message);
+            if (err) {
+                return err;
+            }
         }
         endStmt(e, start);
         return nullptr;
@@ -351,11 +391,18 @@ namespace
     const char *statement(Emitter &e, Resolver *resolver, const char *raw, size_t len, uint32_t line)
     {
         Prepared prepared;
-        if (!prepare(raw, len, prepared)) {
-            return "line too long";
+        const char *err = prepare(raw, len, prepared);
+        if (err) {
+            return err;
         }
-        const char *p = skipLineNumber(prepared.text);
-        const char *err = *p == 'o' ? oword(e, resolver, p, line) : lineStmt(e, prepared, p, line);
+        if (prepared.blockDelete && blockDeleteOn()) {
+            return nullptr;
+        }
+        const char *p = prepared.text;
+        if (!skipLineNumber(p)) {
+            return "bad line number";
+        }
+        err = *p == 'o' ? oword(e, resolver, p, line) : lineStmt(e, prepared, p, line);
         return e.full() ? TOO_COMPLEX : err;
     }
 
@@ -381,10 +428,13 @@ namespace
     bool opensSub(const char *raw, size_t len)
     {
         Prepared prepared;
-        if (!prepare(raw, len, prepared)) {
+        if (prepare(raw, len, prepared) || (prepared.blockDelete && blockDeleteOn())) {
             return false;
         }
-        const char *p = skipLineNumber(prepared.text);
+        const char *p = prepared.text;
+        if (!skipLineNumber(p)) {
+            return false;
+        }
         char label[LABEL_MAX + 1];
         size_t labelLen;
         bool indirect;
@@ -437,11 +487,11 @@ namespace Gcode
                 end++;
             }
             size_t n = end - pos;
+            if (n + (end < len) >= MAX_LINE_LEN - 1) {
+                return "line too long";
+            }
             if (n && text[pos + n - 1] == '\r') {
                 n--;
-            }
-            if (n >= MAX_LINE_LEN) {
-                return "line too long";
             }
             const char *raw = text + pos;
             pos = end < len ? end + 1 : end;
@@ -493,6 +543,9 @@ namespace Gcode
 
     const char *parseLine(const char *text, size_t len, Ast &ast)
     {
+        if (len >= MAX_LINE_LEN) {
+            return "line too long";
+        }
         ast.clear();
         Emitter e(ast);
         return statement(e, nullptr, text, len, 1);

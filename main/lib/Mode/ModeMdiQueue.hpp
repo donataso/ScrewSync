@@ -62,18 +62,25 @@ namespace Mode::Detail
             return texts_[textHead_];
         }
 
+        Gcode::PrintKind headKind() const
+        {
+            return kinds_[textHead_];
+        }
+
         void push(const Gcode::Step &step)
         {
             steps_[(head_ + count_) % LEN] = step;
             count_++;
         }
 
-        void pushPrint(const char *text)
+        void pushPrint(Gcode::PrintKind kind, const char *text)
         {
             Gcode::Step step = {};
             step.kind = Gcode::StepKind::Print;
-            strncpy(texts_[(textHead_ + textCount_) % LEN], text, TEXT_MAX - 1);
-            texts_[(textHead_ + textCount_) % LEN][TEXT_MAX - 1] = '\0';
+            size_t slot = (textHead_ + textCount_) % LEN;
+            kinds_[slot] = kind;
+            strncpy(texts_[slot], text, TEXT_MAX - 1);
+            texts_[slot][TEXT_MAX - 1] = '\0';
             textCount_++;
             push(step);
         }
@@ -100,6 +107,7 @@ namespace Mode::Detail
     private:
         Gcode::Step steps_[LEN];
         char texts_[LEN][TEXT_MAX];
+        Gcode::PrintKind kinds_[LEN];
         size_t head_ = 0;
         size_t count_ = 0;
         size_t textHead_ = 0;
