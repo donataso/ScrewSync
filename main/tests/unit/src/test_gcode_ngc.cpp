@@ -603,6 +603,39 @@ ZTEST(gcode_ngc, test_dry_run_enters_routines)
     }
 }
 
+ZTEST(gcode_ngc, test_dry_run_enters_later_subs)
+{
+    static Program program;
+    static Routines routines(BUILT_INS, 2);
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed("G21\no<later> call\nG0 Z2\nM2\no<later> sub\nG0 Z1\no<later> endsub\n", error, line);
+    zassert_is_null(error);
+    struct Case
+    {
+        RoutineSource *routines;
+        bool unknown;
+    };
+    const Case cases[] = {{&routines, false}, {nullptr, true}};
+    for (const Case &c : cases) {
+        Collect sink;
+        g_params.clear();
+        program.begin({find("linuxcnc"), &g_params, nullptr, c.routines, true}, ast, 0, 0);
+        Program::Status status;
+        while ((status = program.next(sink, 1000)) == Program::Status::Steps) {
+        }
+        zassert_equal(status, Program::Status::End);
+        zassert_equal(program.unknown(), c.unknown);
+        if (c.unknown) {
+            zassert_equal(sink.count, 0);
+        } else {
+            zassert_true(sink.count >= 2);
+            zassert_equal(sink.steps[0].zDu, DU_PER_MM);
+            zassert_equal(sink.steps[1].zDu, 2 * DU_PER_MM);
+        }
+    }
+}
+
 namespace
 {
     Program::Status runPrint(const char *text, Prints &prints, const char *&error, bool dryRun = false)

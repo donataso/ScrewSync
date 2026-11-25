@@ -262,9 +262,9 @@ As in LinuxCNC, with these points:
   refused. An X word is `X` and a digit, sign, dot, `#` or `[`, outside
   comments and `<names>`.
 - `start` and a call run the program dry before any move, routines
-  included, up to the first value known only at run time or call of a sub
-  not yet passed. They refuse an X move without the X motor and a G38 move
-  without the probe. Routines are not checked by text.
+  included, up to the first value known only at run time. They refuse an X
+  move without the X motor and a G38 move without the probe. Routines are
+  not checked by text.
 - Each move is checked again when it starts.
 
 ## Differences from LinuxCNC

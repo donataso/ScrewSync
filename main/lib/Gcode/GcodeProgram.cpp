@@ -228,7 +228,7 @@ namespace Gcode
                 }
             }
         }
-        if (sub == NO_LINK && mainSub != NO_LINK && !setup_.dryRun) {
+        if (sub == NO_LINK && mainSub != NO_LINK && (!setup_.dryRun || setup_.routines)) {
             ast = main;
             sub = mainSub;
             setBit(called_, ordinal);
