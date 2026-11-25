@@ -212,7 +212,7 @@ How to operate ScrewSync. For wiring and flashing, see
 - Motion pauses while the spindle is stopped and continues when it turns.
 - M0/M1 pause until start. M2/M30 or stop end the program.
 - LinuxCNC programs can use NGC parameters, expressions, O-words and
-  routine calls ([protocol.md](protocol.md), "NGC"). The web client shows
+  routine calls ([gcode.md](gcode.md)). The web client shows
   no preview for them, and the step count is unknown when it depends on
   a probe result or a routine.
 

@@ -7,6 +7,7 @@ a web client.
 
 - [docs/design.md](docs/design.md) — architecture, hardware, licensing
 - [docs/protocol.md](docs/protocol.md) — command protocol (serial/display/web)
+- [docs/gcode.md](docs/gcode.md) — G-code dialects, codes, parameters, differences from LinuxCNC
 - [docs/screen.md](docs/screen.md) — display UI design and tooling
 - [docs/manual.md](docs/manual.md) — operator manual
 - [docs/install.md](docs/install.md) — wiring, flashing, first setup

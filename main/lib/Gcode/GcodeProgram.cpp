@@ -215,7 +215,7 @@ namespace Gcode
             ast = main;
             sub = mainSub;
         }
-        if (sub == NO_LINK && !setup_.dryRun && !mainCalled) {
+        if (sub == NO_LINK && !mainCalled) {
             const char *error = nullptr;
             ast = setup_.routines ? setup_.routines->find(label, error) : nullptr;
             if (!ast && error) {

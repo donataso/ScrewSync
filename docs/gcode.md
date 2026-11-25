@@ -1,73 +1,303 @@
 # G-code
 
+LinuxCNC [G-code](https://linuxcnc.org/docs/html/gcode/overview.html) for
+the Z and X axes. X is a radius. Transport, commands and replies:
+[protocol.md](protocol.md).
+
+## Dialects
+
+| Id          | Use                        | End of program     |
+|-------------|----------------------------|--------------------|
+| `linuxcnc`  | Programs, MDI lines        | `M2`, `M30` or `%` |
+| `lathecode` | Programs made by LatheCode | End of file        |
+| `ngc`       | Routines                   | None               |
+
+- [LatheCode](https://kachurovskiy.com/lathecode/) starts in G1 mode.
+  `G32` is the synchronized move; `G33` and `K` are refused. On a `G32`
+  line `F` is the lead; a later `G32` without `F` keeps it.
+- A `; Axes expected:` header other than `Z+ points right, X+ points down`
+  is refused.
+
+## Codes
+
+| Code            | Notes                                             |
+|-----------------|---------------------------------------------------|
+| `G0`, `G1`      | `G1` needs `F`. The feed override applies to `G1` |
+| `G33`           | Needs an axis word and `K`. No `F`                |
+| `G38.2`–`G38.5` | One axis word, `F`. Modal                         |
+| `G80`           | Clears the motion mode                            |
+| `G10 L20 P<n>`  | `P0` is the active system, `P1`–`P6` are G54–G59  |
+| `G53`           | Needs `G0` or `G1`, `G90` and an axis word        |
+| `G54`–`G59`     | Select the work system                            |
+| `G18`           | Sets `_plane` only                                |
+| `G20`, `G21`    |                                                   |
+| `G90`, `G91`    |                                                   |
+| `G94`           | The only feed mode                                |
+| `G8`            | No effect                                         |
+| `M0`, `M1`      | Pause until start. No optional stop switch        |
+| `M2`, `M30`     | End the program                                   |
+
+- Words: `G M Z X F K L P Q S T`. A letter is used once, except `G` and
+  `M`. Code numbers are exact to one decimal.
+- An axis word without a motion code uses the last motion code. A program
+  and an MDI session start with none: that is an error.
+- `F` is units per minute along the path. A program starts with no `F`.
+- `G0` uses the rapid speed setting of the axis. In a program, `G0` and
+  `G1` pause while the spindle is stopped. In MDI and routine calls they
+  do not.
+- `G38.2`/`.3` stop on contact, `.4`/`.5` when it opens. `.2`/`.4` give an
+  error if the input does not change before the target. A move is an
+  error if the input already has the ending state. The axis stops with no
+  deceleration. The result is in `#5061`, `#5063`, `#5070` and
+  `#<_probe_motor>`.
+- `G80` with axis words is an error, unless the line has `G10`.
+- `G10` needs an axis word and no motion code other than `G80`.
+- `G54`–`G59` and `G10 L20 P2`–`P6` need home switches. Without them only
+  G54 exists and its offset is lost at reboot.
+
+### Ignored codes
+
+`M3`, `M4`, `M5`, `M7`, `M8`, `M9`, `S`, `T`, `G17`, `G40`, `G49`, `G64`
+and `G97` log a warning and do nothing. `G17` still sets `_plane`. `P` and
+`Q` of `G64` are accepted. A warning comes once per code in a run of a
+program or routine call, and each time in an MDI line. `S` must not be
+negative. `T` must be a whole number, 0 or more.
+
+### Refused codes
+
+All other codes and words are refused: for example `G2`, `G3`, `G4`, `G7`,
+`G28`, `G30`, `G76`, `G92`, `G95`, `G96`, `G59.1`–`G59.3`, `M6`, `M98`,
+`M99`, and axis words other than `Z` and `X`. `G10` takes only `L20`.
+
+Also errors: two codes of one modal group on a line (`G80` with another
+motion code is allowed, the other counts); `K` without `G33`; `L` without
+`G10`; `P` or `Q` without `G10` or `G64`.
+
+### Order in a line
+
+Values are read, assignments stored, the comment runs. Then: `F`,
+`G20`/`G21`, `G90`/`G91`, `G18`, `G54`–`G59`, `G10`/`G38`/move,
+`M0`/`M1`/`M2`/`M30`. So `G21 F100` reads `F` in the unit before `G21`.
+
+## Program start and end
+
+- A program starts with `G90`, `G17`, no `F`, no motion mode (LatheCode:
+  `G1`), the active work system and the current tool position. A program
+  and the MDI session have separate modal state.
+- The start unit is the units setting, for all dialects and MDI. A program
+  without a literal `G20` or `G21` logs a warning at load with that unit.
+- `M2` and `M30` select G54 with its stored offsets, `G17`, `G90`, `G94`,
+  motion mode `G1`, and clear `F`. `G20`/`G21` and all parameters stay.
+  Spindle, coolant, compensation and overrides have no state.
+- The end of a LatheCode file does the `M2` actions.
+- A `linuxcnc` program needs `M2` or `M30` as a literal number (also in a
+  block or a sub), or a closing `%`. Otherwise the load is refused. A
+  routine, an MDI line and a call need no end.
+- A run that reaches the end of the file without `M2`/`M30` stops with an
+  error, unless the file ends with `%`. A `%` end does not do the `M2`
+  actions.
+- After an `M2` or `M30` outside all blocks, only `sub` blocks are read.
+
+## Lines
+
+- `/` at the start: the whole line is skipped, O-words and comments
+  included. After an `N` word it is an error. Block delete cannot be
+  turned off.
+- An `N` word is allowed only at the start of a line.
+- `%` as the first non-blank line starts the percent form. The next `%`
+  line ends the file. Any other `%` line is an error.
+- A line from the serial console, the display or the WebSocket can be
+  shorter than a line in a file.
+
+## Parameters
+
+Programs and `M2` do not clear parameters. MDI and jobs share them. Names
+of the main level keep their values until reboot. Numbers go up to `#5601`.
+A number out of range is an error. `#31` and up are 0 until set. Positions
+are in program units.
+
+### Numbered parameters
+
+- `#5021`–`#5029`: machine position. X `#5021`, Z `#5023`. Read-only.
+- `#5061`–`#5070`: last G38 move. X `#5061`, Z `#5063`. `#5070` is 1 if the
+  input changed. Writable.
+- `#5161`–`#5169`, `#5181`–`#5189`, `#5210`–`#5219`: G28, G30 and G92. No
+  code uses them.
+- `#5220`: active system, 1 (G54) to 6 (G59). A select and `M2` write it.
+  A write selects no system.
+- `#5221` and up: stored offsets, in mm, 20 numbers per system. G54: X
+  `#5221`, Z `#5223`. A write to the offsets of the active system applies
+  when that system is selected after another one. `M2` applies the G54
+  offsets. The numbers of the other axes and of G59.1–G59.3 have no effect.
+- `#5400`–`#5413`: tool data, 0. Read-only.
+- `#5420`–`#5428`: position in the work system. X `#5420`, Z `#5422`.
+  Read-only.
+- `#5599`: `DEBUG` switch. 1 at boot.
+- `#5399`, `#5600`, `#5601`: plain numbers.
+- Saved when nothing runs or moves, and only with home switches:
+  `#5161`–`#5169`, `#5181`–`#5189`, `#5210`–`#5220` and the offsets. At
+  boot, a `#5220` that is not G54–G59 gives G54.
+
+### Predefined names
+
+Read-only. A write is an error.
+
+- As in LinuxCNC: `_x`, `_z`, `_abs_x`, `_abs_z`, `_metric`, `_imperial`,
+  `_absolute`, `_incremental`, `_feed`, `_motion_mode`, `_plane`,
+  `_coord_system`, `_line`, `_call_level`, `_value`, `_value_returned`.
+- `_motion_mode` is 800 without a motion mode; G38.2–G38.5 give 382–385.
+  `_plane` is 170, or 180 after `G18`.
+- Constants: `_units_per_minute`, `_lathe_radius_mode`, `_feed_override` 1;
+  `_units_per_rev`, `_lathe_diameter_mode`, `_rpm`, `_spindle_on` 0.
+- `_vmajor`, `_vminor`: from a version tag `M.N.m`: `M.N` and `0.m`; 0
+  without a tag.
+- Other LinuxCNC names (`_y`, `_mist`, `_ccomp`, ...) are constants: the
+  LinuxCNC value where it is fixed, else 0.
+- `_ini[...]` and `_hal[...]` are not supported.
+
+### Names that LinuxCNC does not have
+
+All are read-only.
+
+- `#<_probe_motor>`: motor position of the probed axis at the last G38
+  trip, without backlash compensation.
+- `#<_probe_contact>`: 1 if the probe input has contact.
+- `#<_spindle_at_speed>`: always 1.
+- `#<_has_x>`, `#<_has_probe>`: 1 if the X motor or probe capability works.
+- Each settings field as `#<_name>`, snake case, `Du`, `DuPerMin` and
+  `DuPerSec2` dropped: `probeFeedDuPerMin` is `#<_probe_feed>`. Lengths,
+  speeds and accelerations read in program units.
+
+## Expressions
+
+As in LinuxCNC, with these points: `EQ`, `NE`, `GE`, `LE` use the LinuxCNC
+tolerance; `GT`, `LT` are exact. `AND`, `OR`, `XOR` have one precedence
+level. `EXISTS` takes `#<name>` only and looks up a local name in the
+current call level only.
+
+## O-words
+
+As in LinuxCNC, with these points:
+
+- All `elseif` conditions are evaluated, also after the taken branch. The
+  result is then ignored.
+- `repeat [x]` rounds x to the nearest whole number, ties to even.
+- `break` and `continue` close the inner blocks. `continue` goes to the
+  condition.
+- A `sub` can come after its call, also after `M2`. It is an error if the
+  main program passes it after a call of it.
+- Arguments that a call does not give are 0. `#<_value>` keeps its value
+  until the next `return` or `endsub`.
+- O-words are refused in MDI.
+
+## Comments and log
+
+- `;` comments never run. Of the `( )` comments of a line only the last one
+  runs. Comments on O-word lines and in skipped blocks do not run.
+- Keywords: `MSG,` `PRINT,` `LOG,` `DEBUG,` `ABORT,`, any case, no blank
+  inside. Other comments, `LOGOPEN`, `LOGAPPEND`, `LOGCLOSE` and `PY...`
+  too, are plain comments.
+- The text loses leading and trailing blanks and is cut if too long.
+- `MSG` is the job phase and replaces no parameter. `ABORT` ends the job
+  with its text as the error.
+- `PRINT` is a push and an info log line. `LOG` is an info log line.
+  `DEBUG` is a debug log line, only if `#5599` is above 0.
+- Parameters in `PRINT`, `LOG`, `DEBUG` and `ABORT` are replaced by their
+  values. `%d`, `%f`, `%.<n>f` (n one digit) set the decimals until the end
+  of the comment. A `%` that makes no format is printed as it is. A
+  parameter that cannot be read prints `######`.
+- Log module: `gcode`. Warnings: ignored codes, a program without a start
+  unit. Errors: a refused upload, start, call or MDI line, and a job error.
+  Logging cannot be turned off. A dry run logs nothing.
+
+## Routines
+
+- A program saved as `ngc` is a routine. Its name (lower case, no blanks)
+  is its label. It must define `o<label> sub`. Names are unique. It is
+  never the active program.
+- A saved routine replaces the built-in one with the same label
+  (`main/lib/GcodeStore/routines/`).
+- `call` finds its sub in this order: a sub of the same routine, a sub of
+  the main program that it has passed, a saved routine, a built-in
+  routine, a sub of the main program that comes later.
+- A routine shares the modal state of its caller.
+- Built-in routines (axis 0 is Z, 1 is X; direction -1 or 1):
+  - `o<probe> call [<axis>] [<dir>]`: see [probe.md](probe.md).
+  - `o<zero> call [<z>] [<x>]`: rapid to work zero on each axis given 1,
+    Z first. Skips X without the X motor capability.
+  - `o<backlash> call [<axis>] [<dir>] [<runs>]`: see
+    [calibration.md](calibration.md). Prints `backlash <mm>`.
+
+## MDI
+
+- Parameters and expressions are evaluated when the line is queued. A line
+  is queued whole or refused.
+- The modal state stays between lines. With an empty queue, a line starts
+  from the current position.
+- A UI line (`@`) runs on a fresh modal state and changes only the
+  position of the session.
+- The start unit is the units setting until the session has a `G20` or
+  `G21`. A UI line always uses it.
+- `M0`, `M1`, `MSG` and `ABORT` do nothing. `M2` and `M30` do the `M2`
+  actions and end nothing.
+- `PRINT`, `LOG` and `DEBUG` take one queue slot, take their values when
+  the line is accepted and go out when the moves before them end.
+- A line is refused while a G38 move is queued.
+
+## Load and checks
+
+- A program is parsed, then run dry to count its motion steps. A routine is
+  only parsed.
+- All syntax errors are found at save, also in code that never runs. A
+  program that does not fit the parser memory gives `program too complex`.
+- A program with a known count of 0 steps is refused.
+- The count is unknown after a G38 move, a routine call, a call of a sub
+  before the main program passes it, `ABORT`, and any value known only at
+  run time: a position, a work offset, a probe result, the probe input, a
+  global number that the program did not write.
+
+### Capability checks
+
+- Without the X motor capability, a program or call line with an X word is
+  refused. An X word is `X` and a digit, sign, dot, `#` or `[`, outside
+  comments and `<names>`.
+- `start` and a call run the program dry before any move, routines
+  included, up to the first value known only at run time or call of a sub
+  not yet passed. They refuse an X move without the X motor and a G38 move
+  without the probe. Routines are not checked by text.
+- Each move is checked again when it starts.
+
 ## Differences from LinuxCNC
 
-Stricter:
+Described above: ignored and refused codes, start unit, modal state of
+programs and MDI, `M2` actions, end of a LatheCode file, saved numbers,
+extra and constant names, block delete, comments, log, MDI.
+
+### Stricter
 
 - All syntax errors are found at save, also in code that never runs.
-- `%`, and M2/M30 as a literal number, are looked for at load. A program
-  with neither is refused, also if `M#1` or a routine would end it.
-- The number of subs per program is limited. Duplicate `sub` names are
-  refused.
-- A `sub` inside a block is refused.
-- Computed labels, `o[<expr>]` and `o#<n>`, are for `call` only.
+- A `linuxcnc` program with no `%` and no literal `M2`/`M30` is refused.
+  `M#1` or a routine that ends the program does not count.
+- Sizes are limited: line length, words and assignments per line, named
+  parameters, subs, depth of blocks, calls and expressions. Lines and
+  nested calls are below the LinuxCNC limits. A program that does not fit
+  is refused.
+- A duplicate `sub` name is refused. A `sub` inside a block is refused.
+- A computed label, `o[<expr>]` or `o#<n>`, is for `call` only.
 - A label belongs to one block of its sub, or of the main program.
 - `break` and `continue` need the label of an open `while` or `do`.
-- `return` outside a sub is refused.
-- `endsub` with the label of another sub is refused.
+- `return` outside a sub and `endsub` with the label of another sub are
+  refused.
 - Only one sign before a value: `--1` is refused.
-- `0 ** -1`, and a negative base with a power that is not an integer, are
-  errors.
+- `0 ** -1` and a negative base with a non-integer power are errors.
 - `MOD` by 0 is an error, also in a condition.
 - `#<a>=5 #<b>=#<a>` is an error if `a` is new.
-- `EXISTS` takes named parameters only.
+- `EXISTS[#1]` is refused.
 - A write to the offsets of G55–G59 needs home switches, as `G10 L20`.
 
-Other:
+### Other
 
-- `/` lines are skipped; block delete cannot be turned off.
-- A line that comes by the serial console, the display or the WebSocket can
-  be shorter than a LinuxCNC line.
-- The text of a `MSG`, `PRINT`, `DEBUG`, `LOG` or `ABORT` comment loses its
-  leading and trailing blanks and is cut if it is too long. A `PRINT` or
-  `ABORT` text that grows by its parameters is cut too.
-- `PY`, `PYRUN` and `PYRELOAD` comments are plain comments.
-- `%` and `%.` that do not make a format are printed as they are. LinuxCNC
-  drops the `%` of `%.`.
-- `PRINT`, `LOG` and `DEBUG` go to the log of the firmware.
-- In MDI, `MSG` and `ABORT` do nothing.
-- If a program calls a `sub` before it passes it, the step count of the
-  program is unknown, and the check for axes and probe at job start stops
-  at that call. Each move is still checked when it runs.
-- A `break` or `return` out of a loop does not change how other loops run.
-- A LatheCode program needs no M2 or M30: its end of file does the M2 actions.
-- M2 and M30 do the LinuxCNC actions, except those of the ignored codes.
-- A program and the MDI session start with no motion mode (LatheCode: G1), and
-  each has its own modal state. LinuxCNC keeps one state: after M2 it is G1.
-- The start unit is the units setting, not the ini file. A program without
-  G20/G21 logs a warning at load with that unit; a G20/G21 that a
-  computed code gives is not seen.
-- M3–M5, M7–M9, S, T, G40, G49, G64 and G97 do nothing and log a warning:
-  each code once for each run of a program or routine call, an MDI line each
-  time. G17 only sets the plane. G96 is refused.
-- `P` and `Q` of G64 are accepted, a negative one too.
-- `#<_spindle_at_speed>` is always 1. LinuxCNC has no such name.
-- The predefined names of LinuxCNC that the firmware does not use (`_y`,
-  `_mist`, `_ccomp`, ...) are constants: the LinuxCNC value where it is
-  fixed, else 0. `_vmajor` and `_vminor` come from the firmware version
-  (a tag `M.N.m` gives `M.N` and `0.m`); without a tag they are 0.
-- The offsets of the other axes and of G59.1–G59.3 are plain saved numbers
-  with no effect.
-- The saved numbers are saved only with home switches. A `#5220` that is
-  not G54–G59 gives G54 at boot, as `#5220` outside 1–9 does in LinuxCNC;
-  G59.1–G59.3 do not exist.
-- Selecting the active system again does not load a changed offset, as in
-  LinuxCNC.
-- `#5599`, `#5600`, `#5601` and `#5399` are plain numbers. LinuxCNC sets
-  the last three from I/O.
-- `_rpm` and `_spindle_on` are 0 and `_feed_override` is 1: M3 and S are
-  ignored.
-- `_plane` is G17 until G18, `_motion_mode` is 800 without a motion mode. G38.2
-  to G38.5 are modal and give 382 to 385.
-- In a dry run, a global number that the program did not write is unknown,
-  so the step count of the program is unknown.
+- A routine is a saved program. LinuxCNC reads it from a file.
+- In LinuxCNC a loop left by `break`, `continue` or `return`, or a
+  recursive loop, can change how a later loop runs. Here no loop changes
+  another.

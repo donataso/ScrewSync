@@ -574,6 +574,35 @@ ZTEST(gcode_ngc, test_builtin_zero)
     zassert_equal(skipped.count, 1);
 }
 
+ZTEST(gcode_ngc, test_dry_run_enters_routines)
+{
+    static Program program;
+    static Routines routines(BUILT_INS, 2);
+    const char *error;
+    uint32_t line;
+    Ast &ast = parsed("o<zero> call [1] [1]", error, line);
+    zassert_is_null(error);
+    Source source;
+    struct Case
+    {
+        double hasX;
+        RoutineSource *routines;
+        size_t steps;
+        bool unknown;
+    };
+    const Case cases[] = {{1, &routines, 2, false}, {0, &routines, 1, false}, {1, nullptr, 0, true}};
+    for (const Case &c : cases) {
+        Collect sink;
+        source.hasX = c.hasX;
+        g_params.clear();
+        program.begin({find("linuxcnc"), &g_params, &source, c.routines, true}, ast, 5 * DU_PER_MM, 2 * DU_PER_MM);
+        while (program.next(sink, 1000) == Program::Status::Steps) {
+        }
+        zassert_equal(sink.count, c.steps);
+        zassert_equal(program.unknown(), c.unknown);
+    }
+}
+
 namespace
 {
     Program::Status runPrint(const char *text, Prints &prints, const char *&error, bool dryRun = false)

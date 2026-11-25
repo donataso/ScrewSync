@@ -32,7 +32,7 @@ The new `screwPitchDu` is `screwPitchDu × measured / commanded`.
 
 Each axis has one setting. The check measures from both sides and applies the average. If the two sides are far apart, it shows a warning: the probe or the machine rigidity has a problem.
 
-The web client calls the built-in routine `o<backlash>` (see `docs/protocol.md`, "NGC") and reads its printed result. Per side:
+The web client calls the built-in routine `o<backlash>` (see `docs/gcode.md`, "Routines") and reads its printed result. Per side:
 
 1. `G38.2` toward the workpiece. The motor position there is P1.
 2. `G38.4` in reverse at reprobe feed until the contact opens. The motor position there is P2.
