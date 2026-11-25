@@ -107,6 +107,14 @@ namespace Wcs
         return reason;
     }
 
+    void reset()
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_lock);
+        g_active = 0;
+        memcpy(g_applied, g_offsets[0], sizeof(g_applied));
+        k_spin_unlock(&g_lock, key);
+    }
+
     int64_t position(Stepper::Axis axis)
     {
         return Machine::position(axis) - offset(active(), axis);

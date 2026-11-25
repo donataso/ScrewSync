@@ -35,7 +35,7 @@ namespace Gcode
         {}
     };
 
-    class Program
+    class Program : private WarnSink
     {
     public:
         enum class Status : uint8_t
@@ -54,6 +54,8 @@ namespace Gcode
             RoutineSource *routines;
             bool dryRun; // ends where values are not known: see unknown()
             PrintSink *printer = nullptr; // (PRINT, ...) lines
+            WarnSink *warnings = nullptr; // ignored codes; silent in a dry run
+            int32_t unitScaleDu = DU_PER_MM; // the unit before G20/G21
         };
 
         void begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs = {});
@@ -88,6 +90,9 @@ namespace Gcode
         void probeDone(int32_t zDu, int32_t xDu, int32_t tripZDu, int32_t tripXDu, bool found, int32_t motorDu);
 
     private:
+        void warn(uint8_t id, const char *text) override;
+        bool storeActiveWcs();
+
         struct Frame
         {
             const Ast *ast;
@@ -115,6 +120,8 @@ namespace Gcode
         LineValues values_;
         double args_[LOCAL_COUNT];
         char printText_[MESSAGE_MAX * 2];
+        uint16_t warned_;
+        char warnText_[MESSAGE_MAX + LABEL_MAX + 32];
         uint32_t lineNo_;
         const char *error_;
         char errorText_[MESSAGE_MAX + 1];

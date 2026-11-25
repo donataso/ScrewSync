@@ -150,7 +150,7 @@ ZTEST(gcode_meta, test_validate_program_line_too_long)
 ZTEST(gcode_meta, test_validate_program_syntax_error_reports_line)
 {
     Gcode::Lathecode dialect;
-    const char *text = "G0 X0 Z0\nG97\nG1 X1\n";
+    const char *text = "G0 X0 Z0\nG96\nG1 X1\n";
     ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_not_null(r.error);
@@ -243,6 +243,33 @@ ZTEST(gcode_meta, test_has_x_word)
     zassert_false(has("o<xprobe> call [1]"));
     zassert_false(has("M3 S100\nEXIT"));
     zassert_true(has("(note)\nG0 X1"));
+}
+
+ZTEST(gcode_meta, test_has_x_word_after_digits)
+{
+    zassert_true(GcodeMeta::hasXWord("G1X5", 4));
+    zassert_false(GcodeMeta::hasXWord("#<ax> = 1", 9));
+}
+
+ZTEST(gcode_meta, test_has_unit_code)
+{
+    auto has = [](const char *text) {
+        return GcodeMeta::hasUnitCode(text, strlen(text));
+    };
+    zassert_true(has("G21\nG1 X1"));
+    zassert_true(has("g20"));
+    zassert_true(has("G90 G21 G0 X1"));
+    zassert_true(has("G90G21"));
+    zassert_true(has("G 2 1"));
+    zassert_true(has("(a)\nN10 G21"));
+    zassert_false(has("G0 X1\nG1 Z2 F20"));
+    zassert_false(has("G2 X1"));
+    zassert_false(has("G210"));
+    zassert_false(has("G21.5"));
+    zassert_false(has("(G21)"));
+    zassert_false(has("; G21"));
+    zassert_false(has("#<g21> = 1"));
+    zassert_false(has("M21"));
 }
 
 ZTEST(gcode_meta, test_validate_numbered_parameters)

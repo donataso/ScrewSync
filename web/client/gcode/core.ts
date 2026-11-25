@@ -14,7 +14,8 @@ export interface Word {
   value: number
 }
 
-// set-position: G10 L20, the axes in mask read zDu/xDu in system wcs.
+// set-position: G10 L20, the axes in mask read zDu/xDu in system wcs. reset-wcs: M2/M30,
+// G54 with its stored offsets, zDu/xDu the position in it.
 export type StepKind =
   | "rapid"
   | "feed"
@@ -24,6 +25,7 @@ export type StepKind =
   | "end"
   | "set-position"
   | "select-wcs"
+  | "reset-wcs"
 
 export const WCS_COUNT = 6
 
@@ -51,8 +53,10 @@ export interface StepSink {
 export interface Dialect {
   id(): string
   // Resets interp and the dialect's own state for a new program.
-  begin(interp: Interpreter, startZDu: number, startXDu: number): void
+  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number): void
   translate(words: Word[]): string | null
+  // The end of the file does the M2 actions.
+  endsAtEof?(): boolean
 }
 
 function isSpace(c: string): boolean {
@@ -188,6 +192,14 @@ export function tokenize(text: string, terminated = true): { error: string | nul
     words.push({ letter: c.toUpperCase(), value: num.value })
   }
   return { error: null, words }
+}
+
+// The end of the file: the M2 actions of a dialect that has no M2 of its own.
+export function finishProgram(dialect: Dialect, interp: Interpreter, sink: StepSink): string | null {
+  if (!dialect.endsAtEof?.() || interp.hasEnded()) {
+    return null
+  }
+  return interp.programEnd(0, sink)
 }
 
 export function interpretLine(

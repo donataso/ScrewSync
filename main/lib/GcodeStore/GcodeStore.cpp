@@ -16,12 +16,17 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "GcodeStore.hpp"
+#include "Console.hpp"
 #include "GcodeFiles.hpp"
 #include "GcodeDialects.hpp"
 #include "GcodeParser.hpp"
 #include "Mode.hpp"
+#include "RunSettings.hpp"
 #include <string.h>
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 #ifdef CONFIG_ESP_SPIRAM
 #define EXT_RAM_BSS __attribute__((section(".ext_ram.bss")))
@@ -164,9 +169,13 @@ namespace
             return fail("unknown dialect");
         }
         Gcode::Ast &ast = checkAst(isRoutine(dialectId) ? ROUTINE_ARENA : PROGRAM_ARENA);
-        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast);
+        bool inch = RunSettings::units() == RunSettings::Units::Inch;
+        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast, inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM);
         if (!v.ok) {
             return fail(v.error, v.line);
+        }
+        if (ngcLoggingOn() && !isRoutine(dialectId) && !GcodeMeta::hasUnitCode(text, len)) {
+            LOG_WRN("no G20 or G21, using %s", RunSettings::unitsName());
         }
         if (isRoutine(dialectId)) {
             char label[Gcode::LABEL_MAX + 1];

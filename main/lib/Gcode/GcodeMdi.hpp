@@ -34,7 +34,13 @@ namespace Gcode
     public:
         static constexpr size_t MAX_LINE_STEPS = LINE_STEPS_MAX + 1;
 
-        void begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer = nullptr);
+        // unitScaleDu: the unit until the session has a G20/G21, and for each UI line.
+        void begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer = nullptr,
+                   WarnSink *warnings = nullptr, int32_t unitScaleDu = DU_PER_MM);
+        void setStartUnit(int32_t unitScaleDu)
+        {
+            startUnitScaleDu_ = unitScaleDu;
+        }
         void setPosition(int32_t zDu, int32_t xDu);
         void setWcs(const WcsState &wcs);
         // After a G38 move: the trip point, work du, and the probed axis's
@@ -53,8 +59,8 @@ namespace Gcode
             return interp_.wcs().active;
         }
 
-        // Steps go to sink, all or none, at most room of them; M0/M1/M2/M30 do
-        // nothing. ui: a fresh interpreter at the session position runs the
+        // Steps go to sink, all or none, at most room of them; M0/M1 and the
+        // end of M2/M30 do nothing. ui: a fresh interpreter at the session position runs the
         // line, so only the position carries back. Parameters and
         // expressions are evaluated now; O-words are refused.
         const char *line(const char *text, bool ui, size_t room, StepSink &sink);
@@ -66,6 +72,9 @@ namespace Gcode
         Params *params_;
         ParamSource *source_;
         PrintSink *printer_;
+        WarnSink *warnings_;
+        int32_t startUnitScaleDu_;
+        bool unitGiven_;
     };
 }
 

@@ -42,6 +42,8 @@ namespace Wcs
     void flush();
 
     const char *select(size_t index);
+    // G54 with its stored offsets applied.
+    void reset();
 
     // Work position in the active system.
     int64_t position(Stepper::Axis axis);

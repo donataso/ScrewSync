@@ -1700,7 +1700,7 @@ ZTEST(gcode_ngc, test_a_line_with_the_most_assignments_and_words_fits)
     s.live.clear();
     s.sink.count = 0;
     s.sink.total = 0;
-    zassert_is_null(s.run("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M0\n"));
+    zassert_is_null(s.run("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M2\n"));
     zassert_equal(s.sink.total, LINE_STEPS_MAX);
     zassert_equal(s.sink.count, LINE_STEPS_MAX);
 }

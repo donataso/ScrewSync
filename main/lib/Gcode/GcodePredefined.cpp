@@ -132,8 +132,6 @@ namespace
         return c >= '0' && c <= '9';
     }
 
-    constexpr int32_t MOTION_MODE_NONE = 800;
-    constexpr int32_t MOTION_MODE_THREAD = 330;
     constexpr int32_t COORD_SYSTEM_FIRST = 540;
 
     const Constant *findConstant(const char *name)
@@ -155,20 +153,6 @@ namespace
             }
         }
         return false;
-    }
-
-    int32_t motionMode(Interpreter::Motion motion)
-    {
-        switch (motion) {
-        case Interpreter::Motion::Rapid:
-            return 0;
-        case Interpreter::Motion::Feed:
-            return 10;
-        case Interpreter::Motion::Thread:
-            return MOTION_MODE_THREAD;
-        default:
-            return MOTION_MODE_NONE;
-        }
     }
 
     double position(const Interpreter &interp, size_t axis, bool machine)
@@ -277,7 +261,7 @@ namespace Gcode
             value = 0;
             break;
         case Id::MotionMode:
-            value = motionMode(interp.motion());
+            value = interp.motionCode();
             break;
         case Id::Plane:
             value = interp.plane();

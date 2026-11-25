@@ -73,6 +73,143 @@ namespace
         outTenths = rounded;
         return true;
     }
+
+    constexpr int NONE = -1;
+    constexpr int G0 = 0, G1 = 10, G7 = 70, G8 = 80, G10 = 100, G17 = 170, G18 = 180, G20 = 200, G21 = 210, G33 = 330;
+    constexpr int G38_2 = 382, G38_5 = 385, G40 = 400, G49 = 490, G53 = 530, G54 = 540, G59 = 590, G64 = 640;
+    constexpr int G80 = 800, G90 = 900, G91 = 910, G94 = 940, G97 = 970;
+
+    constexpr int GROUP_NONMODAL = 0, GROUP_MOTION = 1, GROUP_PLANE = 2, GROUP_DISTANCE = 3, GROUP_FEED_MODE = 5;
+    constexpr int GROUP_UNITS = 6, GROUP_CUTTER = 7, GROUP_TOOL_LENGTH = 8, GROUP_WCS = 12, GROUP_CONTROL = 13;
+    constexpr int GROUP_SPINDLE_MODE = 14, GROUP_DIAMETER_MODE = 15;
+    constexpr size_t G_GROUPS = 16;
+
+    constexpr int M_GROUP_STOP = 4, M_GROUP_SPINDLE = 7, M_GROUP_COOLANT = 8;
+    constexpr size_t M_GROUPS = 9;
+
+    constexpr int MOTION_CODE_NONE = 800;
+
+    // The modal group of a G code, as in the LinuxCNC table; NONE if the firmware has no such code.
+    int gGroup(int code)
+    {
+        switch (code) {
+        case G0:
+        case G1:
+        case G33:
+        case G38_2:
+        case G38_2 + 1:
+        case G38_2 + 2:
+        case G38_5:
+        case G80:
+            return GROUP_MOTION;
+        case G10:
+        case G53:
+            return GROUP_NONMODAL;
+        case G17:
+        case G18:
+            return GROUP_PLANE;
+        case G90:
+        case G91:
+            return GROUP_DISTANCE;
+        case G94:
+            return GROUP_FEED_MODE;
+        case G20:
+        case G21:
+            return GROUP_UNITS;
+        case G40:
+            return GROUP_CUTTER;
+        case G49:
+            return GROUP_TOOL_LENGTH;
+        case G64:
+            return GROUP_CONTROL;
+        case G97:
+            return GROUP_SPINDLE_MODE;
+        case G8:
+            return GROUP_DIAMETER_MODE;
+        default:
+            return code >= G54 && code <= G59 && code % 10 == 0 ? GROUP_WCS : NONE;
+        }
+    }
+
+    int mGroup(int code)
+    {
+        switch (code) {
+        case 0:
+        case 1:
+        case 2:
+        case 30:
+            return M_GROUP_STOP;
+        case 3:
+        case 4:
+        case 5:
+            return M_GROUP_SPINDLE;
+        case 7:
+        case 8:
+        case 9:
+            return M_GROUP_COOLANT;
+        default:
+            return NONE;
+        }
+    }
+
+    struct IgnoredG
+    {
+        int code;
+        const char *text;
+    };
+    constexpr IgnoredG IGNORED_G[] = {{G17, "G17 ignored"}, {G40, "G40 ignored"}, {G49, "G49 ignored"}, {G64, "G64 ignored"}, {G97, "G97 ignored"}};
+    constexpr size_t IGNORED_G_COUNT = sizeof(IGNORED_G) / sizeof(IGNORED_G[0]);
+
+    struct IgnoredM
+    {
+        int code;
+        const char *text;
+    };
+    constexpr IgnoredM IGNORED_M[] = {{3, "M3 ignored"}, {4, "M4 ignored"}, {5, "M5 ignored"}, {7, "M7 ignored"}, {8, "M8 ignored"}, {9, "M9 ignored"}};
+    constexpr size_t IGNORED_M_COUNT = sizeof(IGNORED_M) / sizeof(IGNORED_M[0]);
+    constexpr uint8_t WARN_S = IGNORED_G_COUNT + IGNORED_M_COUNT;
+    constexpr uint8_t WARN_T = WARN_S + 1;
+    static_assert(WARN_T < WARN_CODES, "warning codes");
+
+    // How LinuxCNC reads an integer: 0.0001 tolerance.
+    bool integerValue(double value, int &out)
+    {
+        if (!(fabs(value) <= 1e9)) {
+            return false;
+        }
+        double whole = floor(value);
+        if (value - whole > 0.9999) {
+            whole = ceil(value);
+        } else if (value - whole > 0.0001) {
+            return false;
+        }
+        out = (int)whole;
+        return true;
+    }
+
+    uint8_t probeFlagsOf(int code)
+    {
+        return (uint8_t)((code >= G38_2 + 2 ? PROBE_AWAY : 0) | (code % 2 ? PROBE_NO_ERROR : 0));
+    }
+
+    bool isProbe(int code)
+    {
+        return code >= G38_2 && code <= G38_5;
+    }
+
+    struct Args
+    {
+        bool has[26] = {};
+        double value[26] = {};
+        bool at(char letter) const
+        {
+            return has[letter - 'A'];
+        }
+        double of(char letter) const
+        {
+            return value[letter - 'A'];
+        }
+    };
 }
 
 namespace Gcode
@@ -96,190 +233,243 @@ namespace Gcode
         return nullptr;
     }
 
-    void Interpreter::begin(int32_t startZDu, int32_t startXDu, Motion motion)
+    void Interpreter::begin(int32_t startZDu, int32_t startXDu, Motion motion, int32_t unitScaleDu)
     {
         motion_ = motion;
         absolute_ = true;
-        unitScaleDu_ = DU_PER_MM;
+        unitScaleDu_ = unitScaleDu;
         feedDuPerMin_ = 0;
         feedSet_ = false;
         plane_ = 170;
+        probeFlags_ = 0;
         zDu_ = startZDu;
         xDu_ = startXDu;
     }
 
-    const char *Interpreter::line(const Words &words, uint32_t lineNo, StepSink &sink)
+    int32_t Interpreter::motionCode() const
     {
-        bool hasF = false, hasK = false, hasZ = false, hasX = false, hasM = false, hasG33 = false;
-        bool hasMotionG = false, hasG10 = false, hasL = false, hasP = false;
-        bool hasProbe = false, hasG53 = false;
-        int selectWcs = -1;
-        uint8_t probeFlags = 0;
-        double fVal = 0, kVal = 0, zVal = 0, xVal = 0, lVal = 0, pVal = 0;
-        StepKind mKind = StepKind::Pause;
+        switch (motion_) {
+        case Motion::Rapid:
+            return G0;
+        case Motion::Feed:
+            return G1;
+        case Motion::Thread:
+            return G33;
+        case Motion::Probe:
+            return G38_2 + (probeFlags_ & PROBE_AWAY ? 2 : 0) + (probeFlags_ & PROBE_NO_ERROR ? 1 : 0);
+        default:
+            return MOTION_CODE_NONE;
+        }
+    }
+
+    const char *Interpreter::programEnd(uint32_t lineNo, StepSink &sink)
+    {
+        if (wcs_.active != 0 || wcs_.appliedDu[0] != wcs_.offsetDu[0][0] || wcs_.appliedDu[1] != wcs_.offsetDu[0][1]) {
+            const int32_t *from = wcs_.appliedDu;
+            const int32_t *to = wcs_.offsetDu[0];
+            int32_t newZDu, newXDu;
+            if (!fitsInt32((int64_t)zDu_ + from[0] - to[0], newZDu) || !fitsInt32((int64_t)xDu_ + from[1] - to[1], newXDu)) {
+                return "value out of range";
+            }
+            wcs_.active = 0;
+            wcs_.appliedDu[0] = to[0];
+            wcs_.appliedDu[1] = to[1];
+            zDu_ = newZDu;
+            xDu_ = newXDu;
+            Step reset{};
+            reset.line = lineNo;
+            reset.kind = StepKind::ResetWcs;
+            reset.zDu = zDu_;
+            reset.xDu = xDu_;
+            sink.emit(reset);
+        }
+        motion_ = Motion::Feed;
+        absolute_ = true;
+        plane_ = 170;
+        feedDuPerMin_ = 0;
+        feedSet_ = false;
+        Step end{};
+        end.line = lineNo;
+        end.kind = StepKind::End;
+        end.zDu = zDu_;
+        end.xDu = xDu_;
+        sink.emit(end);
+        return nullptr;
+    }
+
+    const char *Interpreter::line(const Words &words, uint32_t lineNo, StepSink &sink, WarnSink *warnings)
+    {
+        int g[G_GROUPS];
+        int m[M_GROUPS];
+        for (int &code : g) {
+            code = NONE;
+        }
+        for (int &code : m) {
+            code = NONE;
+        }
+        Args arg;
 
         for (size_t i = 0; i < words.count; i++) {
             const Word &w = words.words[i];
             int code;
             switch (w.letter) {
             case 'G':
+            {
                 if (!exactTenths(w.value, code)) {
                     return "unsupported command";
                 }
-                switch (code) {
-                case 0:
-                    if (hasMotionG) {
-                        return "two motion commands";
-                    }
-                    motion_ = Motion::Rapid;
-                    hasMotionG = true;
-                    break;
-                case 10:
-                    if (hasMotionG) {
-                        return "two motion commands";
-                    }
-                    motion_ = Motion::Feed;
-                    hasMotionG = true;
-                    break;
-                case 330:
-                    if (hasMotionG) {
-                        return "two motion commands";
-                    }
-                    motion_ = Motion::Thread;
-                    hasMotionG = true;
-                    hasG33 = true;
-                    break;
-                case 382:
-                case 383:
-                case 384:
-                case 385:
-                    if (hasMotionG) {
-                        return "two motion commands";
-                    }
-                    hasMotionG = true;
-                    hasProbe = true;
-                    probeFlags = (code >= 384 ? PROBE_AWAY : 0) | (code % 2 ? PROBE_NO_ERROR : 0);
-                    break;
-                case 100:
-                    hasG10 = true;
-                    break;
-                case 70:
+                if (code == G7) {
                     return "G7 not supported, X is radius";
-                case 200:
-                    unitScaleDu_ = DU_PER_INCH;
-                    break;
-                case 210:
-                    unitScaleDu_ = DU_PER_MM;
-                    break;
-                case 900:
-                    absolute_ = true;
-                    break;
-                case 910:
-                    absolute_ = false;
-                    break;
-                case 180:
-                    plane_ = 180;
-                    break;
-                case 940:
-                case 80:
-                    break;
-                case 530:
-                    hasG53 = true;
-                    break;
-                case 540:
-                case 550:
-                case 560:
-                case 570:
-                case 580:
-                case 590:
-                    if (selectWcs >= 0) {
-                        return "two coordinate systems";
-                    }
-                    selectWcs = (code - 540) / 10;
-                    break;
-                default:
+                }
+                int group = gGroup(code);
+                if (group == NONE) {
                     return "unsupported command";
                 }
+                if (code == G80 && g[group] != NONE) {
+                    break;
+                }
+                if (g[group] != NONE && g[group] != G80) {
+                    return "two G codes of one group";
+                }
+                g[group] = code;
                 break;
+            }
             case 'M':
-                if (!exactTenths(w.value, code)) {
+            {
+                if (!exactTenths(w.value, code) || code % 10) {
                     return "unsupported command";
                 }
-                switch (code) {
-                case 0:
-                    mKind = StepKind::Pause;
-                    hasM = true;
-                    break;
-                case 10:
-                    mKind = StepKind::OptionalPause;
-                    hasM = true;
-                    break;
-                case 20:
-                case 300:
-                    mKind = StepKind::End;
-                    hasM = true;
-                    break;
-                default:
+                int group = mGroup(code / 10);
+                if (group == NONE) {
                     return "unsupported command";
                 }
+                if (m[group] != NONE) {
+                    return "two M codes of one group";
+                }
+                m[group] = code / 10;
                 break;
+            }
             case 'T':
+            {
+                int tool;
+                if (arg.at('T')) {
+                    return "duplicate word";
+                }
+                arg.has['T' - 'A'] = true;
+                if (!integerValue(w.value, tool) || tool < 0) {
+                    return "bad tool number";
+                }
                 break;
+            }
             case 'F':
             case 'K':
             case 'Z':
             case 'X':
             case 'L':
             case 'P':
-            {
-                bool &has = w.letter == 'F'   ? hasF
-                            : w.letter == 'K' ? hasK
-                            : w.letter == 'Z' ? hasZ
-                            : w.letter == 'X' ? hasX
-                            : w.letter == 'L' ? hasL
-                                              : hasP;
-                double &val = w.letter == 'F'   ? fVal
-                              : w.letter == 'K' ? kVal
-                              : w.letter == 'Z' ? zVal
-                              : w.letter == 'X' ? xVal
-                              : w.letter == 'L' ? lVal
-                                                : pVal;
-                if (has) {
+            case 'Q':
+            case 'S':
+                if (arg.at(w.letter)) {
                     return "duplicate word";
                 }
-                has = true;
-                val = w.value;
+                arg.has[w.letter - 'A'] = true;
+                arg.value[w.letter - 'A'] = w.value;
                 break;
-            }
             default:
                 return "unsupported axis";
             }
         }
 
-        if ((hasL || hasP) && !hasG10) {
-            return "L/P requires G10";
-        }
-        if (hasG10 && hasMotionG) {
-            return "axis words conflict";
-        }
-        if (hasG33 && !hasZ && !hasX) {
-            return "G33 requires axis move";
-        }
-        if (hasProbe && hasZ == hasX) {
-            return "G38 requires one axis";
-        }
-        if (hasK && (motion_ != Motion::Thread || hasG10 || hasProbe)) {
-            return "K requires G33";
+        const bool hasF = arg.at('F'), hasK = arg.at('K'), hasL = arg.at('L'), hasP = arg.at('P');
+        const bool hasZ = arg.at('Z'), hasX = arg.at('X');
+        const double fVal = arg.of('F'), kVal = arg.of('K'), zVal = arg.of('Z'), xVal = arg.of('X'), lVal = arg.of('L'), pVal = arg.of('P');
+        const int motionG = g[GROUP_MOTION];
+        const bool hasG10 = g[GROUP_NONMODAL] == G10;
+        const bool hasG53 = g[GROUP_NONMODAL] == G53;
+        const bool hasAxis = hasZ || hasX;
+
+        int motionToBe = NONE;
+        if (motionG != NONE) {
+            if (motionG == G80) {
+                if (hasAxis && !hasG10) {
+                    return "axis words with G80";
+                }
+            } else {
+                if (hasG10) {
+                    return "axis words conflict";
+                }
+                if (!hasAxis && motionG != G0 && motionG != G1) {
+                    return motionG == G33 ? "G33 requires axis move" : "G38 requires one axis";
+                }
+            }
+            motionToBe = motionG;
+        } else if (hasAxis && !hasG10) {
+            if (motion_ == Motion::None) {
+                return "no motion mode";
+            }
+            motionToBe = motionCode();
         }
 
-        if (hasG53 && (hasG10 || hasProbe || hasG33 || motion_ == Motion::None)) {
-            return "G53 requires G0 or G1";
+        if (hasG53) {
+            if (motionToBe != G0 && motionToBe != G1) {
+                return "G53 requires G0 or G1";
+            }
+            if (g[GROUP_DISTANCE] == G91 || (g[GROUP_DISTANCE] != G90 && !absolute_)) {
+                return "G53 requires G90";
+            }
+            if (!hasAxis) {
+                return "G53 requires axis move";
+            }
         }
-        if (hasG53 && !absolute_) {
-            return "G53 requires G90";
+        if (hasG10 && (!hasL || lVal != 20 || !hasP || pVal < 0 || pVal > WCS_COUNT || pVal != floor(pVal))) {
+            return "only G10 L20 P0-P6";
         }
-        if (hasG53 && !hasZ && !hasX) {
-            return "G53 requires axis move";
+
+        const bool probe = isProbe(motionToBe);
+        if (hasK && motionToBe != G33) {
+            return "K requires G33";
+        }
+        if (hasL && !hasG10) {
+            return "L requires G10";
+        }
+        if (hasP && !hasG10 && g[GROUP_CONTROL] != G64) {
+            return "P requires G10 or G64";
+        }
+        if (arg.at('Q') && !hasG10 && g[GROUP_CONTROL] != G64) {
+            return "Q requires G10 or G64";
+        }
+        if (motionToBe == G33) {
+            if (!hasK) {
+                return "G33 requires K";
+            }
+            if (hasF) {
+                return "F with G33";
+            }
+        }
+        if (probe && hasZ == hasX) {
+            return "G38 requires one axis";
+        }
+        if (arg.at('S') && arg.of('S') < 0) {
+            return "value out of range";
+        }
+
+        if (warnings) {
+            for (size_t i = 0; i < IGNORED_G_COUNT; i++) {
+                if (g[gGroup(IGNORED_G[i].code)] == IGNORED_G[i].code) {
+                    warnings->warn((uint8_t)i, IGNORED_G[i].text);
+                }
+            }
+            for (size_t i = 0; i < IGNORED_M_COUNT; i++) {
+                if (m[mGroup(IGNORED_M[i].code)] == IGNORED_M[i].code) {
+                    warnings->warn((uint8_t)(IGNORED_G_COUNT + i), IGNORED_M[i].text);
+                }
+            }
+            if (arg.at('S')) {
+                warnings->warn(WARN_S, "S ignored");
+            }
+            if (arg.at('T')) {
+                warnings->warn(WARN_T, "T ignored");
+            }
         }
 
         if (hasF) {
@@ -291,6 +481,25 @@ namespace Gcode
             feedSet_ = true;
         }
 
+        if (g[GROUP_UNITS] != NONE) {
+            unitScaleDu_ = g[GROUP_UNITS] == G20 ? DU_PER_INCH : DU_PER_MM;
+        }
+        if (g[GROUP_DISTANCE] != NONE) {
+            absolute_ = g[GROUP_DISTANCE] == G90;
+        }
+        if (g[GROUP_PLANE] != NONE) {
+            plane_ = g[GROUP_PLANE];
+        }
+        if (motionG != NONE) {
+            motion_ = motionG == G0 ? Motion::Rapid : motionG == G1 ? Motion::Feed
+                                                  : motionG == G33  ? Motion::Thread
+                                                  : motionG == G80  ? Motion::None
+                                                                    : Motion::Probe;
+            if (motion_ == Motion::Probe) {
+                probeFlags_ = probeFlagsOf(motionG);
+            }
+        }
+
         int32_t leadDu = 0;
         if (hasK && (!(kVal > 0) || !scaledValueToDu(kVal, unitScaleDu_, leadDu) || leadDu <= 0)) {
             return "value out of range";
@@ -299,6 +508,7 @@ namespace Gcode
         Step step{};
         step.line = lineNo;
         uint8_t axes = (hasZ ? AXIS_Z : 0) | (hasX ? AXIS_X : 0);
+        int selectWcs = g[GROUP_WCS] == NONE ? -1 : (g[GROUP_WCS] - G54) / 10;
 
         if (selectWcs >= 0) {
             const char *refusal = Wcs::refusal((size_t)selectWcs, wcs_.sensors);
@@ -328,9 +538,6 @@ namespace Gcode
         }
 
         if (hasG10) {
-            if (!hasL || lVal != 20 || !hasP || pVal < 0 || pVal > WCS_COUNT || pVal != floor(pVal)) {
-                return "only G10 L20 P0-P6";
-            }
             size_t system = pVal == 0 ? wcs_.active : (size_t)pVal - 1;
             const char *refusal = Wcs::refusal(system, wcs_.sensors);
             if (refusal) {
@@ -368,7 +575,7 @@ namespace Gcode
             step.axes = axes;
             step.wcs = (uint8_t)system;
             sink.emit(step);
-        } else if (hasProbe) {
+        } else if (probe) {
             if (!feedSet_) {
                 return "no feed rate";
             }
@@ -388,12 +595,9 @@ namespace Gcode
             step.zDu = zDu_;
             step.xDu = xDu_;
             step.feed = feedDuPerMin_;
-            step.probe = probeFlags;
+            step.probe = probeFlagsOf(motionToBe);
             sink.emit(step);
         } else if (axes) {
-            if (motion_ == Motion::None) {
-                return "no motion mode";
-            }
             int32_t newZDu = zDu_, newXDu = xDu_;
             int32_t zShiftDu = hasG53 ? wcs_.appliedDu[0] : 0;
             int32_t xShiftDu = hasG53 ? wcs_.appliedDu[1] : 0;
@@ -417,9 +621,6 @@ namespace Gcode
                     step.kind = StepKind::Feed;
                     step.feed = feedDuPerMin_;
                 } else {
-                    if (!hasK) {
-                        return "G33 requires K";
-                    }
                     step.kind = StepKind::Thread;
                     step.feed = leadDu;
                 }
@@ -431,13 +632,17 @@ namespace Gcode
             }
         }
 
-        if (hasM) {
-            Step m{};
-            m.line = lineNo;
-            m.zDu = zDu_;
-            m.xDu = xDu_;
-            m.kind = mKind;
-            sink.emit(m);
+        int stop = m[M_GROUP_STOP];
+        if (stop == 2 || stop == 30) {
+            return programEnd(lineNo, sink);
+        }
+        if (stop != NONE) {
+            Step pause{};
+            pause.line = lineNo;
+            pause.zDu = zDu_;
+            pause.xDu = xDu_;
+            pause.kind = stop == 0 ? StepKind::Pause : StepKind::OptionalPause;
+            sink.emit(pause);
         }
 
         return nullptr;

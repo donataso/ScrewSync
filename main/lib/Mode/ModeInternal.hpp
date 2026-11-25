@@ -36,6 +36,7 @@
 namespace Gcode
 {
     struct PrintSink;
+    struct WarnSink;
 }
 
 namespace Mode::Detail
@@ -131,6 +132,8 @@ namespace Mode::Detail
     // MDI runs its queued steps when no mode runs. mdiClear() drops the
     // queue and leaves the axes to the caller.
     Gcode::PrintSink &printSink();
+    // Ignored codes: a warning in the log, module gcode.
+    Gcode::WarnSink &warnSink();
 
     void mdiBegin();
     bool mdiActive();

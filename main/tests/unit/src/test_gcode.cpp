@@ -218,6 +218,8 @@ namespace
             return "select-wcs";
         case StepKind::Probe:
             return "probe";
+        case StepKind::ResetWcs:
+            return "reset-wcs";
         case StepKind::Print:
             return "print";
         }
@@ -278,6 +280,10 @@ namespace
         }
         if (strcmp(text, "select-wcs") == 0) {
             kind = StepKind::SelectWcs;
+            return true;
+        }
+        if (strcmp(text, "reset-wcs") == 0) {
+            kind = StepKind::ResetWcs;
             return true;
         }
         return false;
@@ -400,7 +406,7 @@ namespace
                 zassert_equal(s.zDu, e.zDu, "%s: step %u wrong zDu", v.name, (unsigned)stepIndex);
                 zassert_equal(s.xDu, e.xDu, "%s: step %u wrong xDu", v.name, (unsigned)stepIndex);
             }
-            if (e.kind == StepKind::SelectWcs) {
+            if (e.kind == StepKind::SelectWcs || e.kind == StepKind::ResetWcs) {
                 zassert_equal(s.wcs, e.wcs, "%s: step %u wrong wcs", v.name, (unsigned)stepIndex);
                 zassert_equal(s.zDu, e.zDu, "%s: step %u wrong zDu", v.name, (unsigned)stepIndex);
                 zassert_equal(s.xDu, e.xDu, "%s: step %u wrong xDu", v.name, (unsigned)stepIndex);

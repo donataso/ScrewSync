@@ -18,7 +18,11 @@
 #include "WebRoutes.hpp"
 #include "WebHttp.hpp"
 #include <string.h>
+#include <zephyr/logging/log.h>
+#include "Console.hpp"
 #include "GcodeStore.hpp"
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 using WebHttp::JsonWriter;
 using WebHttp::reply;
@@ -77,6 +81,9 @@ namespace
             writeActive(j);
             j.raw("}");
         } else {
+            if (ngcLoggingOn()) {
+                LOG_ERR("upload refused: line %u: %s", (unsigned)r.line, r.error ? r.error : "error");
+            }
             j.raw("{\"ok\":false,\"error\":").str(r.error ? r.error : "error").fmt(",\"line\":%u}", (unsigned)r.line);
         }
         return WebHttp::replyJson(response, r.ok ? HTTP_200_OK : HTTP_400_BAD_REQUEST, j);

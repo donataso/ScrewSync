@@ -39,11 +39,6 @@ LOG_MODULE_REGISTER(gcode, LOG_LEVEL_DBG);
 
 namespace
 {
-    bool ngcLoggingOn()
-    {
-        return true;
-    }
-
     void logPrint(const Events::Print &print)
     {
         if (!ngcLoggingOn()) {
@@ -121,6 +116,11 @@ namespace
         }
     }
 #endif
+}
+
+bool ngcLoggingOn()
+{
+    return true;
 }
 
 K_MSGQ_DEFINE(g_probeResults, sizeof(Events::ProbeResult), 4, 8);

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   deleteGcode,
   fetchGcodeActiveText,
@@ -14,7 +14,7 @@ import {
   type GcodeProgramInfo,
 } from "../gcode/api"
 import { axesMismatched, flipMismatchedAxes, parseAxesHeader } from "../gcode/axes"
-import { interpretLine, type Step, type StepSink } from "../gcode/core"
+import { DU_PER_INCH, DU_PER_MM, finishProgram, interpretLine, type Step, type StepSink } from "../gcode/core"
 import { detectDialect, find, list, ROUTINE_DIALECT, usesNgc } from "../gcode/dialects"
 import { Interpreter } from "../gcode/interpreter"
 import { unavailableReason } from "../gcode/needs"
@@ -41,7 +41,7 @@ interface ParseResult {
   ngc: boolean // only the firmware checks and runs it: no preview
 }
 
-function parseGcode(text: string, dialectId: string): ParseResult {
+function parseGcode(text: string, dialectId: string, unitScaleDu: number): ParseResult {
   const dialect = find(dialectId)
   if (!dialect) {
 return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
@@ -50,7 +50,7 @@ return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
     return { steps: [], error: null, ngc: true }
   }
   const interp = new Interpreter()
-  dialect.begin(interp, 0, 0)
+  dialect.begin(interp, 0, 0, unitScaleDu)
   const steps: Step[] = []
   const sink: StepSink = { emit: (s) => steps.push(s) }
   const lines = text.split("\n")
@@ -59,6 +59,10 @@ return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
     if (err) {
 return { steps, error: { line: i + 1, message: err }, ngc: false }
 }
+  }
+  const endError = finishProgram(dialect, interp, sink)
+  if (endError) {
+    return { steps, error: { line: lines.length, message: endError }, ngc: false }
   }
   return { steps, error: null, ngc: false }
 }
@@ -94,12 +98,13 @@ export function GcodeScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const canConfigure = useCanConfigure()
-  const { capabilities } = useDeviceState()
+  const { state, capabilities } = useDeviceState()
+  const unitScaleDu = state?.units === "inch" ? DU_PER_INCH : DU_PER_MM
   const toast = useToast()
   const { path, navigate } = useRouter()
 
   const text = sourceMode === "file" ? fileText : pasteText
-  const parsed = useMemo(() => parseGcode(text, dialectId), [text, dialectId])
+  const parsed = useMemo(() => parseGcode(text, dialectId, unitScaleDu), [text, dialectId, unitScaleDu])
   const extents = useMemo(() => (parsed.error || parsed.ngc ? null : computeMapping(parsed.steps)), [parsed])
   const axesHeader = useMemo(() => parseAxesHeader(text), [text])
   const axesWrong = !!axesHeader && axesMismatched(axesHeader)
@@ -213,13 +218,8 @@ setName(timestampName())
 }
   }, [sourceMode, file, nameTouched])
 
-  useEffect(() => {
-    if (text) {
-renderPreview(text, dialectId)
-}
-  }, [text, dialectId])
-
-  function renderPreview(sourceText: string, forDialectId: string) {
+  const renderPreview = useCallback(
+    (sourceText: string, forDialectId: string) => {
     const canvas = canvasRef.current
     if (!canvas) {
 return
@@ -228,9 +228,17 @@ return
     if (!ctx) {
 return
 }
-    const { steps } = parseGcode(sourceText, forDialectId)
+    const { steps } = parseGcode(sourceText, forDialectId, unitScaleDu)
     drawPreview(ctx, forDialectId === "lathecode" ? markLathecodeTravel(sourceText, steps) : steps)
-  }
+  },
+    [unitScaleDu],
+  )
+
+  useEffect(() => {
+    if (text) {
+renderPreview(text, dialectId)
+}
+  }, [text, dialectId, renderPreview])
 
   async function sendPreviewToDisplay() {
     const canvas = canvasRef.current

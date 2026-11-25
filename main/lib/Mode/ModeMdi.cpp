@@ -80,7 +80,7 @@ namespace
     {
         for (size_t i = 0; i < line.count; i++) {
             Gcode::Step &s = line.steps[i];
-            if (s.kind == Gcode::StepKind::SelectWcs) {
+            if (s.kind == Gcode::StepKind::SelectWcs || s.kind == Gcode::StepKind::ResetWcs) {
                 active = s.wcs;
                 z = s.zDu;
                 x = s.xDu;
@@ -150,7 +150,7 @@ namespace Mode::Detail
 {
     void mdiBegin()
     {
-        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint);
+        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint, &warnSink(), startUnitScaleDu());
     }
 
     bool mdiActive()
@@ -247,6 +247,7 @@ namespace Mode
             }
         }
         // Jog, handwheel, modes and programs move the axes between MDI lines.
+        g_session.setStartUnit(startUnitScaleDu());
         if (!g_queue.count()) {
             g_session.setPosition((int32_t)Wcs::position(Stepper::Axis::Z), (int32_t)Wcs::position(Stepper::Axis::X));
             g_session.setWcs(wcsState());

@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "Command.hpp"
+#include "Console.hpp"
 #include "CommandInternal.hpp"
 #include "GcodeMdi.hpp"
 #include "Homing.hpp"
@@ -24,7 +25,10 @@
 #include "Motion.hpp"
 #include "Pins.hpp"
 #include <math.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/sys/reboot.h>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 using namespace Command::Detail;
 
@@ -308,6 +312,9 @@ namespace Command
             Mode::MdiAccepted accepted = {};
             const char *refusal = pinsFault ? pinsFault : Mode::mdi(gcode, ui, accepted);
             if (refusal) {
+                if (ngcLoggingOn()) {
+                    LOG_ERR("mdi refused: %s", refusal);
+                }
                 snprintf(out, outMax, "err %s%s", pinsFault ? "pins: " : "", refusal);
             } else {
                 snprintf(out, outMax, "ok free=%d steps=%u done=%u", (int)accepted.free, (unsigned)accepted.steps, (unsigned)accepted.done);
@@ -317,6 +324,9 @@ namespace Command
         if (isCall) {
             const char *refusal = pinsFault ? pinsFault : Mode::call(a);
             if (refusal) {
+                if (ngcLoggingOn()) {
+                    LOG_ERR("call refused: %s", refusal);
+                }
                 snprintf(out, outMax, "err %s%s", pinsFault ? "pins: " : "", refusal);
             } else {
                 snprintf(out, outMax, "ok");

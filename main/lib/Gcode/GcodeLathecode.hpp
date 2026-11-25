@@ -31,8 +31,12 @@ namespace Gcode
         {
             return "lathecode";
         }
-        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) override;
+        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) override;
         const char *translate(Words &words) override;
+        bool endsAtEof() const override
+        {
+            return true;
+        }
 
     private:
         bool thread_;

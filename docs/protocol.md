@@ -134,8 +134,8 @@ replies; see `docs/screen.md`.
 - `G38.2`–`G38.5 <axis>… F…` moves one axis until the probe
   input changes: `.2`/`.3` until contact, `.4`/`.5` until the contact
   opens. `.2`/`.4` give an error if it does not change before the target;
-  `.3`/`.5` do not. The axis halts with no deceleration. Not modal. In
-  MDI, no line queues behind it. The result is a push:
+  `.3`/`.5` do not. The axis halts with no deceleration. Modal: an axis word without
+  a G code probes again. In MDI, no line queues behind it. The result is a push:
   `probe z|x found=0|1 pos=<work du> motor=<du>` on the serial console,
   `{"type":"probe","msg":"z|x found=… pos=… motor=…"}` on the WebSocket.
   `motor` is the motor position without backlash compensation.
@@ -160,8 +160,8 @@ replies; see `docs/screen.md`.
     systems, the numbers in its parameter file) are saved when nothing runs or
     moves, with the same rule as the work offsets: with home switches only.
     `#5221` and up are the offsets of G54–G59, in mm. A write to the active
-    system applies when the system is selected again. `#5220` is the active
-    system: a select writes it, a write to it selects no system. At boot
+    system applies when the system is selected again or at M2. `#5220` is the
+    active system: a select and M2 write it, a write to it selects no system. At boot
     it names the active system; a value that is not a system G54–G59
     gives G54.
   - Positions and the tool (`#5021` and up, `#5400` and up, `#5420` and

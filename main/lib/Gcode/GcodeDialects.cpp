@@ -34,9 +34,9 @@ namespace
         {
             return id_;
         }
-        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) override
+        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) override
         {
-            interp.begin(startZDu, startXDu);
+            interp.begin(startZDu, startXDu, Interpreter::Motion::None, unitScaleDu);
         }
         const char *translate(Words &) override
         {

@@ -34,10 +34,13 @@ namespace Mode::Detail
 {
     bool isMotion(Gcode::StepKind kind);
 
-    // SetPosition, SetOffset, SelectWcs. The reason if refused, else nullptr.
+    // SetPosition, SetOffset, SelectWcs, ResetWcs. The reason if refused, else nullptr.
     const char *applyMachineStep(const Gcode::Step &s);
 
     Gcode::WcsState wcsState();
+
+    // The unit of the units setting, for programs and MDI before G20/G21.
+    int32_t startUnitScaleDu();
 
     // The probe interrupt halts no axis after this.
     void probeDisarm();

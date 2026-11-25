@@ -68,7 +68,8 @@ namespace GcodeMeta
     // first error, and a program with a known zero count. A routine
     // (Gcode::ROUTINE_DIALECT) is only parsed. After success ast is the
     // program.
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast);
+    // unitScaleDu is the unit before G20/G21.
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, int32_t unitScaleDu = Gcode::DU_PER_MM);
 
     // True if text carries the LatheCode generator's
     // "; Axes expected: Z+ points <left|right>, X+ points <up|down>"
@@ -78,6 +79,9 @@ namespace GcodeMeta
     bool axesMismatch(const char *text, size_t len);
 
     bool hasXWord(const char *text, size_t len);
+
+    // True if text has a G20 or G21 word with a number in it.
+    bool hasUnitCode(const char *text, size_t len);
 
     // Lower-case hex of exactly idLen digits.
     bool validId(const char *id, size_t idLen);

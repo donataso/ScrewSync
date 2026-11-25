@@ -55,6 +55,7 @@ namespace Gcode
         SetOffset,    // #5221+: the axes in mask get the stored offsets zDu/xDu of system wcs
         SelectWcs,
         Probe,        // G38.x: one axis toward zDu/xDu at feed, see the probe flags
+        ResetWcs,     // M2/M30: G54 with its stored offsets, zDu/xDu the position in it
         Print,        // MDI only: the queue holds the text
     };
 
@@ -76,8 +77,8 @@ namespace Gcode
         bool sensors = true;
     };
 
-    // The steps of one line: offsets of each system, select, G10 or a move, M.
-    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 3;
+    // The steps of one line: offsets of each system, select, G10 or a move, M2 reset and end.
+    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 4;
 
     // One interpreted motion/control action. For the motion kinds zDu/xDu
     // are absolute targets.
@@ -114,6 +115,16 @@ namespace Gcode
         {}
     };
 
+    // Each ignored code has an id below WARN_CODES.
+    constexpr uint8_t WARN_CODES = 16;
+
+    struct WarnSink
+    {
+        virtual void warn(uint8_t id, const char *text) = 0;
+        virtual ~WarnSink()
+        {}
+    };
+
     class Interpreter;
 
     // Turns one dialect's lines into the standard (LinuxCNC) words the
@@ -122,10 +133,15 @@ namespace Gcode
     {
         virtual const char *id() const = 0;
         // Resets interp and the dialect's own state for a new program.
-        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) = 0;
+        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) = 0;
         virtual const char *translate(Words &words) = 0;
         // A program of this dialect needs M2, M30 or a closing % to end.
         virtual bool endRequired() const
+        {
+            return false;
+        }
+        // The end of the file does the M2 actions.
+        virtual bool endsAtEof() const
         {
             return false;
         }

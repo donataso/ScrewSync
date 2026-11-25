@@ -24,6 +24,7 @@
 #include "Pins.hpp"
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
+#include "RunSettings.hpp"
 #include "HomeInput.hpp"
 #include "Settings.hpp"
 #include "SettingsFields.hpp"
@@ -205,10 +206,19 @@ namespace Mode::Detail
         return state;
     }
 
+    int32_t startUnitScaleDu()
+    {
+        return RunSettings::units() == RunSettings::Units::Inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM;
+    }
+
     const char *applyMachineStep(const Gcode::Step &s)
     {
         if (s.kind == Gcode::StepKind::SelectWcs) {
             return Wcs::select(s.wcs);
+        }
+        if (s.kind == Gcode::StepKind::ResetWcs) {
+            Wcs::reset();
+            return nullptr;
         }
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             bool isZ = axis == Stepper::Axis::Z;

@@ -21,12 +21,16 @@
 #include "GcodeMeta.hpp"
 #include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
+#include "Console.hpp"
 #include "GcodeStore.hpp"
 #include "Pins.hpp"
 #include "Wcs.hpp"
 #include <stdio.h>
 #include <string.h>
+#include <zephyr/logging/log.h>
 #include <initializer_list>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 // Runs the active G-code program, or one routine call, line by line at
 // execution time; ModeSteps runs each step.
@@ -74,6 +78,18 @@ namespace
     Gcode::Ast g_callAst;
     const char *g_call = nullptr;
     char g_error[96];
+
+    struct WarnLog : Gcode::WarnSink
+    {
+        void warn(uint8_t, const char *text) override
+        {
+            if (ngcLoggingOn()) {
+                LOG_WRN("%s", text);
+            }
+        }
+    };
+
+    WarnLog g_warnLog;
 
     struct QueueSink : Gcode::StepSink
     {
@@ -125,6 +141,7 @@ namespace
                 xDu = s.xDu;
                 break;
             case Gcode::StepKind::SelectWcs:
+            case Gcode::StepKind::ResetWcs:
                 xDu = s.xDu;
                 break;
             case Gcode::StepKind::SetPosition:
@@ -149,7 +166,7 @@ namespace
         }
         static Gcode::Params params;
         params.clear();
-        g_program.begin({dialect, &params, &paramSource(), &g_routines, true}, ast, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params, &paramSource(), &g_routines, true, nullptr, nullptr, startUnitScaleDu()}, ast, zDu, xDu, wcsState());
         ScanSink sink;
         sink.xDu = xDu;
         for (uint32_t i = 0; i < PRESCAN_TICKS_MAX && !sink.refusal; i++) {
@@ -230,7 +247,7 @@ namespace
         g_job = {};
         g_job.spindleGated = g_call == nullptr;
         GcodeStore::resetRoutines();
-        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink()}, *ast, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu()}, *ast, zDu, xDu, wcsState());
         return nullptr;
     }
 
@@ -281,7 +298,11 @@ namespace
             QueueSink sink;
             Gcode::Program::Status status = g_program.next(sink, LINES_PER_TICK);
             if (status == Gcode::Program::Status::Error) {
-                finish(formatError());
+                const char *error = formatError();
+                if (ngcLoggingOn()) {
+                    LOG_ERR("%s", error);
+                }
+                finish(error);
                 return;
             }
             if (status == Gcode::Program::Status::End) {
@@ -322,6 +343,7 @@ namespace
         case Gcode::StepKind::SetPosition:
         case Gcode::StepKind::SetOffset:
         case Gcode::StepKind::SelectWcs:
+        case Gcode::StepKind::ResetWcs:
         {
             g_job.pendingIndex++;
             const char *refusal = applyMachineStep(s);
@@ -357,5 +379,10 @@ namespace Mode::Detail
     void gcodeSetCall(const char *line)
     {
         g_call = line;
+    }
+
+    Gcode::WarnSink &warnSink()
+    {
+        return g_warnLog;
     }
 }

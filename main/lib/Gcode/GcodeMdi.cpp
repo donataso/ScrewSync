@@ -36,6 +36,31 @@ namespace
         }
     };
 
+    struct Warnings : WarnSink
+    {
+        static constexpr size_t MAX = 12;
+        uint8_t id[MAX];
+        const char *text[MAX];
+        size_t count = 0;
+        void warn(uint8_t code, const char *line) override
+        {
+            if (count < MAX) {
+                id[count] = code;
+                text[count++] = line;
+            }
+        }
+    };
+
+    bool givesUnit(const Words &words)
+    {
+        for (size_t i = 0; i < words.count; i++) {
+            if (words.words[i].letter == 'G' && (words.words[i].value == 20 || words.words[i].value == 21)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     constexpr size_t LINE_ARENA = 2048;
 
     uint8_t g_lineMem[LINE_ARENA];
@@ -58,14 +83,18 @@ namespace Gcode
         return text[0] && strchr("gmtfxzGMTFXZ", text[0]) && text[1] && strchr("-+.0123456789", text[1]);
     }
 
-    void Mdi::begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer)
+    void Mdi::begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer,
+                    WarnSink *warnings, int32_t unitScaleDu)
     {
         dialect_ = &dialect;
         params_ = &params;
         source_ = source;
         printer_ = printer;
+        warnings_ = warnings;
+        startUnitScaleDu_ = unitScaleDu;
+        unitGiven_ = false;
         lineNo_ = 0;
-        dialect.begin(interp_, zDu, xDu);
+        dialect.begin(interp_, zDu, xDu, unitScaleDu);
     }
 
     void Mdi::setPosition(int32_t zDu, int32_t xDu)
@@ -88,8 +117,11 @@ namespace Gcode
     {
         Interpreter work = interp_;
         if (ui) {
-            work.begin(interp_.zDu(), interp_.xDu());
+            work.begin(interp_.zDu(), interp_.xDu(), Interpreter::Motion::None, startUnitScaleDu_);
+        } else if (!unitGiven_) {
+            work.setUnitScaleDu(startUnitScaleDu_);
         }
+        Warnings warnings;
         Context ctx{params_, source_, work.unitScaleDu()};
         ctx.interp = &work;
         ctx.line = lineNo_ + 1;
@@ -122,15 +154,17 @@ namespace Gcode
         if (g_values.words.count) {
             err = dialect_->translate(g_values.words);
             if (!err) {
-                err = work.line(g_values.words, lineNo_, buf);
+                err = work.line(g_values.words, lineNo_, buf, &warnings);
             }
             if (err) {
                 return err;
             }
         }
         size_t stepCount = 0;
+        bool ended = false;
         for (size_t i = 0; i < buf.count; i++) {
             stepCount += !isProgramFlow(buf.steps[i].kind);
+            ended = ended || buf.steps[i].kind == StepKind::End;
         }
         stepCount += printLine;
         if (stepCount > room) {
@@ -147,7 +181,7 @@ namespace Gcode
                 return err;
             }
         }
-        if (work.wcs().active != interp_.wcs().active) {
+        if (work.wcs().active != interp_.wcs().active || ended) {
             bool known = true;
             params_->setNumbered(ACTIVE_WCS_NUMBER, work.wcs().active + 1, known);
         }
@@ -158,11 +192,15 @@ namespace Gcode
             printStep.line = lineNo_;
             sink.emit(printStep);
         }
+        for (size_t i = 0; warnings_ && i < warnings.count; i++) {
+            warnings_->warn(warnings.id[i], warnings.text[i]);
+        }
         if (ui) {
             interp_.setPosition(work.zDu(), work.xDu());
             interp_.setWcs(work.wcs());
         } else {
             interp_ = work;
+            unitGiven_ = unitGiven_ || givesUnit(g_values.words);
         }
         for (size_t i = 0; i < buf.count; i++) {
             if (!isProgramFlow(buf.steps[i].kind)) {

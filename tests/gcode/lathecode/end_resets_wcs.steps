@@ -1,0 +1,4 @@
+1 select-wcs z=0 x=0 w=1
+2 feed z=0 x=10000 f=100000
+2 reset-wcs z=0 x=10000 w=0
+2 end

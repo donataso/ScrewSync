@@ -43,6 +43,50 @@ namespace
         }
     };
 
+    // Calls check with the text after each word letter (blanks skipped), outside comments and names.
+    template <typename Check>
+    bool hasWord(const char *text, size_t len, char letter, Check check)
+    {
+        bool comment = false;
+        bool paren = false;
+        bool name = false;
+        char prev = '\0';
+        for (size_t i = 0; i < len; i++) {
+            char c = text[i];
+            if (c == '\n') {
+                comment = false;
+                paren = false;
+            }
+            if (comment || paren) {
+                paren = paren && c != ')';
+                continue;
+            }
+            if (name) {
+                name = c != '>';
+                continue;
+            }
+            if (c == ';' || c == '(' || c == '<') {
+                comment = c == ';';
+                paren = c == '(';
+                name = c == '<';
+                continue;
+            }
+            bool wordStart = !(isalpha((unsigned char)prev) || prev == '_');
+            prev = c;
+            if (!wordStart || tolower((unsigned char)c) != letter) {
+                continue;
+            }
+            size_t j = i + 1;
+            while (j < len && isspace((unsigned char)text[j])) {
+                j++;
+            }
+            if (check(text + j, len - j)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Case-insensitive substring search in text[from, to). SIZE_MAX if absent.
     size_t findCI(const char *text, size_t from, size_t to, const char *needle)
     {
@@ -128,7 +172,7 @@ namespace GcodeMeta
         return allowEmpty || (out.dialectLen > 0 && out.nameLen > 0);
     }
 
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast)
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, int32_t unitScaleDu)
     {
         ValidateResult r = {false, nullptr, 0, 0, false};
         if (len == 0) {
@@ -158,7 +202,7 @@ namespace GcodeMeta
         static Gcode::Params params;
         static Gcode::Program program;
         params.clear();
-        program.begin({&dialect, &params, nullptr, nullptr, true}, ast, 0, 0);
+        program.begin({&dialect, &params, nullptr, nullptr, true, nullptr, nullptr, unitScaleDu}, ast, 0, 0);
         CountingSink sink;
         bool known = true;
         for (uint32_t lines = 0;; lines++) {
@@ -216,44 +260,21 @@ namespace GcodeMeta
 
     bool hasXWord(const char *text, size_t len)
     {
-        bool comment = false;
-        bool paren = false;
-        bool name = false;
-        char prev = '\0';
-        for (size_t i = 0; i < len; i++) {
-            char c = text[i];
-            if (c == '\n') {
-                comment = false;
-                paren = false;
+        return hasWord(text, len, 'x', [](const char *p, size_t n) {
+            return n > 0 && (isdigit((unsigned char)p[0]) || strchr("-+.#[", p[0]));
+        });
+    }
+
+    bool hasUnitCode(const char *text, size_t len)
+    {
+        return hasWord(text, len, 'g', [](const char *p, size_t n) {
+            size_t i = 0;
+            int value = 0;
+            for (; i < n && (isdigit((unsigned char)p[i]) || isspace((unsigned char)p[i])); i++) {
+                value = isdigit((unsigned char)p[i]) ? value * 10 + (p[i] - '0') : value;
             }
-            if (comment || paren) {
-                paren = paren && c != ')';
-                continue;
-            }
-            if (name) {
-                name = c != '>';
-                continue;
-            }
-            if (c == ';' || c == '(' || c == '<') {
-                comment = c == ';';
-                paren = c == '(';
-                name = c == '<';
-                continue;
-            }
-            bool wordStart = !(isalnum((unsigned char)prev) || prev == '_');
-            prev = c;
-            if (!wordStart || (c != 'x' && c != 'X')) {
-                continue;
-            }
-            size_t j = i + 1;
-            while (j < len && isspace((unsigned char)text[j])) {
-                j++;
-            }
-            if (j < len && (isdigit((unsigned char)text[j]) || strchr("-+.#[", text[j]))) {
-                return true;
-            }
-        }
-        return false;
+            return (value == 20 || value == 21) && (i == n || p[i] != '.');
+        });
     }
 
     bool validId(const char *id, size_t idLen)

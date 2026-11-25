@@ -20,4 +20,7 @@
 
 void consolePoll();
 
+// Whether NGC logging is on: PRINT, LOG, DEBUG, and the warnings and errors of G-code.
+bool ngcLoggingOn();
+
 #endif

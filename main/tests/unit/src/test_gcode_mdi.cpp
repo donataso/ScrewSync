@@ -318,7 +318,7 @@ ZTEST(gcode_mdi, test_wcs_kept_by_ui_line)
 ZTEST(gcode_mdi, test_program_rejects_mdi_codes)
 {
     Interpreter interp;
-    find("linuxcnc")->begin(interp, 0, 0);
+    find("linuxcnc")->begin(interp, 0, 0, DU_PER_MM);
     Collect sink;
     zassert_not_null(interpretLine(interp, "M110", sink));
 }
@@ -336,8 +336,11 @@ ZTEST(gcode_mdi, test_probe)
     zassert_equal(sink.steps[0].probe, 0);
     zassert_equal(sink.steps[1].probe, PROBE_AWAY | PROBE_NO_ERROR);
     zassert_equal(sink.steps[1].xDu, DU_PER_MM);
-    // Not modal.
-    zassert_not_null(mdi.line("Z-1", false, 4, sink));
+    sink.count = 0;
+    zassert_is_null(mdi.line("Z-1", false, 4, sink));
+    zassert_equal(sink.count, 1);
+    zassert_equal(sink.steps[0].kind, StepKind::Probe);
+    zassert_equal(sink.steps[0].probe, PROBE_AWAY | PROBE_NO_ERROR);
     zassert_not_null(mdi.line("G38.2 Z-1 X1", false, 4, sink));
     zassert_not_null(mdi.line("G38.2", false, 4, sink));
     zassert_not_null(mdi.line("G38.2 Z0", false, 4, sink));
@@ -452,7 +455,7 @@ ZTEST(gcode_mdi, test_a_line_with_the_most_assignments_and_words_fits)
     Printed printed;
     Mdi mdi = session(&printed);
     Collect sink;
-    zassert_is_null(mdi.line("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M0 (PRINT, x)",
+    zassert_is_null(mdi.line("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M2 (PRINT, x)",
                              false, Mdi::MAX_LINE_STEPS, sink));
     zassert_equal(sink.count, LINE_STEPS_MAX);
 }

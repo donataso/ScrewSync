@@ -17,6 +17,7 @@
  */
 #include "GcodeProgram.hpp"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 namespace
@@ -61,7 +62,7 @@ namespace Gcode
     void Program::begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs)
     {
         setup_ = setup;
-        setup_.dialect->begin(interp_, startZDu, startXDu);
+        setup_.dialect->begin(interp_, startZDu, startXDu, setup_.unitScaleDu);
         interp_.setWcs(wcs);
         setup_.params->resetCalls();
         depth_ = 0;
@@ -75,6 +76,7 @@ namespace Gcode
         unknown_ = false;
         jumped_ = false;
         ended_ = false;
+        warned_ = 0;
         memset(passed_, 0, sizeof(passed_));
         memset(called_, 0, sizeof(called_));
     }
@@ -86,6 +88,28 @@ namespace Gcode
         ctx.interp = &interp_;
         ctx.line = lineNo_;
         return ctx;
+    }
+
+    void Program::warn(uint8_t id, const char *text)
+    {
+        if (warned_ & (1u << id)) {
+            return;
+        }
+        warned_ |= (uint16_t)(1u << id);
+        const char *routine = frames_[depth_].ast->name();
+        if (*routine) {
+            snprintf(warnText_, sizeof(warnText_), "%s line %lu: %s", routine, (unsigned long)lineNo_, text);
+        } else {
+            snprintf(warnText_, sizeof(warnText_), "line %lu: %s", (unsigned long)lineNo_, text);
+        }
+        setup_.warnings->warn(id, warnText_);
+    }
+
+    bool Program::storeActiveWcs()
+    {
+        bool known = true;
+        setup_.params->setNumbered(ACTIVE_WCS_NUMBER, interp_.wcs().active + 1, known);
+        return known;
     }
 
     Program::Status Program::fail(const char *reason)
@@ -351,16 +375,14 @@ namespace Gcode
         if (values_.words.count) {
             err = setup_.dialect->translate(values_.words);
             if (!err) {
-                err = interp_.line(values_.words, stmt.line, counter);
+                err = interp_.line(values_.words, stmt.line, counter, setup_.warnings && !setup_.dryRun ? this : nullptr);
             }
             if (err) {
                 return fail(err);
             }
         }
-        if (interp_.wcs().active != activeBefore) {
-            bool known = true;
-            setup_.params->setNumbered(ACTIVE_WCS_NUMBER, interp_.wcs().active + 1, known);
-            ctx.unknown = ctx.unknown || !known;
+        if (interp_.wcs().active != activeBefore || counter.ended) {
+            ctx.unknown = ctx.unknown || !storeActiveWcs();
         }
         if (ctx.unknown) {
             unknown_ = true;
@@ -381,6 +403,18 @@ namespace Gcode
                 if (f.ast->endRequired() && !f.ast->percentEnd()) {
                     lineNo_ = 0;
                     return fail("program end missing");
+                }
+                if (depth_ == 0 && setup_.dialect->endsAtEof()) {
+                    Counter counter(sink);
+                    const char *err = interp_.programEnd(lineNo_, counter);
+                    if (err) {
+                        return fail(err);
+                    }
+                    ended_ = true;
+                    if (!storeActiveWcs()) {
+                        unknown_ = true;
+                    }
+                    return Status::Steps;
                 }
                 return Status::End;
             }

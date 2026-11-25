@@ -40,7 +40,17 @@ Other:
   program is unknown, and the check for axes and probe at job start stops
   at that call. Each move is still checked when it runs.
 - A `break` or `return` out of a loop does not change how other loops run.
-- A LatheCode program needs no M2 or M30.
+- A LatheCode program needs no M2 or M30: its end of file does the M2 actions.
+- M2 and M30 do the LinuxCNC actions, except those of the ignored codes.
+- A program and the MDI session start with no motion mode (LatheCode: G1), and
+  each has its own modal state. LinuxCNC keeps one state: after M2 it is G1.
+- The start unit is the units setting, not the ini file. A program without
+  G20/G21 logs a warning at load with that unit; a G20/G21 that a
+  computed code gives is not seen.
+- M3–M5, M7–M9, S, T, G40, G49, G64 and G97 do nothing and log a warning:
+  each code once for each run of a program or routine call, an MDI line each
+  time. G17 only sets the plane. G96 is refused.
+- `P` and `Q` of G64 are accepted, a negative one too.
 - `#<_spindle_at_speed>` is always 1. LinuxCNC has no such name.
 - The predefined names of LinuxCNC that the firmware does not use (`_y`,
   `_mist`, `_ccomp`, ...) are constants: the LinuxCNC value where it is
@@ -55,8 +65,9 @@ Other:
   LinuxCNC.
 - `#5599`, `#5600`, `#5601` and `#5399` are plain numbers. LinuxCNC sets
   the last three from I/O.
-- `_rpm` and `_spindle_on` are 0 and `_feed_override` is 1: M3, S and M48–M50
-  are ignored.
-- `_plane` is G17 until G18, `_motion_mode` is 800 without a motion mode.
+- `_rpm` and `_spindle_on` are 0 and `_feed_override` is 1: M3 and S are
+  ignored.
+- `_plane` is G17 until G18, `_motion_mode` is 800 without a motion mode. G38.2
+  to G38.5 are modal and give 382 to 385.
 - In a dry run, a global number that the program did not write is unknown,
   so the step count of the program is unknown.

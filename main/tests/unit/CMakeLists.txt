@@ -18,6 +18,7 @@ target_sources(app PRIVATE
     src/test_gcode_meta.cpp
     src/test_gcode_mdi.cpp
     src/test_gcode_ngc.cpp
+    src/test_gcode_codes.cpp
     src/test_mode_cells.cpp
     src/test_mode_pass_plan.cpp
     src/test_mode_turn_plan.cpp
