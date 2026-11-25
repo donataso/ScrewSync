@@ -455,7 +455,41 @@ ZTEST(gcode_mdi, test_a_line_with_the_most_assignments_and_words_fits)
     Printed printed;
     Mdi mdi = session(&printed);
     Collect sink;
-    zassert_is_null(mdi.line("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M2 (PRINT, x)",
+    mdi.setMistOutput(true);
+    zassert_is_null(mdi.line("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M7 M2 (PRINT, x)",
                              false, Mdi::MAX_LINE_STEPS, sink));
     zassert_equal(sink.count, LINE_STEPS_MAX);
+}
+
+ZTEST(gcode_mdi, test_mist_steps_follow_the_mist_output)
+{
+    struct Warned : WarnSink
+    {
+        size_t count = 0;
+        void warn(uint8_t, const char *) override
+        {
+            count++;
+        }
+    } warned;
+    g_params.clear();
+    Mdi mdi;
+    mdi.begin(*find("linuxcnc"), 0, 0, g_params, nullptr, nullptr, &warned);
+    Collect sink;
+    zassert_is_null(mdi.line("M7", false, 4, sink));
+    zassert_is_null(mdi.line("M7", false, 4, sink));
+    zassert_is_null(mdi.line("M9", false, 4, sink));
+    zassert_is_null(mdi.line("M2", false, 4, sink));
+    zassert_equal(sink.count, 0);
+    zassert_equal(warned.count, 2);
+
+    mdi.setMistOutput(true);
+    zassert_is_null(mdi.line("M7", false, 4, sink));
+    zassert_is_null(mdi.line("M9", false, 4, sink));
+    zassert_is_null(mdi.line("M2", false, 4, sink));
+    zassert_equal(sink.count, 3);
+    zassert_equal(sink.steps[0].kind, StepKind::MistOn);
+    zassert_equal(sink.steps[1].kind, StepKind::MistOff);
+    zassert_equal(sink.steps[2].kind, StepKind::MistOff);
+    zassert_equal(warned.count, 2);
+    zassert_str_equal(mdi.line("M7 M9", false, 4, sink), "two M codes of one group");
 }

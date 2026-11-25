@@ -65,6 +65,8 @@ Each encoder has a filter, in µs:
 - "Go to zero" moves Z to 0, then X to 0 (the routine `o<zero>`).
 - "G54" to "G59" select the work coordinate system. Systems G55 to G59
   need home inputs.
+- "Mist" toggles the Mist output at once, also while a job runs. It is
+  refused in estop.
 
 ## Home inputs
 
@@ -108,6 +110,8 @@ Each encoder has a filter, in µs:
 
 - "Running" is on while a job runs.
 - "Estop" is on while the machine is in estop.
+- "Mist" is on after `M7` or the Mist switch. It is off at boot, in estop,
+  after Stop and after a job error. See [gcode.md](gcode.md#mist).
 
 ## Faults and recovery
 

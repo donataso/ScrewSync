@@ -222,6 +222,10 @@ namespace
             return "reset-wcs";
         case StepKind::Print:
             return "print";
+        case StepKind::MistOn:
+            return "mist-on";
+        case StepKind::MistOff:
+            return "mist-off";
         }
         return "?";
     }

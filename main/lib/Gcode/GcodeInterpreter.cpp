@@ -85,6 +85,7 @@ namespace
     constexpr size_t G_GROUPS = 16;
 
     constexpr int M_GROUP_STOP = 4, M_GROUP_SPINDLE = 7, M_GROUP_COOLANT = 8;
+    constexpr int M_MIST_ON = 7, M_MIST_OFF = 9;
     constexpr size_t M_GROUPS = 9;
 
     constexpr int MOTION_CODE_NONE = 800;
@@ -165,7 +166,7 @@ namespace
         int code;
         const char *text;
     };
-    constexpr IgnoredM IGNORED_M[] = {{3, "M3 ignored"}, {4, "M4 ignored"}, {5, "M5 ignored"}, {7, "M7 ignored"}, {8, "M8 ignored"}, {9, "M9 ignored"}};
+    constexpr IgnoredM IGNORED_M[] = {{3, "M3 ignored"}, {4, "M4 ignored"}, {5, "M5 ignored"}, {M_MIST_ON, "M7 ignored"}, {8, "M8 ignored"}};
     constexpr size_t IGNORED_M_COUNT = sizeof(IGNORED_M) / sizeof(IGNORED_M[0]);
     constexpr uint8_t WARN_S = IGNORED_G_COUNT + IGNORED_M_COUNT;
     constexpr uint8_t WARN_T = WARN_S + 1;
@@ -282,6 +283,14 @@ namespace Gcode
             reset.zDu = zDu_;
             reset.xDu = xDu_;
             sink.emit(reset);
+        }
+        if (mistOutput_) {
+            Step off{};
+            off.line = lineNo;
+            off.kind = StepKind::MistOff;
+            off.zDu = zDu_;
+            off.xDu = xDu_;
+            sink.emit(off);
         }
         motion_ = Motion::Feed;
         absolute_ = true;
@@ -460,7 +469,8 @@ namespace Gcode
                 }
             }
             for (size_t i = 0; i < IGNORED_M_COUNT; i++) {
-                if (m[mGroup(IGNORED_M[i].code)] == IGNORED_M[i].code) {
+                int code = IGNORED_M[i].code;
+                if (m[mGroup(code)] == code && !(code == M_MIST_ON && mistOutput_)) {
                     warnings->warn((uint8_t)(IGNORED_G_COUNT + i), IGNORED_M[i].text);
                 }
             }
@@ -479,6 +489,15 @@ namespace Gcode
             }
             feedDuPerMin_ = fDu;
             feedSet_ = true;
+        }
+
+        if (mistOutput_ && (m[M_GROUP_COOLANT] == M_MIST_ON || m[M_GROUP_COOLANT] == M_MIST_OFF)) {
+            Step mist{};
+            mist.line = lineNo;
+            mist.kind = m[M_GROUP_COOLANT] == M_MIST_ON ? StepKind::MistOn : StepKind::MistOff;
+            mist.zDu = zDu_;
+            mist.xDu = xDu_;
+            sink.emit(mist);
         }
 
         if (g[GROUP_UNITS] != NONE) {

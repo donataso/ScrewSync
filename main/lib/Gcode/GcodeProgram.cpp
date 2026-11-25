@@ -64,6 +64,7 @@ namespace Gcode
         setup_ = setup;
         setup_.dialect->begin(interp_, startZDu, startXDu, setup_.unitScaleDu);
         interp_.setWcs(wcs);
+        interp_.setMistOutput(setup.mistOutput);
         setup_.params->resetCalls();
         depth_ = 0;
         repeatCount_ = 0;

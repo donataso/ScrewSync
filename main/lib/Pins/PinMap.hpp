@@ -65,6 +65,7 @@ namespace PinMap
         XHome,
         StartHere,
         Stop,
+        Mist,
         Home,
         SetZero,
         SetZeroZ,
@@ -99,6 +100,7 @@ namespace PinMap
         ModeProbe,
         RunningOut,
         EstopOut,
+        MistOut,
         Count,
     };
     constexpr size_t FN_COUNT = (size_t)Fn::Count;

@@ -57,6 +57,8 @@ namespace Gcode
         Probe,        // G38.x: one axis toward zDu/xDu at feed, see the probe flags
         ResetWcs,     // M2/M30: G54 with its stored offsets, zDu/xDu the position in it
         Print,        // MDI only: the queue holds the text
+        MistOn,       // M7
+        MistOff,      // M9, M2/M30
     };
 
     constexpr uint8_t PROBE_AWAY = 1;     // G38.4/.5: stops when the contact opens
@@ -77,8 +79,8 @@ namespace Gcode
         bool sensors = true;
     };
 
-    // The steps of one line: offsets of each system, select, G10 or a move, M2 reset and end.
-    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 4;
+    // The steps of one line: offsets of each system, mist on, select, G10 or a move, M2 reset, mist off and end.
+    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 6;
 
     // One interpreted motion/control action. For the motion kinds zDu/xDu
     // are absolute targets.

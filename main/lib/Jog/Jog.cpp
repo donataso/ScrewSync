@@ -88,7 +88,7 @@ namespace
             return;
         }
         if (Mode::owns(axis)) {
-            Mode::stop();
+            Mode::stopMotion();
         }
 
         int64_t steps = Jog::jogSteps(handwheelCount - lastCount, s.cfg->motorSteps, s.cfg->handwheelPpr,
@@ -136,7 +136,7 @@ namespace Jog
         direction = direction > 0 ? 1 : -1;
         int32_t stepDu = RunSettings::jogStepDu();
         if (Mode::owns(axis)) {
-            Mode::stop();
+            Mode::stopMotion();
         }
         const Settings::Axis &cfg = *stateOf(axis).cfg;
         int64_t steps = llround((double)stepDu * cfg.motorSteps / cfg.screwPitchDu);
@@ -159,7 +159,7 @@ namespace Jog
         }
         direction = direction > 0 ? 1 : -1;
         if (Mode::owns(axis)) {
-            Mode::stop();
+            Mode::stopMotion();
         }
         swapHolding(stateOf(axis), true);
         Stepper::runAhead(axis, direction, HOLD_HORIZON_US);

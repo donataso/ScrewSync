@@ -66,8 +66,8 @@ Multi-pass modes show the pass number, and can skip a pass.
 - LinuxCNC NGC: parameters (saved with home switches), expressions, subs
   with return values, conditions and loops, G38 results, settings as
   parameters, `PRINT` and `LOG` to the log. Run at execution time.
-- Ignored spindle and coolant codes log a warning. See
-  [gcode.md](gcode.md).
+- Mist output: `M7`/`M9` and a switch. Other spindle and coolant codes log
+  a warning and do nothing. See [gcode.md](gcode.md).
 - NGC routines stored on the device and called by name, also as a
   command.
 - Programs with the wrong axis directions are refused; the web client

@@ -34,7 +34,7 @@ namespace Mode::Detail
 {
     bool isMotion(Gcode::StepKind kind);
 
-    // SetPosition, SetOffset, SelectWcs, ResetWcs. The reason if refused, else nullptr.
+    // SetPosition, SetOffset, SelectWcs, ResetWcs, MistOn, MistOff. The reason if refused, else nullptr.
     const char *applyMachineStep(const Gcode::Step &s);
 
     Gcode::WcsState wcsState();

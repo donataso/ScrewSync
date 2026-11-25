@@ -45,6 +45,7 @@ namespace Gcode
     constexpr int32_t PROBE_FIRST = 5061;
     constexpr int32_t PROBE_LAST = 5070;
     constexpr const char *PROBE_MOTOR = "_probe_motor";
+    constexpr const char *MIST = "_mist";
     constexpr const char *RETURN_VALUE = "_value";
     constexpr const char *RETURN_RETURNED = "_value_returned";
 
@@ -59,7 +60,7 @@ namespace Gcode
     int32_t persistentNumber(size_t index);
     bool isPersistentNumber(int32_t n);
 
-    // Predefined read-only "_" parameters (settings, live inputs).
+    // Predefined read-only "_" parameters (settings, live inputs, MIST).
     struct ParamSource
     {
         // length: value is in du and reads in program units. live: it can

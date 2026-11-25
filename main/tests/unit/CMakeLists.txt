@@ -35,6 +35,7 @@ target_sources(app PRIVATE
     src/test_settings_fields.cpp
     src/test_json_span.cpp
     src/test_pin_map.cpp
+    src/test_mist_latch.cpp
     src/test_input_subscribers.cpp
     src/test_switch_debounce.cpp
     src/test_jog_step.cpp
@@ -82,6 +83,7 @@ target_sources(app PRIVATE
 target_include_directories(app PRIVATE
     ${FIRMWARE_DIR}/lib/Pins
     ${FIRMWARE_DIR}/lib/Switches
+    ${FIRMWARE_DIR}/lib/Outputs
     ${FIRMWARE_DIR}/lib/Stepper
     ${FIRMWARE_DIR}/lib/Sync
     ${FIRMWARE_DIR}/lib/Jog

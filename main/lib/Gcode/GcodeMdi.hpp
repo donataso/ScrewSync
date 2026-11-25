@@ -41,6 +41,10 @@ namespace Gcode
         {
             startUnitScaleDu_ = unitScaleDu;
         }
+        void setMistOutput(bool present)
+        {
+            mistOutput_ = present;
+        }
         void setPosition(int32_t zDu, int32_t xDu);
         void setWcs(const WcsState &wcs);
         // After a G38 move: the trip point, work du, and the probed axis's
@@ -75,6 +79,7 @@ namespace Gcode
         WarnSink *warnings_;
         int32_t startUnitScaleDu_;
         bool unitGiven_;
+        bool mistOutput_ = false;
     };
 }
 

@@ -48,6 +48,7 @@ namespace
         LatheRadiusMode,
         FeedOverride,
         SpindleAtSpeed,
+        Mist,
         VersionMajor,
         VersionMinor,
         Count,
@@ -76,6 +77,7 @@ namespace
         "_lathe_radius_mode",
         "_feed_override",
         "_spindle_at_speed",
+        MIST,
         "_vmajor",
         "_vminor",
     };
@@ -110,7 +112,6 @@ namespace
         {"_spindle_css_mode", 0},
         {"_ijk_absolute_mode", 0},
         {"_spindle_cw", 0},
-        {"_mist", 0},
         {"_flood", 0},
         {"_speed_override", 1},
         {"_adaptive_feed", 0},
@@ -270,6 +271,17 @@ namespace Gcode
             value = COORD_SYSTEM_FIRST + 10 * interp.wcs().active;
             live = true;
             break;
+        case Id::Mist:
+        {
+            bool length;
+            bool sourceLive;
+            value = 0;
+            if (ctx.source) {
+                ctx.source->get(MIST, value, length, sourceLive);
+            }
+            live = true;
+            break;
+        }
         case Id::VersionMajor:
             value = g_versionMajor;
             break;

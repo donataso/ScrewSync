@@ -1,6 +1,7 @@
 // Standard (LinuxCNC) interpreter: G0/G1/G33, G10 L20 P0-P6, G20/G21,
-// G90/G91, G94/G17/G18, G54-G59, G53, M0/M1/M2/M30, G80, F, K, T. Ignored:
-// M3-M5, M7-M9, S, G17, G40, G49, G64, G97. Z/X axes only, X is radius.
+// G90/G91, G94/G17/G18, G54-G59, G53, M0/M1/M2/M30, G80, F, K, T. M7 and M9
+// are accepted and give no step: the preview has no mist state. Ignored:
+// M3-M5, M8, S, G17, G40, G49, G64, G97. Z/X axes only, X is radius.
 // Positions are in the active work system. G53 is not modal: it moves in
 // machine coordinates on its own line (G0/G1, G90). G10 L20 P0 is the active
 // system, P1-P6 are G54-G59. G38.x is refused: only the firmware probes.

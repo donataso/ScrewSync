@@ -32,9 +32,14 @@ namespace
     {
         uint32_t motionSteps = 0;
         bool probe = false;
+        bool mist = false;
+        bool mistOffPending = false;
 
         void emit(const Gcode::Step &step) override
         {
+            // A MistOff right before End is the program end, not an M9.
+            mist = mist || (mistOffPending && step.kind != Gcode::StepKind::End) || step.kind == Gcode::StepKind::MistOn;
+            mistOffPending = step.kind == Gcode::StepKind::MistOff;
             probe = probe || step.kind == Gcode::StepKind::Probe;
             if (step.kind == Gcode::StepKind::Rapid || step.kind == Gcode::StepKind::Feed ||
                 step.kind == Gcode::StepKind::Thread) {
@@ -202,7 +207,7 @@ namespace GcodeMeta
         static Gcode::Params params;
         static Gcode::Program program;
         params.clear();
-        program.begin({&dialect, &params, nullptr, nullptr, true, nullptr, nullptr, unitScaleDu}, ast, 0, 0);
+        program.begin({&dialect, &params, nullptr, nullptr, true, nullptr, nullptr, unitScaleDu, true}, ast, 0, 0);
         CountingSink sink;
         bool known = true;
         for (uint32_t lines = 0;; lines++) {
@@ -225,7 +230,7 @@ namespace GcodeMeta
                 break;
             }
         }
-        if (known && sink.motionSteps == 0) {
+        if (known && sink.motionSteps == 0 && !sink.mist && !sink.mistOffPending) {
             r.error = "no motion steps";
             return r;
         }

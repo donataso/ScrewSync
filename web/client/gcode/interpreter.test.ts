@@ -20,10 +20,16 @@ function run(dialectId: string, lines: string[], unitScaleDu?: number): { steps:
 
 describe("interpreter codes", () => {
   it("refuses two codes of one modal group", () => {
-    for (const line of ["G0 G1 X1", "G90 G91", "G20 G21", "G54 G55", "G17 G18", "M3 M5", "M0 M2", "G10 G53"]) {
+    for (const line of ["G0 G1 X1", "G90 G91", "G20 G21", "G54 G55", "G17 G18", "M3 M5", "M7 M9", "M8 M9", "M0 M2", "G10 G53"]) {
       expect(run("linuxcnc", [line]).error, line).not.toBeNull()
     }
     expect(run("linuxcnc", ["G90 G21 G17 G94 G54 G40 G49 G64 G97 M3 M7 M0"]).error).toBeNull()
+  })
+
+  it("accepts M7 and M9 and gives no step", () => {
+    const r = run("linuxcnc", ["M7", "G0 X1", "M9 G0 X2", "M7 M2"])
+    expect(r.error).toBeNull()
+    expect(r.steps.map((s) => s.kind)).toEqual(["rapid", "rapid", "end"])
   })
 
   it("lets another motion code win over G80", () => {

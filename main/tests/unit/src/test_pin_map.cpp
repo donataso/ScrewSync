@@ -437,3 +437,25 @@ ZTEST(pin_map, test_inputs_json)
     zassert_str_equal(g_json, R"({"type":"inputs","pins":{"4":0,"48":1}})");
     zassert_equal(PinMapJson::encodeInputs(sampled, levels, g_json, 20), -1);
 }
+
+ZTEST(pin_map, test_mist_switch_and_output)
+{
+    const FnDef &in = def(Fn::Mist);
+    zassert_equal(in.dir, Dir::In);
+    zassert_str_equal(in.group, "Cycle");
+    zassert_true(in.activeLow);
+    zassert_false(in.exclusive);
+    zassert_is_null(in.action);
+    const FnDef &out = def(Fn::MistOut);
+    zassert_equal(out.dir, Dir::Out);
+    zassert_str_equal(out.group, "Outputs");
+    zassert_false(out.exclusive);
+    place(Fn::MistOut, {38});
+    place(Fn::MistOut, {6});
+    place(Fn::Mist, {5});
+    zassert_equal(countOf(g_map, Fn::MistOut), 2);
+    zassert_equal(countOf(g_map, Fn::Mist), 1);
+    zassert_is_null(check(), "%s", g_err);
+    zassert_true(findFn("mistOut") == (int)Fn::MistOut);
+    zassert_true(findFn("mist") == (int)Fn::Mist);
+}

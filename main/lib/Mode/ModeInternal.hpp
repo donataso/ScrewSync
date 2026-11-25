@@ -139,6 +139,8 @@ namespace Mode::Detail
     bool mdiActive();
     void mdiTick(int64_t spindlePos);
     void mdiClear();
+    // The mist state after the queued MDI steps, from current.
+    bool mdiMist(bool current);
 
     // Ends the running mode from its own tick (job done or failed).
     void finish(const char *reason = nullptr);

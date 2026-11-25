@@ -116,6 +116,7 @@ namespace Gcode
     const char *Mdi::line(const char *text, bool ui, size_t room, StepSink &sink)
     {
         Interpreter work = interp_;
+        work.setMistOutput(mistOutput_);
         if (ui) {
             work.begin(interp_.zDu(), interp_.xDu(), Interpreter::Motion::None, startUnitScaleDu_);
         } else if (!unitGiven_) {

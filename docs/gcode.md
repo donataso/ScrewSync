@@ -57,11 +57,24 @@ the Z and X axes. X is a radius. Transport, commands and replies:
 
 ### Ignored codes
 
-`M3`, `M4`, `M5`, `M7`, `M8`, `M9`, `S`, `T`, `G17`, `G40`, `G49`, `G64`
-and `G97` log a warning and do nothing. `G17` still sets `_plane`. `P` and
-`Q` of `G64` are accepted. A warning comes once per code in a run of a
-program or routine call, and each time in an MDI line. `S` must not be
-negative. `T` must be a whole number, 0 or more.
+`M3`, `M4`, `M5`, `M8`, `S`, `T`, `G17`, `G40`, `G49`, `G64` and `G97` log
+a warning and do nothing. `M7` does the same when no Mist output is
+assigned. `G17` still sets `_plane`. `P` and `Q` of `G64` are accepted. A
+warning comes once per code in a run of a program or routine call, and each
+time in an MDI line. `S` must not be negative. `T` must be a whole number,
+0 or more.
+
+### Mist
+
+- `M7` turns the Mist output on. `M9`, `M2` and `M30` turn it off, also the
+  end of a LatheCode file.
+- The axes stop before it changes.
+- `M0`, `M1`, feed hold and a closing `%` keep it on. Mist from MDI stays on
+  into a job.
+- Stop, estop, an error in a job and a failed MDI step turn it off. Jog and
+  handwheel do not.
+- The Mist switch toggles the output at once, in any mode. See
+  [pins.md](pins.md#switches).
 
 ### Refused codes
 
@@ -76,7 +89,7 @@ motion code is allowed, the other counts); `K` without `G33`; `L` without
 ### Order in a line
 
 Values are read, assignments stored, the comment runs. Then: `F`,
-`G20`/`G21`, `G90`/`G91`, `G18`, `G54`–`G59`, `G10`/`G38`/move,
+`M7`/`M9`, `G20`/`G21`, `G90`/`G91`, `G18`, `G54`–`G59`, `G10`/`G38`/move,
 `M0`/`M1`/`M2`/`M30`. So `G21 F100` reads `F` in the unit before `G21`.
 
 ## Program start and end
@@ -88,7 +101,8 @@ Values are read, assignments stored, the comment runs. Then: `F`,
   without a literal `G20` or `G21` logs a warning at load with that unit.
 - `M2` and `M30` select G54 with its stored offsets, `G17`, `G90`, `G94`,
   motion mode `G1`, and clear `F`. `G20`/`G21` and all parameters stay.
-  Spindle, coolant, compensation and overrides have no state.
+  They turn the Mist output off. Spindle, compensation and overrides have
+  no state.
 - The end of a LatheCode file does the `M2` actions.
 - A `linuxcnc` program needs `M2` or `M30` as a literal number (also in a
   block or a sub), or a closing `%`. Otherwise the load is refused. A
@@ -151,7 +165,9 @@ Read-only. A write is an error.
   `_units_per_rev`, `_lathe_diameter_mode`, `_rpm`, `_spindle_on` 0.
 - `_vmajor`, `_vminor`: from a version tag `M.N.m`: `M.N` and `0.m`; 0
   without a tag.
-- Other LinuxCNC names (`_y`, `_mist`, `_ccomp`, ...) are constants: the
+- `_mist`: 1 while the Mist output is on, else 0. In MDI it includes the
+  queued lines.
+- Other LinuxCNC names (`_y`, `_ccomp`, ...) are constants: the
   LinuxCNC value where it is fixed, else 0.
 - `_ini[...]` and `_hal[...]` are not supported.
 
@@ -250,11 +266,12 @@ As in LinuxCNC, with these points:
   only parsed.
 - All syntax errors are found at save, also in code that never runs. A
   program that does not fit the parser memory gives `program too complex`.
-- A program with a known count of 0 steps is refused.
+- A program with a known count of 0 steps is refused, unless it has an
+  `M7` or `M9`. Mist steps are not in the count.
 - The count is unknown after a G38 move, a routine call, a call of a sub
   before the main program passes it, `ABORT`, and any value known only at
-  run time: a position, a work offset, a probe result, the probe input, a
-  global number that the program did not write.
+  run time: a position, a work offset, a probe result, the probe input, the
+  mist state, a global number that the program did not write.
 
 ### Capability checks
 
@@ -269,7 +286,7 @@ As in LinuxCNC, with these points:
 
 ## Differences from LinuxCNC
 
-Described above: ignored and refused codes, start unit, modal state of
+Described above: ignored and refused codes, mist, start unit, modal state of
 programs and MDI, `M2` actions, end of a LatheCode file, saved numbers,
 extra and constant names, block delete, comments, log, MDI.
 

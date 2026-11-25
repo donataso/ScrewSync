@@ -21,6 +21,7 @@
 #include "Events.hpp"
 #include "Machine.hpp"
 #include "Mode.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
@@ -84,6 +85,12 @@ namespace
         bool get(const char *name, double &value, bool &length, bool &live) override
         {
             live = false;
+            if (!strcmp(name, Gcode::MIST)) {
+                value = mdiMist(Outputs::mist()) ? 1 : 0;
+                length = false;
+                live = true;
+                return true;
+            }
             if (!strcmp(name, "_probe_contact")) {
                 value = ProbeInput::contact() ? 1 : 0;
                 length = false;
@@ -219,6 +226,9 @@ namespace Mode::Detail
         if (s.kind == Gcode::StepKind::ResetWcs) {
             Wcs::reset();
             return nullptr;
+        }
+        if (s.kind == Gcode::StepKind::MistOn || s.kind == Gcode::StepKind::MistOff) {
+            return Outputs::setMist(s.kind == Gcode::StepKind::MistOn);
         }
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             bool isZ = axis == Stepper::Axis::Z;

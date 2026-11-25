@@ -1440,6 +1440,7 @@ namespace
         Collect sink;
         WcsState wcs = {};
         bool unknown = false;
+        bool mist = false;
 
         // On the live parameters, or on dry (no storage) in a dry run.
         const char *run(const char *text, Params *dry = nullptr, int32_t zDu = 0, int32_t xDu = 0)
@@ -1451,7 +1452,7 @@ namespace
                 return error;
             }
             Params *params = dry ? dry : &live;
-            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr}, ast, zDu, xDu, wcs);
+            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr, nullptr, nullptr, DU_PER_MM, mist}, ast, zDu, xDu, wcs);
             while (true) {
                 Program::Status status = program.next(sink, 1000);
                 unknown = program.unknown();
@@ -1762,7 +1763,9 @@ ZTEST(gcode_ngc, test_a_line_with_the_most_assignments_and_words_fits)
     s.live.clear();
     s.sink.count = 0;
     s.sink.total = 0;
-    zassert_is_null(s.run("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M2\n"));
+    s.mist = true;
+    zassert_is_null(s.run("#5221 = 1 #5241 = 1 #5261 = 1 #5281 = 1 #5301 = 1 #5321 = 1 #5223 = 1 #5243 = 1 G55 G0 X1 M7 M2\n"));
+    s.mist = false;
     zassert_equal(s.sink.total, LINE_STEPS_MAX);
     zassert_equal(s.sink.count, LINE_STEPS_MAX);
 }

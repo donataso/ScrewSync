@@ -23,6 +23,7 @@
 #include "GcodeProgram.hpp"
 #include "Console.hpp"
 #include "GcodeStore.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "Wcs.hpp"
 #include <stdio.h>
@@ -247,7 +248,7 @@ namespace
         g_job = {};
         g_job.spindleGated = g_call == nullptr;
         GcodeStore::resetRoutines();
-        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu()}, *ast, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu(), Outputs::hasMist()}, *ast, zDu, xDu, wcsState());
         return nullptr;
     }
 
@@ -344,6 +345,8 @@ namespace
         case Gcode::StepKind::SetOffset:
         case Gcode::StepKind::SelectWcs:
         case Gcode::StepKind::ResetWcs:
+        case Gcode::StepKind::MistOn:
+        case Gcode::StepKind::MistOff:
         {
             g_job.pendingIndex++;
             const char *refusal = applyMachineStep(s);

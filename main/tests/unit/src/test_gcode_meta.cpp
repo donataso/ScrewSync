@@ -166,6 +166,32 @@ ZTEST(gcode_meta, test_validate_program_no_motion_steps)
     zassert_str_equal(r.error, "no motion steps");
 }
 
+ZTEST(gcode_meta, test_validate_program_with_only_mist_codes)
+{
+    Gcode::Lathecode lathecode;
+    const char *text = "M7\n";
+    ValidateResult r = validate(text, strlen(text), lathecode);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 0);
+    text = "M9\n";
+    zassert_true(validate(text, strlen(text), lathecode).ok);
+    Gcode::Dialect *linuxcnc = Gcode::find("linuxcnc");
+    text = "M7\nM2\n";
+    r = validate(text, strlen(text), *linuxcnc);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 0);
+    text = "M9 M2\n";
+    zassert_true(validate(text, strlen(text), *linuxcnc).ok);
+    text = "%\nM9\n%\n";
+    zassert_true(validate(text, strlen(text), *linuxcnc).ok);
+    text = "M2\n";
+    zassert_false(validate(text, strlen(text), *linuxcnc).ok);
+    text = "M30\n";
+    zassert_false(validate(text, strlen(text), *linuxcnc).ok);
+    text = "G20\n";
+    zassert_false(validate(text, strlen(text), lathecode).ok);
+}
+
 ZTEST(gcode_meta, test_axes_mismatch_no_header)
 {
     const char *text = "G0 X0 Z0\n";

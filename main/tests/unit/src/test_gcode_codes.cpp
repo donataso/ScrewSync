@@ -56,6 +56,21 @@ namespace
 
     GcodeTest::LiveParams g_params;
 
+    struct MistSource : ParamSource
+    {
+        bool on = false;
+        bool get(const char *name, double &value, bool &length, bool &live) override
+        {
+            if (strcmp(name, MIST) != 0) {
+                return false;
+            }
+            value = on;
+            length = false;
+            live = true;
+            return true;
+        }
+    };
+
     struct Options
     {
         const char *dialect = "linuxcnc";
@@ -63,7 +78,18 @@ namespace
         bool dryRun = false;
         int32_t unitScaleDu = DU_PER_MM;
         WcsState wcs = {};
+        MistSource *mist = nullptr; // a mist output: M7, M9 and the end give steps; the steps change this
+        bool *unknown = nullptr;
     };
+
+    void applyMist(MistSource &source, const Collect &sink, size_t from)
+    {
+        for (size_t i = from; i < sink.count; i++) {
+            if (sink.steps[i].kind == StepKind::MistOn || sink.steps[i].kind == StepKind::MistOff) {
+                source.on = sink.steps[i].kind == StepKind::MistOn;
+            }
+        }
+    }
 
     const char *run(const char *text, Collect &sink, const Options &options = Options())
     {
@@ -77,10 +103,17 @@ namespace
             return error;
         }
         g_params.clear();
-        program.begin({find(options.dialect), &g_params, nullptr, nullptr, options.dryRun, nullptr, options.warnings, options.unitScaleDu}, ast, 0, 0,
-                      options.wcs);
+        program.begin({find(options.dialect), &g_params, options.mist, nullptr, options.dryRun, nullptr, options.warnings, options.unitScaleDu, options.mist != nullptr},
+                      ast, 0, 0, options.wcs);
         while (true) {
+            size_t before = sink.count;
             Program::Status status = program.next(sink, 1000);
+            if (options.mist) {
+                applyMist(*options.mist, sink, before);
+            }
+            if (options.unknown) {
+                *options.unknown = program.unknown();
+            }
             if (status == Program::Status::Error) {
                 return program.error();
             }
@@ -204,7 +237,7 @@ ZTEST(gcode_codes, test_ignored_codes_warn_with_their_line)
     options.warnings = &warnings;
     zassert_is_null(run("M3 S100 M7 T1\nM5 M9\nG17 G40 G49 G64 P1 Q1 G97\nM4 M8\n", sink, options));
     zassert_equal(sink.count, 0);
-    const char *expected[] = {"line 1: M3 ignored", "line 1: M7 ignored", "line 1: S ignored", "line 1: T ignored", "line 2: M5 ignored", "line 2: M9 ignored",
+    const char *expected[] = {"line 1: M3 ignored", "line 1: M7 ignored", "line 1: S ignored", "line 1: T ignored", "line 2: M5 ignored",
                               "line 3: G17 ignored", "line 3: G40 ignored", "line 3: G49 ignored", "line 3: G64 ignored", "line 3: G97 ignored",
                               "line 4: M4 ignored", "line 4: M8 ignored"};
     zassert_equal(warnings.count, sizeof(expected) / sizeof(expected[0]));
@@ -462,4 +495,153 @@ ZTEST(gcode_codes, test_f_is_in_the_unit_before_the_line)
     zassert_equal(sink.steps[1].xDu, 2 * DU_PER_INCH);
     zassert_is_null(run("G21\nG33 Z-1 K1\nG20 G33 Z-2 K1\n", sink));
     zassert_equal(sink.steps[3].feed, DU_PER_INCH);
+}
+
+ZTEST(gcode_codes, test_m7_and_m9_give_steps_with_a_mist_output)
+{
+    Collect sink;
+    Warnings warnings;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    options.warnings = &warnings;
+    zassert_is_null(run("M7\nG0 X1\nM9\nM8\n", sink, options));
+    zassert_equal(sink.count, 3);
+    zassert_equal(sink.steps[0].kind, StepKind::MistOn);
+    zassert_equal(sink.steps[1].kind, StepKind::Rapid);
+    zassert_equal(sink.steps[2].kind, StepKind::MistOff);
+    zassert_equal(warnings.count, 1);
+    zassert_str_equal(warnings.text[0], "line 4: M8 ignored");
+}
+
+ZTEST(gcode_codes, test_mist_comes_before_the_move_and_after_f)
+{
+    Collect sink;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    zassert_is_null(run("G55 G1 X1 F10 M7\n", sink, options));
+    zassert_equal(sink.count, 3);
+    zassert_equal(sink.steps[0].kind, StepKind::MistOn);
+    zassert_equal(sink.steps[1].kind, StepKind::SelectWcs);
+    zassert_equal(sink.steps[2].kind, StepKind::Feed);
+    sink.count = 0;
+    zassert_is_null(run("G1 X1 F10 M9\n", sink, options));
+    zassert_equal(sink.steps[0].kind, StepKind::MistOff);
+    zassert_equal(sink.steps[1].kind, StepKind::Feed);
+}
+
+ZTEST(gcode_codes, test_m2_and_m30_turn_mist_off_and_a_percent_end_does_not)
+{
+    for (const char *end : {"M2", "M30"}) {
+        Collect sink;
+        MistSource mist;
+        Options options;
+        options.mist = &mist;
+        char text[32];
+        snprintf(text, sizeof(text), "M7\n%s\n", end);
+        zassert_is_null(run(text, sink, options));
+        zassert_equal(sink.count, 3, "%s", end);
+        zassert_equal(sink.steps[1].kind, StepKind::MistOff, "%s", end);
+        zassert_equal(sink.steps[2].kind, StepKind::End, "%s", end);
+        zassert_false(mist.on);
+    }
+    Collect sink;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    zassert_is_null(run("G55\nM2\n", sink, options));
+    zassert_equal(sink.steps[1].kind, StepKind::ResetWcs);
+    zassert_equal(sink.steps[2].kind, StepKind::MistOff);
+    sink.count = 0;
+    zassert_is_null(run("%\nM7\n%\n", sink, options));
+    zassert_true(mist.on);
+    zassert_equal(sink.count, 1);
+}
+
+ZTEST(gcode_codes, test_the_end_of_a_lathecode_file_turns_mist_off)
+{
+    Collect sink;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    options.dialect = "lathecode";
+    zassert_is_null(run("G1 X1 F10\n", sink, options));
+    zassert_equal(sink.count, 3);
+    zassert_equal(sink.steps[1].kind, StepKind::MistOff);
+    zassert_equal(sink.steps[2].kind, StepKind::End);
+}
+
+ZTEST(gcode_codes, test_without_a_mist_output_m7_warns_and_m9_does_not)
+{
+    Collect sink;
+    Warnings warnings;
+    Options options;
+    options.warnings = &warnings;
+    zassert_is_null(run("M7\nM7\nM9\nM2\n", sink, options));
+    zassert_equal(sink.count, 1);
+    zassert_equal(sink.steps[0].kind, StepKind::End);
+    zassert_equal(warnings.count, 1);
+    zassert_str_equal(warnings.text[0], "line 1: M7 ignored");
+}
+
+ZTEST(gcode_codes, test_with_a_mist_output_nothing_warns)
+{
+    Collect sink;
+    Warnings warnings;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    options.warnings = &warnings;
+    zassert_is_null(run("M7\nM9\n", sink, options));
+    zassert_equal(warnings.count, 0);
+}
+
+ZTEST(gcode_codes, test_mist_codes_of_one_group_are_refused)
+{
+    Collect sink;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    zassert_str_equal(run("M7 M9\n", sink, options), "two M codes of one group");
+    zassert_str_equal(run("M7 M8\n", sink, options), "two M codes of one group");
+    zassert_str_equal(run("M7 M9\n", sink), "two M codes of one group");
+}
+
+ZTEST(gcode_codes, test_mist_reads_the_state_after_the_steps_before_it)
+{
+    Collect sink;
+    MistSource mist;
+    Options options;
+    options.mist = &mist;
+    zassert_is_null(run("M7\n#<a> = #<_mist>\nM9\n#<b> = #<_mist>\n", sink, options));
+    zassert_within(named("a"), 1.0, 1e-9);
+    zassert_within(named("b"), 0.0, 1e-9);
+    mist.on = true;
+    zassert_is_null(run("#<a> = #<_mist>\n", sink, options));
+    zassert_within(named("a"), 1.0, 1e-9);
+    zassert_str_equal(run("#<_mist> = 1\n", sink, options), "read-only parameter");
+}
+
+ZTEST(gcode_codes, test_mist_is_zero_without_a_mist_output)
+{
+    Collect sink;
+    zassert_is_null(run("M7\n#<a> = #<_mist>\n", sink));
+    zassert_within(named("a"), 0.0, 1e-9);
+}
+
+ZTEST(gcode_codes, test_mist_is_unknown_in_a_dry_run)
+{
+    Collect sink;
+    MistSource mist;
+    bool unknown = false;
+    Options options;
+    options.mist = &mist;
+    options.dryRun = true;
+    options.unknown = &unknown;
+    zassert_is_null(run("#<a> = #<_mist>\nG0 X1\n", sink, options));
+    zassert_true(unknown);
+    options.dryRun = false;
+    zassert_is_null(run("#<a> = #<_mist>\nG0 X1\n", sink, options));
+    zassert_false(unknown);
 }

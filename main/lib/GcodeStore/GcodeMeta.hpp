@@ -65,7 +65,7 @@ namespace GcodeMeta
     // 0, 0 to count its motion steps. The count is unknown past a G38
     // move, a routine call, or a value known only at run time. Rejects an
     // empty program, an embedded NUL byte, an axesMismatch() header, the
-    // first error, and a program with a known zero count. A routine
+    // first error, and a program with a known zero count and no M7 or M9. A routine
     // (Gcode::ROUTINE_DIALECT) is only parsed. After success ast is the
     // program.
     // unitScaleDu is the unit before G20/G21.

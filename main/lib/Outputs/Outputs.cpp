@@ -17,7 +17,9 @@
  */
 #include "Outputs.hpp"
 #include "Events.hpp"
+#include "MistLatch.hpp"
 #include "Pins.hpp"
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(outputs, LOG_LEVEL_INF);
@@ -37,6 +39,9 @@ namespace
 
     Lamp g_running = {Fn::RunningOut, {}, 0, false, false};
     Lamp g_estop = {Fn::EstopOut, {}, 0, true, true};
+    Lamp g_mist = {Fn::MistOut, {}, 0, false, false};
+    MistLatch g_mistLatch;
+    struct k_spinlock g_mistLock;
 
     void set(Lamp &lamp, bool on)
     {
@@ -53,7 +58,26 @@ namespace
 
     void onEstop(const struct zbus_channel *chan)
     {
-        set(g_estop, static_cast<const Events::Estop *>(zbus_chan_const_msg(chan))->estop);
+        bool estop = static_cast<const Events::Estop *>(zbus_chan_const_msg(chan))->estop;
+        set(g_estop, estop);
+        k_spinlock_key_t key = k_spin_lock(&g_mistLock);
+        g_mistLatch.setEstop(estop);
+        set(g_mist, g_mistLatch.on());
+        k_spin_unlock(&g_mistLock, key);
+    }
+
+    const char *changeMist(bool toggle, bool on)
+    {
+        if (!g_mist.count) {
+            return nullptr;
+        }
+        k_spinlock_key_t key = k_spin_lock(&g_mistLock);
+        bool accepted = toggle ? g_mistLatch.toggle() : g_mistLatch.set(on);
+        if (accepted) {
+            set(g_mist, g_mistLatch.on());
+        }
+        k_spin_unlock(&g_mistLock, key);
+        return accepted ? nullptr : "busy: estop";
     }
 
     void configure(Lamp &lamp, const char *name)
@@ -81,10 +105,38 @@ namespace Outputs
     {
         configure(g_running, "running");
         configure(g_estop, "estop");
+        configure(g_mist, "mist");
     }
 
     bool commanded(Fn fn)
     {
-        return (fn == Fn::RunningOut ? g_running : g_estop).on;
+        switch (fn) {
+        case Fn::RunningOut:
+            return g_running.on;
+        case Fn::MistOut:
+            return g_mist.on;
+        default:
+            return g_estop.on;
+        }
+    }
+
+    bool hasMist()
+    {
+        return g_mist.count > 0;
+    }
+
+    bool mist()
+    {
+        return g_mist.on;
+    }
+
+    const char *setMist(bool on)
+    {
+        return changeMist(false, on);
+    }
+
+    const char *toggleMist()
+    {
+        return changeMist(true, false);
     }
 }

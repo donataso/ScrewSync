@@ -22,6 +22,7 @@
 #include "GcodeCore.hpp"
 #include "Homing.hpp"
 #include "Machine.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "Watchdog.hpp"
 #include "ModeSteps.hpp"
@@ -281,6 +282,7 @@ namespace Mode::Detail
         g_lastError = reason ? reason : "";
         if (reason) {
             LOG_WRN("%s stopped: %s", NAMES[(size_t)g_activeId], reason);
+            Outputs::setMist(false);
             for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
                 Stepper::stop(axis);
             }
@@ -527,7 +529,7 @@ namespace Mode
         return g_lastError;
     }
 
-    void stop()
+    void stopMotion()
     {
         Detail::Guard guard;
         Detail::mdiClear();
@@ -536,6 +538,13 @@ namespace Mode
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             Stepper::stop(axis);
         }
+    }
+
+    void stop()
+    {
+        Detail::Guard guard;
+        stopMotion();
+        Outputs::setMist(false);
     }
 
     void onAxisDisabled(Stepper::Axis axis)
