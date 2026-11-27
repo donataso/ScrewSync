@@ -17,6 +17,7 @@
  */
 #include "CommandInternal.hpp"
 #include "Display.hpp"
+#include "GcodeStore.hpp"
 #include "Homing.hpp"
 #ifdef CONFIG_SCREWSYNC_DISPLAY_IMAGE
 #include "DisplayImage.hpp"
@@ -78,6 +79,7 @@ namespace Command::Detail
             snprintf(out, outMax, "err settings '%s'", a);
         }
         Homing::settingsChanged(before, Settings::g_active);
+        GcodeStore::settingsChanged();
     }
 
     void info(const char *, char *out, size_t outMax)

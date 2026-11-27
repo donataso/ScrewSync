@@ -69,6 +69,8 @@ namespace GcodeStore
         bool stepsKnown;
         char savedId[ID_LEN + 1]; // empty if not saved
         uint32_t version;
+        const char *error; // nullptr, or why the program does not parse with the current settings
+        uint32_t errorLine; // 1-based, 0 if not tied to a line
     };
 
     // Lists saved programs (mounts the partition on first call) and its
@@ -110,9 +112,15 @@ namespace GcodeStore
     // The active program's text and length; nullptr/0 if none.
     const char *activeText(size_t &len);
 
-    // The active program, parsed; nullptr if none. Valid until the next
-    // upload, update or select that activates a program.
+    // The active program, parsed; nullptr if none or if ActiveInfo::error is set.
+    // Valid until the next upload, update or select that activates a program,
+    // or settingsChanged().
     const Gcode::Ast *activeProgram();
+
+    // After a settings change: if block delete changed, parses the active program
+    // again and updates its steps and version. A parse error stays in ActiveInfo.
+    // The program stays active.
+    void settingsChanged();
 
     // A routine by O-word label: the saved one, else the built-in one,
     // parsed. Loaded once per job; valid until resetRoutines(). nullptr if

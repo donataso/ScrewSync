@@ -25,6 +25,7 @@
 #include "GcodeStore.hpp"
 #include "Outputs.hpp"
 #include "Pins.hpp"
+#include "Settings.hpp"
 #include "Wcs.hpp"
 #include <stdio.h>
 #include <string.h>
@@ -201,7 +202,7 @@ namespace
             len = strlen(g_call);
             g_callAst.init(g_callMem, sizeof(g_callMem));
             uint32_t line;
-            const char *parseError = Gcode::parse(g_call, len, g_callAst, line, false);
+            const char *parseError = Gcode::parse(g_call, len, g_callAst, line, false, Settings::g_active.blockDelete);
             if (parseError) {
                 return parseError;
             }
@@ -219,6 +220,13 @@ namespace
             GcodeStore::ActiveInfo info = GcodeStore::active();
             if (!info.present) {
                 return "no program loaded";
+            }
+            if (info.error) {
+                if (info.errorLine) {
+                    snprintf(g_error, sizeof(g_error), "line %lu: %s", (unsigned long)info.errorLine, info.error);
+                    return g_error;
+                }
+                return info.error;
             }
             dialect = Gcode::find(info.dialect);
             if (!dialect) {

@@ -81,13 +81,16 @@ namespace Settings
         bool homingEnabled = false;
         bool probeEnabled = false;
 
+        bool ngcLogging = true;
+        bool blockDelete = true;
+
         Axis z{20000, 1600, 500000, 100000, 250000, 10000000, true, false, 300, 0, 600, false, 100, 250000, 5000000, 250000, 20000, 20000, 0, 0, 0, 0, 0};
         Axis x{20000, 1600, 500000, 100000, 250000, 5000000, false, false, 100, 0, 600, false, 100, 20000, 2500000, 250000, 20000, 20000, 0, 0, 0, 0, 0};
     };
 
     extern Conf g_active;
 
-    constexpr size_t CONF_JSON_FIELDS = 57;
+    constexpr size_t CONF_JSON_FIELDS = 59;
     extern const struct json_obj_descr CONF_JSON_DESCR[CONF_JSON_FIELDS];
 
     struct Wired

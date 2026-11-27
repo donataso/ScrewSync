@@ -98,7 +98,7 @@ namespace
         static Program program;
         ast.init(mem, sizeof(mem));
         uint32_t line;
-        const char *error = parse(text, strlen(text), ast, line, false);
+        const char *error = parse(text, strlen(text), ast, line, false, true);
         if (error) {
             return error;
         }

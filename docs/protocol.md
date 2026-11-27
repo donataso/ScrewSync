@@ -41,6 +41,10 @@ replies; see `docs/screen.md`.
 - Homing settings, per axis (suffix `Z` or `X`): `homeFastDuPerMin`,
   `homeSlowDuPerMin` (du/min), `homeLatchBackOffDu`, `homePullOffDu`,
   `homePositionDu` (du). Global: `requireHoming` (bool).
+- NGC settings (bool, both on by default): `ngcLogging` (see
+  [gcode.md](gcode.md#comments-and-log)) and `blockDelete` (see
+  [gcode.md](gcode.md#lines)). They are in the backup and readable as
+  `#<_ngc_logging>` and `#<_block_delete>`.
 - Feature switches (bool): `xMotorEnabled`, `homingEnabled`, `probeEnabled`.
   A capability is its switch on and its function wired. A change applies
   after a reboot. Saving settings removes the functions of a feature that
@@ -233,8 +237,11 @@ The language, its parameters and its comments are in [gcode.md](gcode.md).
   `POST /gcode/select?id=`: loads a saved program as the active one.
   Success replies `{"ok":true,"id","active"}`.
 - `GET /gcode`: `{"programs":[{id, name, dialect, size}], "free", "active"}`.
-  `active` is `null` or `{name, dialect, size, steps, id, version}` (`id`
-  null if unsaved, `steps` = motion moves, null if unknown).
+  `active` is `null` or `{name, dialect, size, steps, id, version, error,
+  errorLine}` (`id` null if unsaved, `steps` = motion moves, null if
+  unknown, `error` null or why the program does not parse with the current
+  settings, `errorLine` its 1-based line, 0 if none; `start` is refused
+  with it).
 - `GET /gcode/program?id=` / `GET /gcode/active`: program text.
   `POST /gcode/delete?id=`.
 - The web client does not send or upload a program that has an X word when

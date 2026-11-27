@@ -118,13 +118,14 @@ function failed(error: string): { error: string; words: Word[] } {
 // starts with '/' is skipped, spaces have no meaning, a '(...)' comment sits
 // between words and may not nest or stay open, ';' ends the line, an N word is
 // only at the start. A lone "%" line has no words. terminated: the line has
-// its "\n" in the file. null on success, else an error string.
-export function tokenize(text: string, terminated = true): { error: string | null; words: Word[] } {
+// its "\n" in the file. blockDelete off: a line with '/' runs as if the '/' were
+// not there. null on success, else an error string.
+export function tokenize(text: string, terminated = true, blockDelete = true): { error: string | null; words: Word[] } {
   if (text.length + (terminated ? 1 : 0) >= MAX_LINE_LEN - 1) {
     return failed("line too long")
   }
   let buf = ""
-  let blockDelete = false
+  let slash = false
   let inComment = false
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
@@ -144,8 +145,8 @@ export function tokenize(text: string, terminated = true): { error: string | nul
     if (isSpace(c)) {
       continue
     }
-    if (c === "/" && buf === "" && !blockDelete) {
-      blockDelete = true
+    if (c === "/" && buf === "" && !slash) {
+      slash = true
       continue
     }
     inComment = c === "("
@@ -154,7 +155,7 @@ export function tokenize(text: string, terminated = true): { error: string | nul
   if (inComment) {
     return failed("unclosed comment")
   }
-  if (blockDelete || buf === "%") {
+  if ((slash && blockDelete) || (buf === "%" && !slash)) {
     return { error: null, words: [] }
   }
 
@@ -209,8 +210,9 @@ export function interpretLine(
   lineNo: number,
   sink: StepSink,
   terminated = true,
+  blockDelete = true,
 ): string | null {
-  const { error, words } = tokenize(text, terminated)
+  const { error, words } = tokenize(text, terminated, blockDelete)
   if (error) {
 return error
 }

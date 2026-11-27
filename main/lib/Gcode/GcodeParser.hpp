@@ -27,9 +27,10 @@
 // here, and O-words are matched and linked. No Zephyr dependency; no heap.
 namespace Gcode
 {
-    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired);
+    // blockDelete: a line that starts with '/' is skipped; else it runs as if the '/' were not there.
+    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired, bool blockDelete);
 
-    // One line as it is, for MDI: its O-words are not matched.
+    // One line as it is, for MDI: its O-words are not matched. A line that starts with '/' is an error.
     const char *parseLine(const char *text, size_t len, Ast &ast);
 
     // A program name as an O-word label: lower case, no spaces.

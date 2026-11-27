@@ -50,11 +50,6 @@ namespace
         {"return", Node::Return},
     };
 
-    bool blockDeleteOn()
-    {
-        return true;
-    }
-
     uint32_t beginStmt(Emitter &e, Node kind, uint32_t line)
     {
         uint32_t start = e.pos();
@@ -388,14 +383,14 @@ namespace
         return nullptr;
     }
 
-    const char *statement(Emitter &e, Resolver *resolver, const char *raw, size_t len, uint32_t line)
+    const char *statement(Emitter &e, Resolver *resolver, const char *raw, size_t len, uint32_t line, bool blockDelete)
     {
         Prepared prepared;
         const char *err = prepare(raw, len, prepared);
         if (err) {
             return err;
         }
-        if (prepared.blockDelete && blockDeleteOn()) {
+        if (prepared.blockDelete && blockDelete) {
             return nullptr;
         }
         const char *p = prepared.text;
@@ -425,10 +420,10 @@ namespace
         return i < len && raw[i] == '%' && isBlank(raw + i + 1, len - i - 1);
     }
 
-    bool opensSub(const char *raw, size_t len)
+    bool opensSub(const char *raw, size_t len, bool blockDelete)
     {
         Prepared prepared;
-        if (prepare(raw, len, prepared) || (prepared.blockDelete && blockDeleteOn())) {
+        if (prepare(raw, len, prepared) || (prepared.blockDelete && blockDelete)) {
             return false;
         }
         const char *p = prepared.text;
@@ -465,7 +460,7 @@ namespace
 
 namespace Gcode
 {
-    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired)
+    const char *parse(const char *text, size_t len, Ast &ast, uint32_t &line, bool endRequired, bool blockDelete)
     {
         ast.clear();
         Emitter e(ast);
@@ -516,11 +511,11 @@ namespace Gcode
                 return "unexpected %";
             }
             content = true;
-            if (ignored && !opensSub(raw, n)) {
+            if (ignored && !opensSub(raw, n, blockDelete)) {
                 continue;
             }
             uint32_t at = ast.size();
-            const char *err = statement(e, &resolver, raw, n, line);
+            const char *err = statement(e, &resolver, raw, n, line, blockDelete);
             if (err) {
                 return err;
             }
@@ -546,9 +541,16 @@ namespace Gcode
         if (len >= MAX_LINE_LEN) {
             return "line too long";
         }
+        size_t first = 0;
+        while (first < len && isSpace(text[first])) {
+            first++;
+        }
+        if (first < len && text[first] == '/') {
+            return "block delete not in MDI";
+        }
         ast.clear();
         Emitter e(ast);
-        return statement(e, nullptr, text, len, 1);
+        return statement(e, nullptr, text, len, 1, false);
     }
 
     bool routineLabel(const char *name, size_t len, char (&label)[LABEL_MAX + 1])

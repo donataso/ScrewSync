@@ -25,6 +25,7 @@
 #include <zephyr/logging/log.h>
 #include "Command.hpp"
 #include "Events.hpp"
+#include "Settings.hpp"
 #ifdef CONFIG_SCREWSYNC_DISPLAY_IMAGE
 #include "DisplayImage.hpp"
 #endif
@@ -120,7 +121,7 @@ namespace
 
 bool ngcLoggingOn()
 {
-    return true;
+    return Settings::g_active.ngcLogging;
 }
 
 K_MSGQ_DEFINE(g_probeResults, sizeof(Events::ProbeResult), 4, 8);

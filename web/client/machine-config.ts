@@ -448,6 +448,23 @@ export const MACHINE_CONFIG_SECTIONS: MachineConfigSection[] = [
       },
     ],
   },
+  {
+    title: "NGC",
+    fields: [
+      {
+        key: "ngcLogging",
+        label: "Logging",
+        type: "checkbox",
+        help: "Log the PRINT, LOG and DEBUG lines, and the warnings and errors of G-code.",
+      },
+      {
+        key: "blockDelete",
+        label: "Block delete",
+        type: "checkbox",
+        help: "Skip a line that starts with /. When off, the line runs as if the / were not there.",
+      },
+    ],
+  },
 ]
 
 export function configFields(sections: MachineConfigSection[]): MachineConfigField[] {

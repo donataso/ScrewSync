@@ -114,9 +114,15 @@ Values are read, assignments stored, the comment runs. Then: `F`,
 
 ## Lines
 
-- `/` at the start: the whole line is skipped, O-words and comments
-  included. After an `N` word it is an error. Block delete cannot be
-  turned off.
+- `/` at the start of a line in a program, routine or call: with the
+  `blockDelete` setting on, the whole line is skipped, O-words and comments
+  included. With it off, the line runs as if the `/` were not there. After
+  an `N` word it is an error in both cases. In MDI a `/` line is an error,
+  whatever the setting is.
+- A change of `blockDelete` parses the active program again at once. If
+  that gives an error, the setting applies, the program stays active, and
+  `start` is refused with the error. Routines and calls use the new value at
+  their next parse.
 - An `N` word is allowed only at the start of a line.
 - `%` as the first non-blank line starts the percent form. The next `%`
   line ends the file. Any other `%` line is an error.
@@ -224,7 +230,9 @@ As in LinuxCNC, with these points:
   parameter that cannot be read prints `######`.
 - Log module: `gcode`. Warnings: ignored codes, a program without a start
   unit. Errors: a refused upload, start, call or MDI line, and a job error.
-  Logging cannot be turned off. A dry run logs nothing.
+  With the `ngcLogging` setting off, the `PRINT`, `LOG` and `DEBUG` lines
+  and these warnings and errors are not logged. The `PRINT` push and the
+  error replies stay. A dry run logs nothing.
 
 ## Routines
 
@@ -300,6 +308,7 @@ extra and constant names, block delete, comments, log, MDI.
   nested calls are below the LinuxCNC limits. A program that does not fit
   is refused.
 - A duplicate `sub` name is refused. A `sub` inside a block is refused.
+- A `/` line in MDI is an error.
 - A computed label, `o[<expr>]` or `o#<n>`, is for `call` only.
 - A label belongs to one block of its sub, or of the main program.
 - `break` and `continue` need the label of an open `while` or `do`.

@@ -70,7 +70,8 @@ namespace
             j.raw("null");
         }
         j.raw(",\"id\":").strOrNull(a.savedId);
-        j.fmt(",\"version\":%u}", (unsigned)a.version);
+        j.fmt(",\"version\":%u,\"error\":", (unsigned)a.version).strOrNull(a.error);
+        j.fmt(",\"errorLine\":%u}", (unsigned)a.errorLine);
     }
 
     int replyResult(struct http_response_ctx *response, const GcodeStore::Result &r)

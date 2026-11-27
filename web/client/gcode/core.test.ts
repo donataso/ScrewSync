@@ -65,6 +65,21 @@ describe("tokenize", () => {
     expect(tokenize("(c) /G1 X5").error).toBe("malformed word")
   })
 
+  it("runs a line that starts with '/' as if the '/' were not there when block delete is off", () => {
+    expect(tokenize("/G1 X5", true, false)).toEqual({ error: null, words: [{ letter: "G", value: 1 }, { letter: "X", value: 5 }] })
+    expect(tokenize("  / N10 G1 X5", true, false).words).toHaveLength(2)
+    expect(tokenize("/", true, false)).toEqual({ error: null, words: [] })
+    expect(tokenize("//G1 X5", true, false).error).toBe("malformed word")
+    expect(tokenize("/G1 X[", true, false).error).toBe("malformed word")
+    expect(tokenize("/G1 (open", true, false).error).toBe("unclosed comment")
+    expect(tokenize("/%", true, false).error).toBe("malformed word")
+    for (const blockDelete of [true, false]) {
+      expect(tokenize("G1 /X5", true, blockDelete).error).toBe("malformed word")
+      expect(tokenize("N10 /G1 X5", true, blockDelete).error).toBe("malformed word")
+      expect(tokenize("(c) /G1 X5", true, blockDelete).error).toBe("malformed word")
+    }
+  })
+
   it("keeps the comment rules of the firmware", () => {
     expect(tokenize("G1 (a (b) c)").error).toBe("nested comment")
     expect(tokenize("G1 (a").error).toBe("unclosed comment")

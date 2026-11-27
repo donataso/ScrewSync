@@ -377,7 +377,7 @@ namespace
         CollectSink sink;
 
         uint32_t errorLine = 0;
-        const char *errorMsg = parse(text, len, ast, errorLine, false);
+        const char *errorMsg = parse(text, len, ast, errorLine, false, true);
         if (!errorMsg) {
             program.begin({dialect, &params, nullptr, nullptr, false}, ast, 0, 0);
         }

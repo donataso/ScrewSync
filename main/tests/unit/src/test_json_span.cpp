@@ -77,6 +77,8 @@ ZTEST(json_span, test_full_settings_round_trip)
     g_doc.settings = Settings::Conf{};
     g_doc.settings.x.invertDirection = true;
     g_doc.settings.x.invertHandwheel = true;
+    g_doc.settings.ngcLogging = false;
+    g_doc.settings.blockDelete = false;
     zassert_ok(json_obj_encode_buf(SETTINGS_DOC_DESCR, ARRAY_SIZE(SETTINGS_DOC_DESCR), &g_doc, g_buf, sizeof(g_buf)));
     char *start = nullptr;
     size_t len = 0;
@@ -89,6 +91,8 @@ ZTEST(json_span, test_full_settings_round_trip)
                                    sizeof(g_reencoded)));
     zassert_true(strstr(g_reencoded, "\"invertDirectionX\":true") != nullptr);
     zassert_true(strstr(g_reencoded, "\"invertHandwheelX\":true") != nullptr);
+    zassert_true(strstr(g_reencoded, "\"ngcLogging\":false") != nullptr);
+    zassert_true(strstr(g_reencoded, "\"blockDelete\":false") != nullptr);
 }
 
 ZTEST_SUITE(json_span, NULL, NULL, NULL, NULL, NULL);

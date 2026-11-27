@@ -68,8 +68,9 @@ namespace GcodeMeta
     // first error, and a program with a known zero count and no M7 or M9. A routine
     // (Gcode::ROUTINE_DIALECT) is only parsed. After success ast is the
     // program.
-    // unitScaleDu is the unit before G20/G21.
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, int32_t unitScaleDu = Gcode::DU_PER_MM);
+    // unitScaleDu is the unit before G20/G21. blockDelete as in Gcode::parse.
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, bool blockDelete,
+                                   int32_t unitScaleDu = Gcode::DU_PER_MM);
 
     // True if text carries the LatheCode generator's
     // "; Axes expected: Z+ points <left|right>, X+ points <up|down>"

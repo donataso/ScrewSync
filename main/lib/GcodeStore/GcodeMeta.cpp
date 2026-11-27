@@ -177,7 +177,7 @@ namespace GcodeMeta
         return allowEmpty || (out.dialectLen > 0 && out.nameLen > 0);
     }
 
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, int32_t unitScaleDu)
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, bool blockDelete, int32_t unitScaleDu)
     {
         ValidateResult r = {false, nullptr, 0, 0, false};
         if (len == 0) {
@@ -194,7 +194,7 @@ namespace GcodeMeta
             r.error = "axes mismatch: set AXES RIGHT DOWN in LatheCode and regenerate";
             return r;
         }
-        r.error = Gcode::parse(text, len, ast, r.line, dialect.endRequired());
+        r.error = Gcode::parse(text, len, ast, r.line, dialect.endRequired(), blockDelete);
         if (r.error) {
             return r;
         }

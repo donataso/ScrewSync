@@ -26,3 +26,5 @@
   confirmation.
 - Default pass count per entry in the thread library.
 - Stepper driver alarm input support.
+- Security: main firmware configuration and pendant OTA AP are
+  unprotected.

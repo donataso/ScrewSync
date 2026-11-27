@@ -22,6 +22,7 @@
 #include "GcodeParser.hpp"
 #include "Mode.hpp"
 #include "RunSettings.hpp"
+#include "Settings.hpp"
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -55,6 +56,7 @@ namespace
 
     uint8_t g_activeBuf[GcodeStore::PROGRAM_MAX] EXT_RAM_BSS;
     GcodeStore::ActiveInfo g_active;
+    bool g_parsedBlockDelete = true;
 
     // One parsed program runs, the other one is for the next check.
     constexpr size_t PROGRAM_ARENA = 1024 * 1024;
@@ -140,7 +142,15 @@ namespace
         copyStr(g_active.savedId, savedId ? savedId : "");
         g_active.steps = steps;
         g_active.stepsKnown = stepsKnown;
+        g_active.error = nullptr;
+        g_active.errorLine = 0;
+        g_parsedBlockDelete = Settings::g_active.blockDelete;
         g_active.version++;
+    }
+
+    int32_t startUnitScaleDu()
+    {
+        return RunSettings::units() == RunSettings::Units::Inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM;
     }
 
     const char *loadSaved(const char *id, GcodeStore::ProgramInfo &info)
@@ -169,8 +179,7 @@ namespace
             return fail("unknown dialect");
         }
         Gcode::Ast &ast = checkAst(isRoutine(dialectId) ? ROUTINE_ARENA : PROGRAM_ARENA);
-        bool inch = RunSettings::units() == RunSettings::Units::Inch;
-        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast, inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM);
+        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast, Settings::g_active.blockDelete, startUnitScaleDu());
         if (!v.ok) {
             return fail(v.error, v.line);
         }
@@ -403,7 +412,27 @@ namespace GcodeStore
     const Gcode::Ast *activeProgram()
     {
         Guard guard;
-        return g_active.present ? &g_programAst[g_activeAst] : nullptr;
+        return g_active.present && !g_active.error ? &g_programAst[g_activeAst] : nullptr;
+    }
+
+    void settingsChanged()
+    {
+        Guard guard;
+        if (!g_active.present || g_parsedBlockDelete == Settings::g_active.blockDelete) {
+            return;
+        }
+        g_parsedBlockDelete = Settings::g_active.blockDelete;
+        Gcode::Ast &ast = checkAst(PROGRAM_ARENA);
+        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram((const char *)g_activeBuf, g_active.size, *Gcode::find(g_active.dialect), ast,
+                                                                 g_parsedBlockDelete, startUnitScaleDu());
+        g_active.error = v.ok ? nullptr : v.error;
+        g_active.errorLine = v.ok ? 0 : v.line;
+        g_active.steps = v.ok ? v.steps : 0;
+        g_active.stepsKnown = v.ok && v.stepsKnown;
+        if (v.ok) {
+            g_activeAst ^= 1;
+        }
+        g_active.version++;
     }
 
     const Gcode::Ast *routine(const char *label, const char *&error)
@@ -442,7 +471,7 @@ namespace GcodeStore
         RoutineSlot &slot = g_slots[g_slotCount];
         slot.ast.init(g_routineMem[g_slotCount], ROUTINE_ARENA);
         uint32_t line;
-        error = Gcode::parse(text, len, slot.ast, line, false);
+        error = Gcode::parse(text, len, slot.ast, line, false, Settings::g_active.blockDelete);
         if (error) {
             return nullptr;
         }

@@ -30,7 +30,7 @@ namespace
         static uint8_t mem[64 * 1024];
         static Gcode::Ast ast;
         ast.init(mem, sizeof(mem));
-        return validateProgram(text, len, dialect, ast);
+        return validateProgram(text, len, dialect, ast, true);
     }
 }
 

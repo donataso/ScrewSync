@@ -90,7 +90,7 @@ namespace
                 if (!strcmp(texts_[i].label, label)) {
                     asts_[i].init(mem_[i], sizeof(mem_[i]));
                     uint32_t line;
-                    zassert_is_null(parse(texts_[i].text, texts_[i].len, asts_[i], line, false), "line %u", line);
+                    zassert_is_null(parse(texts_[i].text, texts_[i].len, asts_[i], line, false, true), "line %u", line);
                     asts_[i].setName(label);
                     return &asts_[i];
                 }
@@ -139,22 +139,23 @@ namespace
         return GcodeTest::evalText(text, ctx, g_values);
     }
 
-    Ast &parsed(const char *text, const char *&error, uint32_t &line, bool endRequired = false)
+    Ast &parsed(const char *text, const char *&error, uint32_t &line, bool endRequired = false, bool blockDelete = true)
     {
         static uint8_t mem[256 * 1024];
         static Ast ast;
         ast.init(mem, sizeof(mem));
-        error = parse(text, strlen(text), ast, line, endRequired);
+        error = parse(text, strlen(text), ast, line, endRequired, blockDelete);
         return ast;
     }
 
     // Runs to the end; probe steps trip at their target.
-    const char *run(const char *text, Collect &sink, Source *source = nullptr, RoutineSource *routines = nullptr, bool endRequired = false)
+    const char *run(const char *text, Collect &sink, Source *source = nullptr, RoutineSource *routines = nullptr, bool endRequired = false,
+                    bool blockDelete = true)
     {
         static Program program;
         const char *error;
         uint32_t line;
-        Ast &ast = parsed(text, error, line, endRequired);
+        Ast &ast = parsed(text, error, line, endRequired, blockDelete);
         if (error) {
             return error;
         }
@@ -176,10 +177,10 @@ namespace
         }
     }
 
-    const char *parseError(const char *text, uint32_t &line, bool endRequired = false)
+    const char *parseError(const char *text, uint32_t &line, bool endRequired = false, bool blockDelete = true)
     {
         const char *error;
-        parsed(text, error, line, endRequired);
+        parsed(text, error, line, endRequired, blockDelete);
         return error;
     }
 
@@ -408,23 +409,23 @@ ZTEST(gcode_ngc, test_validate_counts)
     static uint8_t mem[4096];
     static Ast ast;
     ast.init(mem, sizeof(mem));
-    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(loop, strlen(loop), dialect, ast);
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(loop, strlen(loop), dialect, ast, true);
     zassert_true(r.ok);
     zassert_true(r.stepsKnown);
     zassert_equal(r.steps, 6);
 
     const char *probe = "G0 X1\nG38.2 Z-1 F10\nG0 X#5061\nM2\n";
-    r = GcodeMeta::validateProgram(probe, strlen(probe), dialect, ast);
+    r = GcodeMeta::validateProgram(probe, strlen(probe), dialect, ast, true);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 
     const char *call = "G0 X1\no<elsewhere> call\nM2\n";
-    r = GcodeMeta::validateProgram(call, strlen(call), dialect, ast);
+    r = GcodeMeta::validateProgram(call, strlen(call), dialect, ast, true);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 
     const char *routine = "o<r> sub\nG0 X1\no<r> endsub\n";
-    r = GcodeMeta::validateProgram(routine, strlen(routine), *find(ROUTINE_DIALECT), ast);
+    r = GcodeMeta::validateProgram(routine, strlen(routine), *find(ROUTINE_DIALECT), ast, true);
     zassert_true(r.ok);
     zassert_false(r.stepsKnown);
 }
@@ -744,10 +745,10 @@ ZTEST(gcode_ngc, test_arena_full)
     ast.init(mem, sizeof(mem));
     const char *text = "G1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\nG1 X10.123 Z-12.456 F100\n";
     uint32_t line = 0;
-    zassert_str_equal(parse(text, strlen(text), ast, line, false), "program too complex");
+    zassert_str_equal(parse(text, strlen(text), ast, line, false, true), "program too complex");
     zassert_equal(line, 2);
     ast.init(mem, sizeof(mem));
-    zassert_is_null(parse(text, 25, ast, line, false));
+    zassert_is_null(parse(text, 25, ast, line, false, true));
 }
 
 ZTEST(gcode_ngc, test_loop_body_runs_from_the_parsed_program)
@@ -1390,12 +1391,12 @@ ZTEST(gcode_ngc, test_validation_needs_an_end_for_linuxcnc_programs)
     static uint8_t mem[4096];
     static Ast ast;
     ast.init(mem, sizeof(mem));
-    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("linuxcnc"), ast);
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("linuxcnc"), ast, true);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "program end missing");
-    r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("lathecode"), ast);
+    r = GcodeMeta::validateProgram("G0 X1\n", 6, *find("lathecode"), ast, true);
     zassert_true(r.ok);
-    r = GcodeMeta::validateProgram("G0 X1\nM2\n", 9, *find("linuxcnc"), ast);
+    r = GcodeMeta::validateProgram("G0 X1\nM2\n", 9, *find("linuxcnc"), ast, true);
     zassert_true(r.ok);
 }
 
@@ -1412,7 +1413,7 @@ ZTEST(gcode_ngc, test_undefined_names_in_returns_read_as_zero_when_passing)
     ast.init(mem, sizeof(mem));
     static char withEnd[256];
     snprintf(withEnd, sizeof(withEnd), "%sM2\n", text);
-    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(withEnd, strlen(withEnd), *find("linuxcnc"), ast);
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(withEnd, strlen(withEnd), *find("linuxcnc"), ast, true);
     zassert_true(r.ok);
     zassert_true(r.stepsKnown);
     zassert_equal(r.steps, 2);
@@ -2121,6 +2122,77 @@ ZTEST(gcode_ngc, test_block_delete_after_the_end)
     zassert_is_null(parseError("M2\n/o<s> sub\n/(open\n", line, true));
 }
 
+ZTEST(gcode_ngc, test_block_delete_off_runs_the_line_without_the_slash)
+{
+    Collect sink;
+    zassert_is_null(run("#1 = 1\n/#1 = 9\n  /  #2 = 8\n\t/G0 X1\n/n10 G0 X2\n", sink, nullptr, nullptr, false, false));
+    zassert_equal(sink.count, 2);
+    zassert_equal(sink.steps[0].xDu, mm(1));
+    zassert_equal(sink.steps[1].xDu, mm(2));
+    double v;
+    bool known;
+    zassert_is_null(g_params.numbered(1, v, known));
+    zassert_within(v, 9.0, 1e-9);
+    zassert_str_equal(run("//G0 X1\n", sink, nullptr, nullptr, false, false), "malformed word");
+    uint32_t line;
+    zassert_not_null(parseError("/G0 X[\n", line, false, false));
+    zassert_str_equal(parseError("/(msg, open\n", line, false, false), "unclosed comment");
+    zassert_is_null(parseError("/\n/ (c)\n", line, false, false));
+}
+
+ZTEST(gcode_ngc, test_block_delete_off_after_n_word_is_an_error)
+{
+    uint32_t line;
+    for (bool blockDelete : {true, false}) {
+        zassert_not_null(parseError("N10 /G0 X1\n", line, false, blockDelete));
+        zassert_not_null(parseError("G0 /X1\n", line, false, blockDelete));
+        zassert_not_null(parseError("(c) /G0 X1\n", line, false, blockDelete));
+    }
+    zassert_is_null(parseError("/N10 G0 X1\n", line, false, false));
+}
+
+ZTEST(gcode_ngc, test_block_delete_off_reads_o_word_lines)
+{
+    uint32_t line;
+    zassert_str_equal(parseError("o1 if [0]\n/o1 endif\n", line, false, true), "O-word not closed");
+    zassert_is_null(parseError("o1 if [0]\n/o1 endif\n", line, false, false));
+    zassert_is_null(parseError("/o1 if [1]\nG0 X1\n", line, false, true));
+    zassert_str_equal(parseError("/o1 if [1]\nG0 X1\n", line, false, false), "O-word not closed");
+    Collect sink;
+    zassert_is_null(run("/o<s> sub\nG0 X1\n/o<s> endsub\no<s> call\n", sink, nullptr, nullptr, false, false));
+    zassert_equal(sink.count, 1);
+    zassert_is_null(run("M2\n/o<s> sub\n/G0 X1\n/o<s> endsub\n", sink, nullptr, nullptr, true, false));
+    zassert_str_equal(parseError("M2\n/o<s> sub\n/(open\n", line, true, false), "unclosed comment");
+}
+
+ZTEST(gcode_ngc, test_block_delete_off_ends_the_program_with_a_slash_m2)
+{
+    uint32_t line;
+    zassert_is_null(parseError("G0 X1\n/M2\n", line, true, false));
+    zassert_str_equal(parseError("G0 X1\n/M2\n", line, true, true), "program end missing");
+    zassert_not_null(parseError("G0 X1\n/%\n", line, true, false));
+}
+
+ZTEST(gcode_ngc, test_validation_follows_block_delete)
+{
+    static uint8_t mem[4096];
+    static Ast ast;
+    ast.init(mem, sizeof(mem));
+    const char *text = "G0 X1\n/G0 X2\nM2\n";
+    GcodeMeta::ValidateResult r = GcodeMeta::validateProgram(text, strlen(text), *find("linuxcnc"), ast, true);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 1);
+    r = GcodeMeta::validateProgram(text, strlen(text), *find("linuxcnc"), ast, false);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 2);
+    const char *bad = "G0 X1\n/G0 X[\nM2\n";
+    r = GcodeMeta::validateProgram(bad, strlen(bad), *find("linuxcnc"), ast, true);
+    zassert_true(r.ok);
+    r = GcodeMeta::validateProgram(bad, strlen(bad), *find("linuxcnc"), ast, false);
+    zassert_false(r.ok);
+    zassert_equal(r.line, 2);
+}
+
 ZTEST(gcode_ngc, test_last_comment_counts)
 {
     Context ctx{&g_params, nullptr, DU_PER_MM};
@@ -2356,7 +2428,7 @@ ZTEST(gcode_ngc, test_nothing_is_logged_in_a_dry_run)
 ZTEST(gcode_ngc, test_n_word_only_at_the_start_as_unsigned_integer)
 {
     Context ctx{&g_params, nullptr, DU_PER_MM};
-    for (const char *text : {"N10 G0 X1", "n0 G0 X1", "N10.5 G0 X1", "/N10 G0 X1", "N10 (c) G0 X1", "N10"}) {
+    for (const char *text : {"N10 G0 X1", "n0 G0 X1", "N10.5 G0 X1", "N10 (c) G0 X1", "N10"}) {
         zassert_is_null(GcodeTest::evalText(text, ctx, g_values), "%s", text);
     }
     zassert_is_null(GcodeTest::evalText("N10 G0 X1", ctx, g_values));

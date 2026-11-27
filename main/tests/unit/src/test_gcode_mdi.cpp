@@ -185,12 +185,15 @@ ZTEST(gcode_mdi, test_comment_kinds)
     zassert_equal(printed.count, 2);
 }
 
-ZTEST(gcode_mdi, test_block_delete_line_does_nothing)
+ZTEST(gcode_mdi, test_block_delete_line_is_refused)
 {
     Printed printed;
     Mdi mdi = session(&printed);
     Collect sink;
-    zassert_is_null(mdi.line("/G0 Z1 (PRINT, a)", false, 4, sink));
+    for (const char *text : {"/G0 Z1 (PRINT, a)", "  /G0 Z1", "/", "/(c)", "N10 /G0 Z2"}) {
+        zassert_not_null(mdi.line(text, false, 4, sink), "%s", text);
+    }
+    zassert_str_equal(mdi.line("/G0 Z1", false, 4, sink), "block delete not in MDI");
     zassert_equal(sink.count, 0);
     zassert_equal(printed.count, 0);
     zassert_equal(mdi.zDu(), 0);
