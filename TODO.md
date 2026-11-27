@@ -28,3 +28,11 @@
 - Stepper driver alarm input support.
 - Security: main firmware configuration and pendant OTA AP are
   unprotected.
+- NGC. Never more lenient than LinuxCNC (branch 2.9, `src/emc/rs274ngc`);
+  stricter is allowed, case by case.
+  - G92: uses `#5210`–`#5219`. The parameters exist.
+  - G28/G30: use `#5161`–`#5169` and `#5181`–`#5189`. The parameters exist.
+  - G2/G3: refuse them while G17 is selected.
+  - G4, G7, G76, G95.
+  - Spindle speed and spindle-at-speed: M3–M5, S, G96, G97. Until then
+    `_rpm` and `_spindle_on` are 0, and `_spindle_at_speed` is 1.
