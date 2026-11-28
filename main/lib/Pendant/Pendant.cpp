@@ -89,6 +89,7 @@ namespace
     PendantLayers::Router g_layers;
     bool g_layer2 = false;
     atomic_t g_mapChanged = ATOMIC_INIT(0);
+    atomic_t g_enterOta = ATOMIC_INIT(0);
     RapidDial::Dial g_rapid;
     // At boot, as the active pin map.
     uint8_t g_disabledFeatures = 0;
@@ -360,6 +361,10 @@ namespace
             if (g_session.known() && atomic_clear(&g_mapChanged)) {
                 applyMap();
             }
+            if (atomic_clear(&g_enterOta) && g_session.known()) {
+                LOG_INF("pendant sent to firmware update");
+                write(wire, PendantLink::encodeEnterOta(wire, sizeof(wire)));
+            }
             if (g_session.whoAreYouDue(nowMs)) {
                 write(wire, PendantLink::encodeWhoAreYou(wire, sizeof(wire)));
             }
@@ -420,6 +425,18 @@ namespace Pendant
         g_blinkLed = led;
         g_blinkUntilMs = k_uptime_get() + BLINK_MS;
         k_spin_unlock(&g_blinkLock, key);
+        return nullptr;
+    }
+
+    const char *enterOta()
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        bool connected = g_connected.connected;
+        k_mutex_unlock(&g_storeLock);
+        if (!connected) {
+            return "no pendant connected";
+        }
+        atomic_set(&g_enterOta, 1);
         return nullptr;
     }
 

@@ -42,6 +42,7 @@ namespace PendantLink
         Hello = 2,     // pendant -> machine
         Inputs = 3,    // pendant -> machine, also the heartbeat
         Outputs = 4,   // machine -> pendant
+        EnterOta = 5,  // machine -> pendant
     };
 
     enum class Channel : uint8_t
@@ -94,10 +95,12 @@ namespace PendantLink
     size_t encodeHello(const Hello &hello, uint8_t *out, size_t outMax);
     size_t encodeInputs(const Layout &layout, const Inputs &inputs, uint8_t *out, size_t outMax);
     size_t encodeOutputs(const Layout &layout, const Outputs &outputs, uint8_t *out, size_t outMax);
+    size_t encodeEnterOta(uint8_t *out, size_t outMax);
 
     bool decodeHello(const uint8_t *payload, size_t len, Hello &hello);
     bool decodeInputs(const Layout &layout, const uint8_t *payload, size_t len, Inputs &inputs);
     bool decodeOutputs(const Layout &layout, const uint8_t *payload, size_t len, Outputs &outputs);
+    bool decodeEnterOta(const uint8_t *payload, size_t len);
 
     int16_t encoderDelta(uint16_t now, uint16_t last);
     uint8_t buttonEdges(uint8_t now, uint8_t last);

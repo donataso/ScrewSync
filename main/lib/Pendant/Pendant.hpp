@@ -49,6 +49,8 @@ namespace Pendant
     Live live();
     // Blinks one LED (0-based) for a short time; nullptr, or the refusal.
     const char *blink(size_t led);
+    // Sends the connected pendant into its firmware update mode; nullptr, or the refusal.
+    const char *enterOta();
     // Called from the link thread when live() changes.
     void onLiveChange(void (*callback)());
 

@@ -143,6 +143,23 @@ ZTEST(pendant_link, test_outputs_round_trip)
     zassert_mem_equal(got.rgb, outputs.rgb, 6);
 }
 
+ZTEST(pendant_link, test_enter_ota_round_trip)
+{
+    uint8_t wire[MAX_WIRE];
+    size_t n = encodeEnterOta(wire, sizeof(wire));
+    zassert_true(n > 0);
+    FrameParser parser;
+    zassert_equal(feedAll(parser, wire, n), Event::Frame);
+    zassert_equal(parser.msg, Msg::EnterOta);
+    zassert_true(decodeEnterOta(parser.payload, parser.payloadLen));
+}
+
+ZTEST(pendant_link, test_enter_ota_rejects_payload)
+{
+    const uint8_t payload[] = {1};
+    zassert_false(decodeEnterOta(payload, sizeof(payload)));
+}
+
 ZTEST(pendant_link, test_garbage_before_frame)
 {
     uint8_t wire[MAX_WIRE];

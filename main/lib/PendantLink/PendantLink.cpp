@@ -237,6 +237,11 @@ namespace PendantLink
         return finish(Msg::Outputs, payload, layout.outputBytes(), out, outMax);
     }
 
+    size_t encodeEnterOta(uint8_t *out, size_t outMax)
+    {
+        return finish(Msg::EnterOta, nullptr, 0, out, outMax);
+    }
+
     bool decodeHello(const uint8_t *payload, size_t len, Hello &hello)
     {
         if (len < HELLO_HEADER) {
@@ -284,6 +289,11 @@ namespace PendantLink
             memcpy(outputs.rgb[i], payload + ledBytes + 3 * i, 3);
         }
         return true;
+    }
+
+    bool decodeEnterOta(const uint8_t *, size_t len)
+    {
+        return len == 0;
     }
 
     int16_t encoderDelta(uint16_t now, uint16_t last)

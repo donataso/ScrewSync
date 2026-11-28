@@ -17,7 +17,7 @@ pendant-flash:
 pendant-tidy:
 	@test -d $(PENDANT_BUILD)/pendant || (echo "pendant is not built" && exit 1)
 	python3 scripts/gen_tidy_db.py $(PENDANT_BUILD)/pendant $(TIDY_DB)/pendant/compile_commands.json
-	$(call tidy_run,$(TIDY_DB)/pendant)
+	$(call tidy_run,$(TIDY_DB)/pendant,--config-file=$(PENDANT_APP)/.clang-tidy)
 
 pendant-lint: pendant-tidy
 	clang-format --dry-run --Werror $(PENDANT_SOURCES)

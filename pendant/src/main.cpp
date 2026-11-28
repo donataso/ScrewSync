@@ -17,6 +17,8 @@
  */
 #include "Io.hpp"
 #include "LinkUart.hpp"
+#include "Ota.hpp"
+#include "OtaMode.hpp"
 #include "PendantLink.hpp"
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -28,6 +30,10 @@ namespace
 {
     constexpr uint16_t TYPE_ID = 1;
     constexpr int32_t TICK_MS = 5;
+    constexpr int64_t SELF_TEST_PERIOD_MS = 100;
+    // The same tag and value as --custom-tlv in prj.conf.
+    constexpr uint16_t PRODUCT_TLV_TYPE = 0xa0;
+    constexpr const char *PRODUCT = "screwsync-pendant";
     constexpr int64_t HEARTBEAT_MS = 50;
     // Longer than the machine's output heartbeat.
     constexpr int64_t MACHINE_TIMEOUT_MS = 1000;
@@ -36,6 +42,7 @@ namespace
     PendantLink::Inputs g_inputs;
     PendantLink::Inputs g_sent;
     bool g_connected = false;
+    bool g_enterOta = false;
     int64_t g_lastMachineMs = 0;
     int64_t g_lastSentMs = 0;
 
@@ -85,6 +92,11 @@ namespace
             }
             break;
         }
+        case PendantLink::Msg::EnterOta:
+            if (g_connected && PendantLink::decodeEnterOta(g_parser.payload, g_parser.payloadLen)) {
+                g_enterOta = true;
+            }
+            break;
         default:
             break;
         }
@@ -111,11 +123,22 @@ int main(void)
     if (!Io::begin() || !LinkUart::begin()) {
         return 0;
     }
+    Ota::requireTlv(PRODUCT_TLV_TYPE, PRODUCT);
+    Ota::begin();
     LOG_INF("pendant started");
+    int64_t lastSelfTestMs = 0;
     while (true) {
         int64_t nowMs = k_uptime_get();
         Io::sample(g_inputs);
         receive(nowMs);
+        if (g_enterOta) {
+            Io::ledsOff();
+            OtaMode::run();
+        }
+        if (nowMs - lastSelfTestMs >= SELF_TEST_PERIOD_MS) {
+            lastSelfTestMs = nowMs;
+            Ota::selfTestTick((uint32_t)nowMs);
+        }
         if (g_connected) {
             if (nowMs - g_lastMachineMs > MACHINE_TIMEOUT_MS) {
                 LOG_INF("machine lost");

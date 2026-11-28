@@ -18,6 +18,7 @@
 #include "WebUi.hpp"
 #include <zephyr/kernel.h>
 #include <zephyr/net/http/server.h>
+#include "Machine.hpp"
 #include "Ota.hpp"
 #include "StaticAssets.hpp"
 #include "WebRoutes.hpp"
@@ -58,6 +59,7 @@ namespace WebUi
 {
     void begin()
     {
+        Ota::setFlashingHook(Machine::setFlashing);
         Ota::begin();
         WsCommand::begin();
         http_server_start();

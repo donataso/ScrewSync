@@ -180,9 +180,15 @@ namespace Command::Detail
     void pendant(const char *args, char *out, size_t outMax)
     {
         const char *a = skipSpaces(args);
+        if (!strcmp(a, "ota")) {
+            if (!refuseUnlessIdle(out, outMax)) {
+                reply(out, outMax, Pendant::enterOta(), "%s", "ok pendant ota");
+            }
+            return;
+        }
         long led = 0;
         if (strncmp(a, "blink ", 6) != 0 || !parseLong(a + 6, led) || led < 1) {
-            snprintf(out, outMax, "err pendant blink <led 1..n>");
+            snprintf(out, outMax, "err pendant blink <led 1..n> | ota");
             return;
         }
         reply(out, outMax, Pendant::blink((size_t)(led - 1)), "ok pendant blink %s", a + 6);

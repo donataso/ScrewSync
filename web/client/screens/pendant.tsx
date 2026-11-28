@@ -177,6 +177,23 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
     }
   }
 
+  async function enterOta() {
+    if (
+      !window.confirm(
+        "Put the pendant into firmware update mode?\n\n" +
+          "It stops working on the machine and opens the WiFi network ScrewSync-Pendant (no password). " +
+          "Join it and open http://192.168.4.1 to upload the signed pendant image.\n\n" +
+          "Push any pendant button to leave without updating.",
+      )
+    ) {
+      return
+    }
+    const r = await sendCommand("pendant ota")
+    if (r.status !== "ok") {
+      toast.push(`Not started: ${r.status === "denied" ? r.msg : "no reply"}`, "bad")
+    }
+  }
+
   function clear() {
     if (map) {
       setMap({
@@ -281,6 +298,11 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
               </div>
             </Panel>
           )}
+          <Panel title="Firmware">
+            <Button disabled={!canConfigure} onClick={enterOta}>
+              Update pendant firmware
+            </Button>
+          </Panel>
         </>
       )}
       {others.length > 0 && (

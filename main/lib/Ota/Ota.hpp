@@ -27,7 +27,13 @@
 // operation, otherwise MCUboot itself reverts to the previous slot.
 namespace Ota
 {
+    // Called with true before the first chunk (false refuses the upload), with false when it ends.
+    void setFlashingHook(bool (*hook)(bool flashing));
+
     void begin(); // call once at startup, before selfTestTick()
+
+    // finish() refuses an image without this protected TLV (imgtool --custom-tlv).
+    void requireTlv(uint16_t type, const char *value);
 
     // Streams one chunk into the inactive slot; false aborts the upload.
     bool writeChunk(const uint8_t *data, size_t len);
