@@ -31,6 +31,9 @@ namespace PendantMap
     // A base button target: the button holds layer 2 and runs nothing.
     constexpr PinMap::Fn LAYER2 = (PinMap::Fn)(PinMap::FN_COUNT + 1);
     constexpr const char *LAYER2_ID = "layer2";
+    // A pendant-only button target: the pendant enters OTA mode.
+    constexpr PinMap::Fn OTA = (PinMap::Fn)(PinMap::FN_COUNT + 2);
+    constexpr const char *OTA_ID = "pendantOta";
 
     enum class EncoderTarget : uint8_t
     {
@@ -101,7 +104,7 @@ namespace PendantMap
     bool removeFeatures(Store &store, uint8_t mask);
     // "" for NONE.
     const char *fnId(PinMap::Fn fn);
-    // As PinMap::findFn, and LAYER2_ID.
+    // As PinMap::findFn, and LAYER2_ID and OTA_ID.
     int findButtonFn(const char *id);
 
     // nullptr if the type has no entry.

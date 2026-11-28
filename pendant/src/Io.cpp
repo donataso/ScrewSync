@@ -32,8 +32,8 @@ namespace
 
     constexpr size_t WHEELS = 2;
     constexpr size_t ENCODERS = WHEELS + 1;
-    constexpr size_t BUTTONS = 3;
-    constexpr size_t LEDS = 2;
+    constexpr size_t BUTTONS = 4;
+    constexpr size_t LEDS = 1;
 
 #define USER_NODE DT_PATH(zephyr_user)
 
@@ -47,11 +47,11 @@ namespace
         GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, button_gpios, 0),
         GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, button_gpios, 1),
         GPIO_DT_SPEC_GET(USER_NODE, ec11_switch_gpios),
+        GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, button_gpios, 2),
     };
 
     const gpio_dt_spec LED_PINS[LEDS] = {
         GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, button_led_gpios, 0),
-        GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, button_led_gpios, 1),
     };
 
     const PendantLink::Layout LAYOUT = {

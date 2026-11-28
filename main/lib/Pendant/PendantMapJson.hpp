@@ -38,6 +38,7 @@ namespace PendantMapJson
         uint8_t encoders;
         uint8_t buttons;
         uint8_t leds;
+        bool ota;
     };
 
     int encode(const PendantMap::Store &store, const Connected &pendant, char *out, size_t outMax);

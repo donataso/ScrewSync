@@ -2,7 +2,7 @@
 
 Firmware for the pendant. The pendant connects to the main
 controller over a UART cable. It reads two handwheels, one EC11 encoder
-with a push switch and two buttons, and it drives two button LEDs.
+with a push switch and three buttons, and it drives the button LEDs.
 
 ## Board
 

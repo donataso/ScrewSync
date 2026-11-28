@@ -5,10 +5,12 @@ import { fetchPendant, fetchPinFunctions, savePendant, sendCommand } from "../ap
 import { SaveBar, useFooterBar } from "../footer-bar"
 import { disabledFeatures, parseMachineConfig } from "../machine-config"
 import {
+  buttonTargets,
   changedEncoders,
   connectedMap,
   ENCODER_TARGET_LABELS,
   LAYER2_ID,
+  PENDANT_BUTTON_TARGETS,
   targetOptions,
   withBaseButton,
   type PendantEncoderJson,
@@ -103,7 +105,8 @@ export function PendantScreen() {
   async function load() {
     const [doc, fns, config] = await Promise.all([fetchPendant(), fetchPinFunctions(), sendCommand("settings get")])
     const disabled = config.status === "ok" ? disabledFeatures(parseMachineConfig(config.data)) : []
-    setLoaded({ doc, fns: Object.fromEntries(fns.functions.map((f) => [f.id, { label: f.label, group: f.group }])), disabled })
+    const fnInfo = Object.fromEntries(fns.functions.map((f) => [f.id, { label: f.label, group: f.group }]))
+    setLoaded({ doc, fns: { ...fnInfo, ...PENDANT_BUTTON_TARGETS }, disabled })
     setVersion((v) => v + 1)
   }
 
@@ -258,7 +261,7 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                     <FnSelect
                       className={TARGET_WIDTH}
                       value={id}
-                      options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, id === LAYER2_ID ? "" : id)}
+                      options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, id === LAYER2_ID ? "" : id)}
                       fns={loaded.fns}
                       layerChoice
                       disabled={!editable}
@@ -268,7 +271,7 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                       <FnSelect
                         className={TARGET_WIDTH}
                         value={map.buttons2[i]}
-                        options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, map.buttons2[i])}
+                        options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, map.buttons2[i])}
                         fns={loaded.fns}
                         emptyLabel="Same as base"
                         disabled={!editable}
@@ -298,11 +301,13 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
               </div>
             </Panel>
           )}
-          <Panel title="Firmware">
-            <Button disabled={!canConfigure} onClick={enterOta}>
-              Update pendant firmware
-            </Button>
-          </Panel>
+          {loaded.doc.pendant.ota && (
+            <Panel title="Firmware">
+              <Button disabled={!canConfigure} onClick={enterOta}>
+                Update pendant firmware
+              </Button>
+            </Panel>
+          )}
         </>
       )}
       {others.length > 0 && (

@@ -181,7 +181,8 @@ namespace
         PendantMap::removeFeatures(g_map, g_disabledFeatures);
         g_connected = {true, g_session.typeId(), (uint8_t)layout.total(PendantLink::Channel::Encoder),
                        (uint8_t)layout.total(PendantLink::Channel::Button),
-                       (uint8_t)layout.total(PendantLink::Channel::Led)};
+                       (uint8_t)layout.total(PendantLink::Channel::Led),
+                       (g_session.capabilities() & PendantLink::CAP_OTA) != 0};
         k_mutex_unlock(&g_storeLock);
         PinMap::Fn fns[PendantLink::MAX_BUTTONS * PendantLayers::COUNT];
         for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
@@ -432,9 +433,13 @@ namespace Pendant
     {
         k_mutex_lock(&g_storeLock, K_FOREVER);
         bool connected = g_connected.connected;
+        bool ota = g_connected.ota;
         k_mutex_unlock(&g_storeLock);
         if (!connected) {
             return "no pendant connected";
+        }
+        if (!ota) {
+            return "pendant has no firmware update";
         }
         atomic_set(&g_enterOta, 1);
         return nullptr;

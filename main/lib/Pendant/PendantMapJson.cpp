@@ -56,6 +56,7 @@ namespace
         int32_t encoders;
         int32_t buttons;
         int32_t leds;
+        bool ota;
     };
 
     struct JTarget
@@ -99,6 +100,7 @@ namespace
         JSON_OBJ_DESCR_PRIM(JPendant, encoders, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_PRIM(JPendant, buttons, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_PRIM(JPendant, leds, JSON_TOK_NUMBER),
+        JSON_OBJ_DESCR_PRIM(JPendant, ota, JSON_TOK_TRUE),
     };
 
     const struct json_obj_descr TARGET_DESCR[] = {
@@ -248,7 +250,7 @@ namespace PendantMapJson
     int encode(const PendantMap::Store &store, const Connected &pendant, char *out, size_t outMax)
     {
         memset(&g_doc, 0, sizeof(g_doc));
-        g_doc.pendant = {pendant.connected, pendant.typeId, pendant.encoders, pendant.buttons, pendant.leds};
+        g_doc.pendant = {pendant.connected, pendant.typeId, pendant.encoders, pendant.buttons, pendant.leds, pendant.ota};
         for (const PendantMap::Entry &e : store.entries) {
             if (e.used) {
                 encodeType(e.map, g_doc.types[g_doc.typeCount++]);
@@ -268,6 +270,7 @@ namespace PendantMapJson
                 encodeTarget(PinMap::def(fn).id, PendantMap::featuresOf(fn), g_doc.ledTargets[g_doc.ledTargetCount++]);
             }
         }
+        encodeTarget(PendantMap::OTA_ID, 0, g_doc.buttonTargets[g_doc.buttonTargetCount++]);
         int rc = json_obj_encode_buf(DOC_DESCR, ARRAY_SIZE(DOC_DESCR), &g_doc, out, outMax);
         return rc == 0 ? (int)strlen(out) : -1;
     }

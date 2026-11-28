@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { changedEncoders, connectedMap, LAYER2_ID, targetOptions, withBaseButton, type PendantJson } from "./pendant"
+import { buttonTargets, changedEncoders, connectedMap, LAYER2_ID, targetOptions, withBaseButton, type PendantJson } from "./pendant"
 
 const doc = (connected: boolean): PendantJson => ({
-  pendant: { connected, typeId: 1, encoders: 3, buttons: 2, leds: 1 },
+  pendant: { connected, typeId: 1, encoders: 3, buttons: 2, leds: 1, ota: false },
   types: [
     { typeId: 1, encoders: [{ target: "zHandwheel", target2: "rapidEncoder", invert: true }], buttons: ["", "stop"], buttons2: ["home"], leds: [] },
     { typeId: 7, encoders: [], buttons: ["home"], buttons2: [], leds: [] },
@@ -62,5 +62,14 @@ describe("changedEncoders", () => {
     expect(changedEncoders([1, 2, 3], [1, 5, 2])).toEqual([1, 2])
     expect(changedEncoders(undefined, [1])).toEqual([])
     expect(changedEncoders([1], [1, 2])).toEqual([])
+  })
+})
+
+describe("buttonTargets", () => {
+  const targets = { ...doc(true), buttonTargets: [{ id: "stop" }, { id: "pendantOta" }] }
+
+  it("lists pendant OTA only for a pendant with OTA", () => {
+    expect(buttonTargets(targets).map((t) => t.id)).toEqual(["stop"])
+    expect(buttonTargets({ ...targets, pendant: { ...targets.pendant, ota: true } }).map((t) => t.id)).toEqual(["stop", "pendantOta"])
   })
 })

@@ -58,6 +58,7 @@ namespace
     {
         PendantLink::Hello hello;
         hello.typeId = TYPE_ID;
+        hello.capabilities = PendantLink::CAP_OTA;
         hello.layout = Io::layout();
         hello.inputs = g_inputs;
         uint8_t wire[PendantLink::MAX_WIRE];

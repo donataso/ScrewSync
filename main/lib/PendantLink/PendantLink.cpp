@@ -24,7 +24,7 @@ namespace PendantLink
     {
         constexpr uint16_t CRC_SEED = 0xFFFF;
         constexpr uint16_t CRC_POLY = 0x1021;
-        constexpr size_t HELLO_HEADER = 4; // version, typeId, groupCount
+        constexpr size_t HELLO_HEADER = 5; // version, typeId, capabilities, groupCount
 
         // CRC-16/CCITT-FALSE, here so the link has no Kconfig needs.
         uint16_t crc(const uint8_t *data, size_t len)
@@ -196,7 +196,8 @@ namespace PendantLink
         uint8_t payload[MAX_PAYLOAD];
         payload[0] = hello.version;
         putU16(payload + 1, hello.typeId);
-        payload[3] = hello.layout.groupCount;
+        payload[3] = hello.capabilities;
+        payload[4] = hello.layout.groupCount;
         size_t n = HELLO_HEADER;
         for (size_t i = 0; i < hello.layout.groupCount; i++) {
             payload[n++] = (uint8_t)hello.layout.groups[i].type;
@@ -249,7 +250,8 @@ namespace PendantLink
         }
         hello.version = payload[0];
         hello.typeId = getU16(payload + 1);
-        hello.layout.groupCount = payload[3];
+        hello.capabilities = payload[3];
+        hello.layout.groupCount = payload[4];
         if (hello.layout.groupCount > MAX_GROUPS || len < HELLO_HEADER + 2 * (size_t)hello.layout.groupCount) {
             return false;
         }

@@ -36,6 +36,9 @@ namespace PendantLink
     constexpr size_t MAX_FRAME = 1 + MAX_PAYLOAD + 2;
     constexpr size_t MAX_WIRE = MAX_FRAME + 2;
 
+    // Hello capability bits.
+    constexpr uint8_t CAP_OTA = 0x01;
+
     enum class Msg : uint8_t
     {
         WhoAreYou = 1, // machine -> pendant
@@ -80,6 +83,7 @@ namespace PendantLink
     {
         uint8_t version = VERSION;
         uint16_t typeId = 0;
+        uint8_t capabilities = 0;
         Layout layout;
         Inputs inputs; // baseline
     };

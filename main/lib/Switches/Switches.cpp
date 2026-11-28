@@ -201,6 +201,9 @@ namespace
 
     Target targetOf(Fn fn)
     {
+        if (fn == PendantMap::OTA) {
+            return {"pendant ota", nullptr, false, {}};
+        }
         if ((size_t)fn >= PinMap::FN_COUNT) {
             return {};
         }

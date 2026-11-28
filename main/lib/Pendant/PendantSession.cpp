@@ -32,6 +32,7 @@ namespace PendantSession
         isKnown = true;
         knownLayout = h.layout;
         knownTypeId = h.typeId;
+        knownCapabilities = h.capabilities;
         last = h.inputs;
         lastInputsMs = nowMs;
         outputsSent = false;

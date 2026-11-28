@@ -71,6 +71,11 @@ namespace PendantSession
             return knownTypeId;
         }
 
+        uint8_t capabilities() const
+        {
+            return knownCapabilities;
+        }
+
         // As of the last hello or inputs frame.
         const PendantLink::Inputs &lastInputs() const
         {
@@ -86,6 +91,7 @@ namespace PendantSession
         bool isKnown = false;
         PendantLink::Layout knownLayout;
         uint16_t knownTypeId = 0;
+        uint8_t knownCapabilities = 0;
         PendantLink::Inputs last;
         int64_t lastInputsMs = 0;
         bool whoAreYouSent = false;

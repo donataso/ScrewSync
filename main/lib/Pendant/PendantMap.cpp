@@ -21,7 +21,7 @@
 
 using PinMap::Fn;
 
-static_assert(PinMap::FN_COUNT + 1 <= UINT8_MAX, "LAYER2 fits Fn");
+static_assert(PinMap::FN_COUNT + 2 <= UINT8_MAX, "LAYER2 and OTA fit Fn");
 
 namespace
 {
@@ -201,6 +201,9 @@ namespace PendantMap
 
     bool buttonAllowed(Fn fn)
     {
+        if (fn == OTA) {
+            return true;
+        }
         if ((size_t)fn >= PinMap::FN_COUNT) {
             return false;
         }
@@ -266,12 +269,18 @@ namespace PendantMap
         if (fn == LAYER2) {
             return LAYER2_ID;
         }
+        if (fn == OTA) {
+            return OTA_ID;
+        }
         return (size_t)fn < PinMap::FN_COUNT ? PinMap::def(fn).id : "";
     }
 
     int findButtonFn(const char *id)
     {
-        return id && !strcmp(id, LAYER2_ID) ? (int)LAYER2 : PinMap::findFn(id);
+        if (id && !strcmp(id, LAYER2_ID)) {
+            return (int)LAYER2;
+        }
+        return id && !strcmp(id, OTA_ID) ? (int)OTA : PinMap::findFn(id);
     }
 
     const TypeMap *find(const Store &store, uint16_t typeId)

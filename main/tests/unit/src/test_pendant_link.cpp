@@ -66,6 +66,7 @@ ZTEST(pendant_link, test_hello_round_trip)
 {
     Hello hello;
     hello.typeId = 0x1234;
+    hello.capabilities = CAP_OTA;
     hello.layout = pocLayout();
     hello.inputs.encoders[0] = 0;
     hello.inputs.encoders[1] = 0xFF00;
@@ -84,6 +85,7 @@ ZTEST(pendant_link, test_hello_round_trip)
     zassert_true(decodeHello(parser.payload, parser.payloadLen, got));
     zassert_equal(got.version, VERSION);
     zassert_equal(got.typeId, 0x1234);
+    zassert_equal(got.capabilities, CAP_OTA);
     zassert_equal(got.layout.groupCount, 3);
     zassert_equal(got.layout.total(Channel::Encoder), 3);
     zassert_equal(got.layout.total(Channel::Button), 3);

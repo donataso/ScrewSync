@@ -23,9 +23,14 @@ export interface PendantTypeJson {
 /** A base button target: holds layer 2 while pushed. */
 export const LAYER2_ID = "layer2"
 
+/** Pendant-only button targets, not in the pin map functions. */
+export const PENDANT_BUTTON_TARGETS: Record<string, { label: string; group: string }> = {
+  pendantOta: { label: "Pendant OTA", group: "Pendant" },
+}
+
 /** GET /pendant. */
 export interface PendantJson {
-  pendant: { connected: boolean; typeId: number; encoders: number; buttons: number; leds: number }
+  pendant: { connected: boolean; typeId: number; encoders: number; buttons: number; leds: number; ota: boolean }
   types: PendantTypeJson[]
   encoderTargets: PendantTargetJson[]
   buttonTargets: PendantTargetJson[]
@@ -58,6 +63,11 @@ export function connectedMap(doc: PendantJson): PendantTypeJson | null {
     buttons2: Array.from({ length: p.buttons }, (_, i) => stored?.buttons2?.[i] ?? ""),
     leds: Array.from({ length: p.leds }, (_, i) => stored?.leds[i] ?? ""),
   }
+}
+
+/** Button targets the connected pendant supports. */
+export function buttonTargets(doc: PendantJson): PendantTargetJson[] {
+  return doc.buttonTargets.filter((t) => t.id !== "pendantOta" || doc.pendant.ota)
 }
 
 /** Sets a button's base target; a layer button has no layer 2 target. */

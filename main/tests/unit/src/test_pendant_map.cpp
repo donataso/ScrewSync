@@ -201,6 +201,13 @@ ZTEST(pendant_map, test_json_backup_round_trip)
     zassert_not_null(PendantMapJson::decodeBackup(g_json, strlen(g_json), back, g_err, sizeof(g_err)));
 }
 
+ZTEST(pendant_map, test_ota_target_id)
+{
+    zassert_str_equal(fnId(OTA), OTA_ID);
+    zassert_equal(findButtonFn(OTA_ID), (int)OTA);
+    zassert_equal(findButtonFn(LAYER2_ID), (int)LAYER2);
+}
+
 ZTEST(pendant_map, test_allowed_targets)
 {
     zassert_true(buttonAllowed(Fn::Stop));
@@ -212,6 +219,10 @@ ZTEST(pendant_map, test_allowed_targets)
     zassert_false(buttonAllowed(Fn::ZHome));
     zassert_false(buttonAllowed(Fn::JogStepEncoder));
     zassert_false(buttonAllowed(NONE));
+    zassert_true(buttonAllowed(OTA));
+    zassert_true(baseButtonAllowed(OTA));
+    zassert_false(buttonAllowed(LAYER2));
+    zassert_false(ledAllowed(OTA));
     zassert_true(ledAllowed(Fn::EstopOut));
     zassert_false(ledAllowed(Fn::Mist));
     zassert_equal(handwheelFn(EncoderTarget::JogStep), Fn::JogStepEncoder);
@@ -304,10 +315,11 @@ ZTEST(pendant_map, test_json_encode_round_trip)
     a.buttons[2] = Fn::Mist;
     a.leds[1] = Fn::EstopOut;
     put(store, a);
-    PendantMapJson::Connected pendant = {true, 9, 3, 2, 2};
+    PendantMapJson::Connected pendant = {true, 9, 3, 2, 2, true};
     int len = PendantMapJson::encode(store, pendant, g_json, sizeof(g_json));
     zassert_true(len > 0);
-    zassert_not_null(strstr(g_json, "\"pendant\":{\"connected\":true,\"typeId\":9,\"encoders\":3,\"buttons\":2,\"leds\":2}"));
+    zassert_not_null(strstr(g_json, "\"pendant\":{\"connected\":true,\"typeId\":9,\"encoders\":3,\"buttons\":2,\"leds\":2,\"ota\":true}"));
+    zassert_not_null(strstr(g_json, "{\"id\":\"pendantOta\",\"features\":[]}"));
     zassert_not_null(strstr(g_json, "\"buttons\":[\"\",\"\",\"mist\"]"));
     zassert_not_null(strstr(g_json, "\"rapidEncoder\""));
     zassert_not_null(strstr(g_json, "\"ledTargets\":[{\"id\":\"runningOut\",\"features\":[]},"
