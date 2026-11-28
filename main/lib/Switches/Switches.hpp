@@ -29,18 +29,27 @@
 // override encoders.
 namespace Switches
 {
-    constexpr size_t MAX_PENDANT_BUTTONS = 32;
+    // A pendant button has a switch per layer.
+    constexpr size_t MAX_PENDANT_SWITCHES = 64;
 
     // Call after Pins::begin() and the modules that the commands use.
     void begin();
 
-    // Pendant button i runs fns[i] (PinMap::Fn::Count: nothing). A held button is released first.
-    void mapPendantButtons(const PinMap::Fn *fns, size_t count);
-    // Edges since the last post, and the level after them.
-    void postPendantButton(size_t i, uint8_t edges, bool held);
+    // Pendant switch i runs fns[i] (PinMap::Fn::Count: nothing). A held switch is released first.
+    void mapPendantSwitches(const PinMap::Fn *fns, size_t count);
+    struct PendantPost
+    {
+        size_t i;
+        // Edges since the last post, and the level after them.
+        uint8_t edges;
+        bool held;
+    };
+    // One frame's posts, taken by the switch thread together.
+    void postPendantSwitches(const PendantPost *posts, size_t count);
+    void postPendantSwitch(size_t i, uint8_t edges, bool held);
     // A new baseline: the level changes with no action.
-    void baselinePendantButton(size_t i, bool held);
-    void releasePendantButtons();
+    void baselinePendantSwitch(size_t i, bool held);
+    void releasePendantSwitches();
 
     // The pendant feeds these dials; they run from now on.
     void enableDials(bool jogStep, bool feedOverride);

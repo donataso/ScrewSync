@@ -5,6 +5,8 @@ export interface PendantTargetJson {
 
 export interface PendantEncoderJson {
   target: string
+  /** "" = the base target. */
+  target2: string
   invert: boolean
 }
 
@@ -13,8 +15,13 @@ export interface PendantTypeJson {
   typeId: number
   encoders: PendantEncoderJson[]
   buttons: string[]
+  /** Layer 2 targets, "" = the base target. */
+  buttons2: string[]
   leds: string[]
 }
+
+/** A base button target: holds layer 2 while pushed. */
+export const LAYER2_ID = "layer2"
 
 /** GET /pendant. */
 export interface PendantJson {
@@ -44,10 +51,21 @@ export function connectedMap(doc: PendantJson): PendantTypeJson | null {
     typeId: p.typeId,
     encoders: Array.from({ length: p.encoders }, (_, i) => ({
       target: stored?.encoders[i]?.target ?? "",
+      target2: stored?.encoders[i]?.target2 ?? "",
       invert: stored?.encoders[i]?.invert ?? false,
     })),
     buttons: Array.from({ length: p.buttons }, (_, i) => stored?.buttons[i] ?? ""),
+    buttons2: Array.from({ length: p.buttons }, (_, i) => stored?.buttons2?.[i] ?? ""),
     leds: Array.from({ length: p.leds }, (_, i) => stored?.leds[i] ?? ""),
+  }
+}
+
+/** Sets a button's base target; a layer button has no layer 2 target. */
+export function withBaseButton(map: PendantTypeJson, i: number, id: string): PendantTypeJson {
+  return {
+    ...map,
+    buttons: map.buttons.map((x, j) => (j === i ? id : x)),
+    buttons2: map.buttons2.map((x, j) => (j === i && id === LAYER2_ID ? "" : x)),
   }
 }
 

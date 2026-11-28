@@ -28,6 +28,9 @@ namespace PendantMap
 {
     constexpr size_t MAX_TYPES = 2;
     constexpr PinMap::Fn NONE = PinMap::Fn::Count;
+    // A base button target: the button holds layer 2 and runs nothing.
+    constexpr PinMap::Fn LAYER2 = (PinMap::Fn)(PinMap::FN_COUNT + 1);
+    constexpr const char *LAYER2_ID = "layer2";
 
     enum class EncoderTarget : uint8_t
     {
@@ -45,6 +48,8 @@ namespace PendantMap
     {
         EncoderTarget target = EncoderTarget::None;
         bool invert = false;
+        // None: the base target.
+        EncoderTarget target2 = EncoderTarget::None;
     };
 
     struct TypeMap
@@ -54,9 +59,17 @@ namespace PendantMap
         uint16_t typeId = 0;
         EncoderMap encoders[PendantLink::MAX_ENCODERS];
         PinMap::Fn buttons[PendantLink::MAX_BUTTONS];
+        // NONE: the base target.
+        PinMap::Fn buttons2[PendantLink::MAX_BUTTONS];
         PinMap::Fn leds[PendantLink::MAX_LEDS];
 
+        // In either layer.
         bool feeds(EncoderTarget target) const;
+        EncoderTarget encoderTarget(size_t i, bool layer2) const;
+        // NONE for a layer button.
+        PinMap::Fn buttonFn(size_t i, bool layer2) const;
+        // True while a layer button is held.
+        bool layer2Held(const PendantLink::Inputs &inputs, size_t buttonCount) const;
     };
 
     struct Entry
@@ -76,8 +89,9 @@ namespace PendantMap
     int findEncoderTarget(const char *id);
     // The Handwheel counter of the target, or NONE.
     PinMap::Fn handwheelFn(EncoderTarget target);
-    // The switch functions, without the sensors.
+    // The switch functions, without the sensors. LAYER2 is not one.
     bool buttonAllowed(PinMap::Fn fn);
+    bool baseButtonAllowed(PinMap::Fn fn);
     bool ledAllowed(PinMap::Fn fn);
     // PinMap::featureBit mask of the features the target belongs to.
     uint8_t featuresOf(PinMap::Fn fn);
@@ -87,6 +101,8 @@ namespace PendantMap
     bool removeFeatures(Store &store, uint8_t mask);
     // "" for NONE.
     const char *fnId(PinMap::Fn fn);
+    // As PinMap::findFn, and LAYER2_ID.
+    int findButtonFn(const char *id);
 
     // nullptr if the type has no entry.
     const TypeMap *find(const Store &store, uint16_t typeId);
@@ -96,11 +112,12 @@ namespace PendantMap
     bool touch(Store &store, uint16_t typeId);
 
     // Saved form, keyed by id, so new functions do not break a saved map.
-    constexpr uint32_t STORED_MAGIC = 0x504e4431; // "PND1"
+    constexpr uint32_t STORED_MAGIC = 0x504e4432; // "PND2"
 
     struct StoredEncoder
     {
         char target[PinMap::ID_MAX + 1];
+        char target2[PinMap::ID_MAX + 1];
         uint8_t invert;
     };
 
@@ -111,6 +128,7 @@ namespace PendantMap
         uint32_t age;
         StoredEncoder encoders[PendantLink::MAX_ENCODERS];
         char buttons[PendantLink::MAX_BUTTONS][PinMap::ID_MAX + 1];
+        char buttons2[PendantLink::MAX_BUTTONS][PinMap::ID_MAX + 1];
         char leds[PendantLink::MAX_LEDS][PinMap::ID_MAX + 1];
     };
 

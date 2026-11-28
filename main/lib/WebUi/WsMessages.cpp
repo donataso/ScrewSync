@@ -275,6 +275,7 @@ namespace
     {
         const char *type;
         bool connected;
+        bool layer;
         int32_t encoders[PendantLink::MAX_ENCODERS];
         size_t encoderCount;
         bool held[PendantLink::MAX_BUTTONS];
@@ -284,6 +285,7 @@ namespace
     const struct json_obj_descr PENDANT_LIVE_DESCR[] = {
         JSON_OBJ_DESCR_PRIM(PendantLiveMsg, type, JSON_TOK_STRING),
         JSON_OBJ_DESCR_PRIM(PendantLiveMsg, connected, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(PendantLiveMsg, layer, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_ARRAY(PendantLiveMsg, encoders, PendantLink::MAX_ENCODERS, encoderCount, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_ARRAY(PendantLiveMsg, held, PendantLink::MAX_BUTTONS, heldCount, JSON_TOK_TRUE),
     };
@@ -364,7 +366,7 @@ namespace WsMessages
     int pendantLive(char *out, size_t outMax)
     {
         Pendant::Live live = Pendant::live();
-        PendantLiveMsg m{"pendant", live.connected, {}, live.encoderCount, {}, live.buttonCount};
+        PendantLiveMsg m{"pendant", live.connected, live.layer2, {}, live.encoderCount, {}, live.buttonCount};
         for (size_t i = 0; i < live.encoderCount; i++) {
             m.encoders[i] = live.encoders[i];
         }

@@ -32,6 +32,7 @@ namespace
     struct JEncoder
     {
         const char *target;
+        const char *target2;
         bool invert;
     };
 
@@ -42,6 +43,8 @@ namespace
         size_t encoderCount;
         const char *buttons[MAX_BUTTONS];
         size_t buttonCount;
+        const char *buttons2[MAX_BUTTONS];
+        size_t button2Count;
         const char *leds[MAX_LEDS];
         size_t ledCount;
     };
@@ -77,6 +80,7 @@ namespace
 
     const struct json_obj_descr ENCODER_DESCR[] = {
         JSON_OBJ_DESCR_PRIM(JEncoder, target, JSON_TOK_STRING),
+        JSON_OBJ_DESCR_PRIM(JEncoder, target2, JSON_TOK_STRING),
         JSON_OBJ_DESCR_PRIM(JEncoder, invert, JSON_TOK_TRUE),
     };
 
@@ -85,6 +89,7 @@ namespace
         JSON_OBJ_DESCR_OBJ_ARRAY(JType, encoders, MAX_ENCODERS, encoderCount, ENCODER_DESCR,
                                  ARRAY_SIZE(ENCODER_DESCR)),
         JSON_OBJ_DESCR_ARRAY(JType, buttons, MAX_BUTTONS, buttonCount, JSON_TOK_STRING),
+        JSON_OBJ_DESCR_ARRAY(JType, buttons2, MAX_BUTTONS, button2Count, JSON_TOK_STRING),
         JSON_OBJ_DESCR_ARRAY(JType, leds, MAX_LEDS, ledCount, JSON_TOK_STRING),
     };
 
@@ -145,10 +150,11 @@ namespace
         out.typeId = map.typeId;
         out.encoderCount = usedCount(map.encoders, MAX_ENCODERS,
                                      [](const PendantMap::EncoderMap &e) {
-                                         return e.target != EncoderTarget::None;
+                                         return e.target != EncoderTarget::None || e.target2 != EncoderTarget::None;
                                      });
         for (size_t i = 0; i < out.encoderCount; i++) {
-            out.encoders[i] = {PendantMap::encoderTargetId(map.encoders[i].target), map.encoders[i].invert};
+            const PendantMap::EncoderMap &e = map.encoders[i];
+            out.encoders[i] = {PendantMap::encoderTargetId(e.target), PendantMap::encoderTargetId(e.target2), e.invert};
         }
         auto isMapped = [](Fn fn) {
             return fn != PendantMap::NONE;
@@ -156,6 +162,10 @@ namespace
         out.buttonCount = usedCount(map.buttons, MAX_BUTTONS, isMapped);
         for (size_t i = 0; i < out.buttonCount; i++) {
             out.buttons[i] = PendantMap::fnId(map.buttons[i]);
+        }
+        out.button2Count = usedCount(map.buttons2, MAX_BUTTONS, isMapped);
+        for (size_t i = 0; i < out.button2Count; i++) {
+            out.buttons2[i] = PendantMap::fnId(map.buttons2[i]);
         }
         out.ledCount = usedCount(map.leds, MAX_LEDS, isMapped);
         for (size_t i = 0; i < out.ledCount; i++) {
@@ -186,7 +196,7 @@ namespace
         if (!id || !id[0]) {
             return true;
         }
-        int fn = PinMap::findFn(id);
+        int fn = PendantMap::findButtonFn(id);
         if (fn < 0 || !allowed((Fn)fn)) {
             return false;
         }
@@ -207,11 +217,21 @@ namespace
             if (target < 0) {
                 return fail(err, errMax, "bad encoder target", e.target);
             }
-            out.encoders[i] = {(EncoderTarget)target, e.invert};
+            int target2 = PendantMap::findEncoderTarget(e.target2 ? e.target2 : "");
+            if (target2 < 0) {
+                return fail(err, errMax, "bad encoder target", e.target2);
+            }
+            out.encoders[i] = {(EncoderTarget)target, e.invert, (EncoderTarget)target2};
         }
         for (size_t i = 0; i < in.buttonCount; i++) {
-            if (!decodeFn(in.buttons[i], PendantMap::buttonAllowed, out.buttons[i])) {
+            if (!decodeFn(in.buttons[i], PendantMap::baseButtonAllowed, out.buttons[i])) {
                 return fail(err, errMax, "bad button target", in.buttons[i]);
+            }
+        }
+        for (size_t i = 0; i < in.button2Count; i++) {
+            if (!decodeFn(in.buttons2[i], PendantMap::buttonAllowed, out.buttons2[i]) ||
+                (out.buttons2[i] != PendantMap::NONE && out.buttons[i] == PendantMap::LAYER2)) {
+                return fail(err, errMax, "bad layer 2 button target", in.buttons2[i]);
             }
         }
         for (size_t i = 0; i < in.ledCount; i++) {

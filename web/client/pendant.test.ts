@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { changedEncoders, connectedMap, targetOptions, type PendantJson } from "./pendant"
+import { changedEncoders, connectedMap, LAYER2_ID, targetOptions, withBaseButton, type PendantJson } from "./pendant"
 
 const doc = (connected: boolean): PendantJson => ({
   pendant: { connected, typeId: 1, encoders: 3, buttons: 2, leds: 1 },
   types: [
-    { typeId: 1, encoders: [{ target: "zHandwheel", invert: true }], buttons: ["", "stop"], leds: [] },
-    { typeId: 7, encoders: [], buttons: ["home"], leds: [] },
+    { typeId: 1, encoders: [{ target: "zHandwheel", target2: "rapidEncoder", invert: true }], buttons: ["", "stop"], buttons2: ["home"], leds: [] },
+    { typeId: 7, encoders: [], buttons: ["home"], buttons2: [], leds: [] },
   ],
   encoderTargets: [],
   buttonTargets: [],
@@ -17,17 +17,30 @@ describe("connectedMap", () => {
     expect(connectedMap(doc(true))).toEqual({
       typeId: 1,
       encoders: [
-        { target: "zHandwheel", invert: true },
-        { target: "", invert: false },
-        { target: "", invert: false },
+        { target: "zHandwheel", target2: "rapidEncoder", invert: true },
+        { target: "", target2: "", invert: false },
+        { target: "", target2: "", invert: false },
       ],
       buttons: ["", "stop"],
+      buttons2: ["home", ""],
       leds: [""],
     })
   })
 
   it("is null with no pendant", () => {
     expect(connectedMap(doc(false))).toBeNull()
+  })
+})
+
+describe("withBaseButton", () => {
+  const map = { typeId: 1, encoders: [], buttons: ["stop", "home"], buttons2: ["mist", "jogZPlus"], leds: [] }
+
+  it("drops the layer 2 target of a layer button", () => {
+    expect(withBaseButton(map, 1, LAYER2_ID)).toMatchObject({ buttons: ["stop", LAYER2_ID], buttons2: ["mist", ""] })
+  })
+
+  it("keeps the layer 2 target of a function", () => {
+    expect(withBaseButton(map, 0, "home")).toMatchObject({ buttons: ["home", "home"], buttons2: ["mist", "jogZPlus"] })
   })
 })
 

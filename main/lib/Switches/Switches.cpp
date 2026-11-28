@@ -89,7 +89,7 @@ namespace
 
     Switch g_switches[PinMap::MAX_ASSIGNMENTS];
     size_t g_count = 0;
-    PendantSwitch g_pendant[Switches::MAX_PENDANT_BUTTONS];
+    PendantSwitch g_pendant[Switches::MAX_PENDANT_SWITCHES];
     struct k_spinlock g_pendantLock;
     char g_reply[Command::MAX_REPLY_LEN];
     bool g_dial = false;
@@ -226,30 +226,52 @@ namespace
         return step;
     }
 
+    bool releaseDue(PendantSwitch &p)
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
+        PendantButton peek = p.input;
+        bool due = p.nextFn == p.fn && peek.next() == PendantButton::Step::Release;
+        k_spin_unlock(&g_pendantLock, key);
+        return due;
+    }
+
+    void runStep(PendantSwitch &p, PendantButton::Step step, uint32_t nowMs)
+    {
+        Target &t = p.target;
+        switch (step) {
+        case PendantButton::Step::Press:
+            if (t.jog) {
+                jog(t, true, nowMs);
+            } else {
+                press(t);
+            }
+            break;
+        case PendantButton::Step::Release:
+            if (t.jog) {
+                jog(t, false, nowMs);
+            }
+            break;
+        case PendantButton::Step::Adopt:
+        case PendantButton::Step::None:
+            cancel(t, p.input.level);
+            break;
+        }
+    }
+
+    void runReleases(PendantSwitch &p, uint32_t nowMs)
+    {
+        Fn fn;
+        while (releaseDue(p)) {
+            runStep(p, nextStep(p, fn), nowMs);
+        }
+    }
+
     void pendantTick(PendantSwitch &p, uint32_t nowMs)
     {
         Fn fn;
         PendantButton::Step step;
         while ((step = nextStep(p, fn)) != PendantButton::Step::None) {
-            Target &t = p.target;
-            switch (step) {
-            case PendantButton::Step::Press:
-                if (t.jog) {
-                    jog(t, true, nowMs);
-                } else {
-                    press(t);
-                }
-                break;
-            case PendantButton::Step::Release:
-                if (t.jog) {
-                    jog(t, false, nowMs);
-                }
-                break;
-            case PendantButton::Step::Adopt:
-            case PendantButton::Step::None:
-                cancel(t, p.input.level);
-                break;
-            }
+            runStep(p, step, nowMs);
         }
         if (fn != p.fn) {
             cancel(p.target, p.input.level);
@@ -269,6 +291,9 @@ namespace
             uint32_t nowMs = k_uptime_get_32();
             for (size_t i = 0; i < g_count; i++) {
                 localTick(g_switches[i], nowMs);
+            }
+            for (PendantSwitch &p : g_pendant) {
+                runReleases(p, nowMs);
             }
             for (PendantSwitch &p : g_pendant) {
                 pendantTick(p, nowMs);
@@ -320,10 +345,10 @@ namespace Switches
                         nullptr, nullptr, K_PRIO_PREEMPT(7), 0, K_NO_WAIT);
     }
 
-    void mapPendantButtons(const Fn *fns, size_t count)
+    void mapPendantSwitches(const Fn *fns, size_t count)
     {
         k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
-        for (size_t i = 0; i < MAX_PENDANT_BUTTONS; i++) {
+        for (size_t i = 0; i < MAX_PENDANT_SWITCHES; i++) {
             PendantSwitch &p = g_pendant[i];
             Fn fn = i < count ? fns[i] : Fn::Count;
             if (fn != p.nextFn) {
@@ -334,9 +359,9 @@ namespace Switches
         k_spin_unlock(&g_pendantLock, key);
     }
 
-    void postPendantButton(size_t i, uint8_t edges, bool held)
+    void postPendantSwitch(size_t i, uint8_t edges, bool held)
     {
-        if (i >= MAX_PENDANT_BUTTONS) {
+        if (i >= MAX_PENDANT_SWITCHES) {
             return;
         }
         k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
@@ -344,15 +369,26 @@ namespace Switches
         k_spin_unlock(&g_pendantLock, key);
     }
 
-    void baselinePendantButton(size_t i, bool held)
+    void postPendantSwitches(const PendantPost *posts, size_t count)
     {
-        postPendantButton(i, 0, held);
+        k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
+        for (size_t n = 0; n < count; n++) {
+            if (posts[n].i < MAX_PENDANT_SWITCHES) {
+                g_pendant[posts[n].i].input.post(posts[n].edges, posts[n].held);
+            }
+        }
+        k_spin_unlock(&g_pendantLock, key);
     }
 
-    void releasePendantButtons()
+    void baselinePendantSwitch(size_t i, bool held)
     {
-        for (size_t i = 0; i < MAX_PENDANT_BUTTONS; i++) {
-            postPendantButton(i, 0, false);
+        postPendantSwitch(i, 0, held);
+    }
+
+    void releasePendantSwitches()
+    {
+        for (size_t i = 0; i < MAX_PENDANT_SWITCHES; i++) {
+            postPendantSwitch(i, 0, false);
         }
     }
 

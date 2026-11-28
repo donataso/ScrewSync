@@ -44,6 +44,7 @@ target_sources(app PRIVATE
     src/test_pendant_session.cpp
     src/test_pendant_map.cpp
     src/test_pendant_button.cpp
+    src/test_pendant_layers.cpp
     src/test_rapid_dial.cpp
     src/test_quad_decoder.cpp
     ${FIRMWARE_DIR}/lib/Stepper/StepperRamp.cpp
@@ -88,6 +89,7 @@ target_sources(app PRIVATE
     ${FIRMWARE_DIR}/lib/Pendant/PendantSession.cpp
     ${FIRMWARE_DIR}/lib/Pendant/PendantMap.cpp
     ${FIRMWARE_DIR}/lib/Pendant/PendantMapJson.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/PendantLayers.cpp
     ${FIRMWARE_DIR}/lib/Pendant/RapidDial.cpp
 )
 

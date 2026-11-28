@@ -40,6 +40,7 @@ namespace Pendant
     struct Live
     {
         bool connected = false;
+        bool layer2 = false;
         size_t encoderCount = 0;
         uint16_t encoders[PendantLink::MAX_ENCODERS] = {};
         size_t buttonCount = 0;

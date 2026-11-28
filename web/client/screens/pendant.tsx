@@ -4,7 +4,17 @@ import { useEffect, useRef, useState } from "react"
 import { fetchPendant, fetchPinFunctions, savePendant, sendCommand } from "../api"
 import { SaveBar, useFooterBar } from "../footer-bar"
 import { disabledFeatures, parseMachineConfig } from "../machine-config"
-import { changedEncoders, connectedMap, ENCODER_TARGET_LABELS, targetOptions, type PendantJson, type PendantTypeJson } from "../pendant"
+import {
+  changedEncoders,
+  connectedMap,
+  ENCODER_TARGET_LABELS,
+  LAYER2_ID,
+  targetOptions,
+  withBaseButton,
+  type PendantEncoderJson,
+  type PendantJson,
+  type PendantTypeJson,
+} from "../pendant"
 import { CONFIGURE_LOCK_MESSAGE, useCanConfigure } from "../state-provider"
 import type { PendantLivePush } from "../types"
 import { Button, LockNotice, Panel, Select, Toggle } from "../ui/primitives"
@@ -12,6 +22,7 @@ import { useToast } from "../ui/toast"
 import { wsPendant, wsSubscribe } from "../ws"
 
 const MOVED_MARK_MS = 500
+const TARGET_WIDTH = "w-48"
 
 interface FnInfo {
   label: string
@@ -24,8 +35,15 @@ interface Loaded {
   disabled: string[]
 }
 
-function usePendantLive(onConnectedChange: () => void): { held: boolean[]; moved: Set<number> } {
+interface Live {
+  held: boolean[]
+  layer: boolean
+  moved: Set<number>
+}
+
+function usePendantLive(onConnectedChange: () => void): Live {
   const [held, setHeld] = useState<boolean[]>([])
+  const [layer, setLayer] = useState(false)
   const [moved, setMoved] = useState<Set<number>>(new Set())
   const last = useRef<PendantLivePush | null>(null)
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -55,6 +73,7 @@ function usePendantLive(onConnectedChange: () => void): { held: boolean[]; moved
         const prev = last.current
         last.current = live
         setHeld(live.held)
+        setLayer(live.layer)
         changedEncoders(prev?.encoders, live.encoders).forEach(mark)
         if (prev && prev.connected !== live.connected) {
           onChange.current()
@@ -73,7 +92,7 @@ function usePendantLive(onConnectedChange: () => void): { held: boolean[]; moved
       timersNow.clear()
     }
   }, [])
-  return { held, moved }
+  return { held, layer, moved }
 }
 
 export function PendantScreen() {
@@ -104,20 +123,11 @@ export function PendantScreen() {
       </div>
     )
   }
-  return <PendantEditor key={version} loaded={loaded} held={live.held} moved={live.moved} reload={load} />
+  return <PendantEditor key={version} loaded={loaded} live={live} reload={load} />
 }
 
-function PendantEditor({
-  loaded,
-  held,
-  moved,
-  reload,
-}: {
-  loaded: Loaded
-  held: boolean[]
-  moved: Set<number>
-  reload: () => Promise<void>
-}) {
+function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; reload: () => Promise<void> }) {
+  const { held, moved } = live
   const initial = connectedMap(loaded.doc)
   const [saved, setSaved] = useState<PendantTypeJson | null>(initial)
   const [map, setMap] = useState<PendantTypeJson | null>(initial)
@@ -171,14 +181,27 @@ function PendantEditor({
     if (map) {
       setMap({
         ...map,
-        encoders: map.encoders.map(() => ({ target: "", invert: false })),
+        encoders: map.encoders.map(() => ({ target: "", target2: "", invert: false })),
         buttons: map.buttons.map(() => ""),
+        buttons2: map.buttons2.map(() => ""),
         leds: map.leds.map(() => ""),
       })
     }
   }
 
   const fnLabel = (id: string) => loaded.fns[id]?.label ?? id
+  const setEncoder = (i: number, change: Partial<PendantEncoderJson>) =>
+    map && setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, ...change } : x)) })
+  const encoderSelect = (value: string, emptyLabel: string, onChange: (id: string) => void) => (
+    <Select className={TARGET_WIDTH} value={value} disabled={!editable} onChange={(ev) => onChange(ev.target.value)}>
+      <option value="">{emptyLabel}</option>
+      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, value).map((id) => (
+        <option key={id} value={id}>
+          {ENCODER_TARGET_LABELS[id] ?? fnLabel(id)}
+        </option>
+      ))}
+    </Select>
+  )
   const others = loaded.doc.types.filter((t) => t.typeId !== map?.typeId)
 
   return (
@@ -195,27 +218,13 @@ function PendantEditor({
           {map.encoders.length > 0 && (
             <Panel title="Encoders">
               <div className="flex flex-col gap-2">
+                <LayerHeader layer={live.layer} />
                 {map.encoders.map((e, i) => (
                   <Row key={i} label={`Encoder ${i + 1}`} active={moved.has(i)}>
-                    <Select
-                      value={e.target}
-                      disabled={!editable}
-                      onChange={(ev) => setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, target: ev.target.value } : x)) })}
-                    >
-                      <option value="">Not used</option>
-                      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, e.target).map((id) => (
-                        <option key={id} value={id}>
-                          {ENCODER_TARGET_LABELS[id] ?? fnLabel(id)}
-                        </option>
-                      ))}
-                    </Select>
+                    {encoderSelect(e.target, "Not used", (id) => setEncoder(i, { target: id }))}
+                    {encoderSelect(e.target2, "Same as base", (id) => setEncoder(i, { target2: id }))}
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Toggle
-                        checked={e.invert}
-                        disabled={!editable}
-                        label="Invert"
-                        onChange={(v) => setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, invert: v } : x)) })}
-                      />
+                      <Toggle checked={e.invert} disabled={!editable} label="Invert" onChange={(v) => setEncoder(i, { invert: v })} />
                       Invert
                     </label>
                   </Row>
@@ -226,15 +235,29 @@ function PendantEditor({
           {map.buttons.length > 0 && (
             <Panel title="Buttons">
               <div className="flex flex-col gap-2">
+                <LayerHeader layer={live.layer} />
                 {map.buttons.map((id, i) => (
                   <Row key={i} label={`Button ${i + 1}`} active={held[i] ?? false}>
                     <FnSelect
+                      className={TARGET_WIDTH}
                       value={id}
-                      options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, id)}
+                      options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, id === LAYER2_ID ? "" : id)}
                       fns={loaded.fns}
+                      layerChoice
                       disabled={!editable}
-                      onChange={(v) => setMap({ ...map, buttons: map.buttons.map((x, j) => (j === i ? v : x)) })}
+                      onChange={(v) => setMap(withBaseButton(map, i, v))}
                     />
+                    {id !== LAYER2_ID && (
+                      <FnSelect
+                        className={TARGET_WIDTH}
+                        value={map.buttons2[i]}
+                        options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, map.buttons2[i])}
+                        fns={loaded.fns}
+                        emptyLabel="Same as base"
+                        disabled={!editable}
+                        onChange={(v) => setMap({ ...map, buttons2: map.buttons2.map((x, j) => (j === i ? v : x)) })}
+                      />
+                    )}
                   </Row>
                 ))}
               </div>
@@ -273,6 +296,17 @@ function PendantEditor({
   )
 }
 
+function LayerHeader({ layer }: { layer: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
+      <span className="h-2.5 w-2.5 shrink-0" aria-hidden />
+      <span className="w-24" />
+      <span className={TARGET_WIDTH}>Base</span>
+      <span className={`${TARGET_WIDTH} ${layer ? "text-primary" : ""}`}>Layer 2{layer ? " (active)" : ""}</span>
+    </div>
+  )
+}
+
 function Row({ label, active, children }: { label: string; active: boolean; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -284,15 +318,21 @@ function Row({ label, active, children }: { label: string; active: boolean; chil
 }
 
 function FnSelect({
+  className,
   value,
   options,
   fns,
+  emptyLabel = "Not used",
+  layerChoice = false,
   disabled,
   onChange,
 }: {
+  className?: string
   value: string
   options: string[]
   fns: Record<string, FnInfo>
+  emptyLabel?: string
+  layerChoice?: boolean
   disabled: boolean
   onChange: (id: string) => void
 }) {
@@ -302,8 +342,9 @@ function FnSelect({
     groups.set(group, [...(groups.get(group) ?? []), id])
   }
   return (
-    <Select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Not used</option>
+    <Select className={className} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{emptyLabel}</option>
+      {layerChoice && <option value={LAYER2_ID}>Layer 2 (hold)</option>}
       {[...groups].map(([group, ids]) => (
         <optgroup key={group} label={group}>
           {ids.map((id) => (

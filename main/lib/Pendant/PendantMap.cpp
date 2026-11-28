@@ -21,6 +21,8 @@
 
 using PinMap::Fn;
 
+static_assert(PinMap::FN_COUNT + 1 <= UINT8_MAX, "LAYER2 fits Fn");
+
 namespace
 {
     const char *const ENCODER_TARGET_IDS[PendantMap::ENCODER_TARGET_COUNT] = {
@@ -50,7 +52,7 @@ namespace
         if (!id[0]) {
             return PendantMap::NONE;
         }
-        int fn = PinMap::findFn(id);
+        int fn = PendantMap::findButtonFn(id);
         if (fn < 0 || !allowed((Fn)fn)) {
             char msg[PinMap::ERROR_MAX];
             snprintf(msg, sizeof(msg), "pendant target %s does not fit this firmware", id);
@@ -58,6 +60,20 @@ namespace
             return PendantMap::NONE;
         }
         return (Fn)fn;
+    }
+
+    PendantMap::EncoderTarget storedTarget(const char *stored, PinMap::Warn warn)
+    {
+        char id[PinMap::ID_MAX + 1];
+        readId(id, stored);
+        int target = PendantMap::findEncoderTarget(id);
+        if (target < 0) {
+            char msg[PinMap::ERROR_MAX];
+            snprintf(msg, sizeof(msg), "pendant target %s does not fit this firmware", id);
+            warn(msg);
+            return PendantMap::EncoderTarget::None;
+        }
+        return (PendantMap::EncoderTarget)target;
     }
 
     template <size_t N>
@@ -110,6 +126,9 @@ namespace PendantMap
         for (Fn &fn : buttons) {
             fn = NONE;
         }
+        for (Fn &fn : buttons2) {
+            fn = NONE;
+        }
         for (Fn &fn : leds) {
             fn = NONE;
         }
@@ -118,7 +137,31 @@ namespace PendantMap
     bool TypeMap::feeds(EncoderTarget target) const
     {
         for (const EncoderMap &e : encoders) {
-            if (e.target == target) {
+            if (e.target == target || e.target2 == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    EncoderTarget TypeMap::encoderTarget(size_t i, bool layer2) const
+    {
+        const EncoderMap &e = encoders[i];
+        return layer2 && e.target2 != EncoderTarget::None ? e.target2 : e.target;
+    }
+
+    Fn TypeMap::buttonFn(size_t i, bool layer2) const
+    {
+        if (buttons[i] == LAYER2) {
+            return NONE;
+        }
+        return layer2 && buttons2[i] != NONE ? buttons2[i] : buttons[i];
+    }
+
+    bool TypeMap::layer2Held(const PendantLink::Inputs &inputs, size_t buttonCount) const
+    {
+        for (size_t i = 0; i < buttonCount && i < PendantLink::MAX_BUTTONS; i++) {
+            if (buttons[i] == LAYER2 && PendantLink::buttonHeld(inputs.buttons[i])) {
                 return true;
             }
         }
@@ -165,6 +208,11 @@ namespace PendantMap
         return PinMap::def(fn).action || jog || fn == Fn::Mist;
     }
 
+    bool baseButtonAllowed(Fn fn)
+    {
+        return fn == LAYER2 || buttonAllowed(fn);
+    }
+
     bool ledAllowed(Fn fn)
     {
         return fn == Fn::RunningOut || fn == Fn::EstopOut || fn == Fn::MistOut;
@@ -185,13 +233,21 @@ namespace PendantMap
         bool removed = false;
         for (EncoderMap &e : map.encoders) {
             if (featuresOf(e.target) & mask) {
-                e = {};
+                e.target = EncoderTarget::None;
                 removed = true;
+            }
+            if (featuresOf(e.target2) & mask) {
+                e.target2 = EncoderTarget::None;
+                removed = true;
+            }
+            if (e.target == EncoderTarget::None && e.target2 == EncoderTarget::None) {
+                e.invert = false;
             }
         }
         bool buttons = removeFns(map.buttons, mask);
+        bool buttons2 = removeFns(map.buttons2, mask);
         bool leds = removeFns(map.leds, mask);
-        return removed || buttons || leds;
+        return removed || buttons || buttons2 || leds;
     }
 
     bool removeFeatures(Store &store, uint8_t mask)
@@ -207,7 +263,15 @@ namespace PendantMap
 
     const char *fnId(Fn fn)
     {
+        if (fn == LAYER2) {
+            return LAYER2_ID;
+        }
         return (size_t)fn < PinMap::FN_COUNT ? PinMap::def(fn).id : "";
+    }
+
+    int findButtonFn(const char *id)
+    {
+        return id && !strcmp(id, LAYER2_ID) ? (int)LAYER2 : PinMap::findFn(id);
     }
 
     const TypeMap *find(const Store &store, uint16_t typeId)
@@ -265,10 +329,12 @@ namespace PendantMap
             s.age = e.age;
             for (size_t i = 0; i < PendantLink::MAX_ENCODERS; i++) {
                 copyId(s.encoders[i].target, encoderTargetId(e.map.encoders[i].target));
+                copyId(s.encoders[i].target2, encoderTargetId(e.map.encoders[i].target2));
                 s.encoders[i].invert = e.map.encoders[i].invert;
             }
             for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
                 copyId(s.buttons[i], fnId(e.map.buttons[i]));
+                copyId(s.buttons2[i], fnId(e.map.buttons2[i]));
             }
             for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {
                 copyId(s.leds[i], fnId(e.map.leds[i]));
@@ -292,19 +358,13 @@ namespace PendantMap
             e.age = s.age;
             e.map.typeId = s.typeId;
             for (size_t i = 0; i < PendantLink::MAX_ENCODERS; i++) {
-                char id[PinMap::ID_MAX + 1];
-                readId(id, s.encoders[i].target);
-                int target = findEncoderTarget(id);
-                if (target < 0) {
-                    char msg[PinMap::ERROR_MAX];
-                    snprintf(msg, sizeof(msg), "pendant target %s does not fit this firmware", id);
-                    warn(msg);
-                    target = 0;
-                }
-                e.map.encoders[i] = {(EncoderTarget)target, s.encoders[i].invert != 0};
+                e.map.encoders[i] = {storedTarget(s.encoders[i].target, warn), s.encoders[i].invert != 0,
+                                     storedTarget(s.encoders[i].target2, warn)};
             }
             for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
-                e.map.buttons[i] = storedFn(s.buttons[i], buttonAllowed, warn);
+                e.map.buttons[i] = storedFn(s.buttons[i], baseButtonAllowed, warn);
+                Fn fn2 = storedFn(s.buttons2[i], buttonAllowed, warn);
+                e.map.buttons2[i] = e.map.buttons[i] == LAYER2 ? NONE : fn2;
             }
             for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {
                 e.map.leds[i] = storedFn(s.leds[i], ledAllowed, warn);

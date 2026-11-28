@@ -19,6 +19,7 @@
 #include "Handwheel.hpp"
 #include "Motion.hpp"
 #include "Outputs.hpp"
+#include "PendantLayers.hpp"
 #include "PendantLink.hpp"
 #include "PendantMap.hpp"
 #include "PendantMapJson.hpp"
@@ -31,6 +32,7 @@
 #include "Switches.hpp"
 #include "Watchdog.hpp"
 #include <string.h>
+#include <zephyr/devicetree.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -43,10 +45,18 @@ LOG_MODULE_REGISTER(pendant, LOG_LEVEL_INF);
 #error "The pendant link needs uart2 enabled in the board overlay"
 #endif
 
+#define SETTINGS_FLASH DT_GPARENT(DT_NODELABEL(storage_partition))
+// Zephyr NVS refuses an item larger than a sector less 4 allocation table entries.
+constexpr size_t NVS_ATE_SIZE = 8;
+constexpr size_t NVS_ITEM_MAX =
+    (size_t)DT_PROP(SETTINGS_FLASH, erase_block_size) * CONFIG_SETTINGS_NVS_SECTOR_SIZE_MULT - 4 * NVS_ATE_SIZE;
+static_assert(sizeof(PendantMap::Stored) <= NVS_ITEM_MAX, "the stored pendant map must fit one NVS item");
+
 using PendantMap::EncoderTarget;
 using PinMap::Fn;
 
-static_assert(PendantLink::MAX_BUTTONS <= Switches::MAX_PENDANT_BUTTONS, "a switch per pendant button");
+static_assert(PendantLink::MAX_BUTTONS * PendantLayers::COUNT <= Switches::MAX_PENDANT_SWITCHES,
+              "a switch per pendant button and layer");
 
 namespace
 {
@@ -76,6 +86,8 @@ namespace
     PendantMapJson::Connected g_connected;
     PendantMap::Stored g_stored;
     PendantMap::TypeMap g_map;
+    PendantLayers::Router g_layers;
+    bool g_layer2 = false;
     atomic_t g_mapChanged = ATOMIC_INIT(0);
     RapidDial::Dial g_rapid;
     // At boot, as the active pin map.
@@ -142,6 +154,23 @@ namespace
         k_mutex_unlock(&g_storeLock);
     }
 
+    size_t switchOf(size_t button, size_t layer)
+    {
+        return layer * PendantLink::MAX_BUTTONS + button;
+    }
+
+    // Each button's switch in its locked layer takes its level, the others are released.
+    void baselineSwitches()
+    {
+        size_t buttons = g_session.layout().total(PendantLink::Channel::Button);
+        for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
+            bool held = i < buttons && g_session.buttonHeld(i) && g_map.buttons[i] != PendantMap::LAYER2;
+            for (size_t layer = 0; layer < PendantLayers::COUNT; layer++) {
+                Switches::baselinePendantSwitch(switchOf(i, layer), held && layer == g_layers.layer(i));
+            }
+        }
+    }
+
     void applyMap()
     {
         const PendantLink::Layout &layout = g_session.layout();
@@ -153,7 +182,15 @@ namespace
                        (uint8_t)layout.total(PendantLink::Channel::Button),
                        (uint8_t)layout.total(PendantLink::Channel::Led)};
         k_mutex_unlock(&g_storeLock);
-        Switches::mapPendantButtons(g_map.buttons, PendantLink::MAX_BUTTONS);
+        PinMap::Fn fns[PendantLink::MAX_BUTTONS * PendantLayers::COUNT];
+        for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
+            for (size_t layer = 0; layer < PendantLayers::COUNT; layer++) {
+                fns[switchOf(i, layer)] = g_map.buttonFn(i, layer == 1);
+            }
+        }
+        Switches::mapPendantSwitches(fns, ARRAY_SIZE(fns));
+        baselineSwitches();
+        g_layer2 = g_map.layer2Held(g_session.lastInputs(), layout.total(PendantLink::Channel::Button));
         Switches::enableDials(g_map.feeds(EncoderTarget::JogStep), g_map.feeds(EncoderTarget::FeedOverride));
     }
 
@@ -180,7 +217,8 @@ namespace
 
     bool sameLive(const Pendant::Live &a, const Pendant::Live &b)
     {
-        return a.connected == b.connected && a.encoderCount == b.encoderCount && a.buttonCount == b.buttonCount &&
+        return a.connected == b.connected && a.layer2 == b.layer2 && a.encoderCount == b.encoderCount &&
+               a.buttonCount == b.buttonCount &&
                memcmp(a.encoders, b.encoders, sizeof(a.encoders)) == 0 && memcmp(a.held, b.held, sizeof(a.held)) == 0;
     }
 
@@ -191,6 +229,7 @@ namespace
             const PendantLink::Layout &layout = g_session.layout();
             const PendantLink::Inputs &inputs = g_session.lastInputs();
             next.connected = true;
+            next.layer2 = g_layer2;
             next.encoderCount = layout.total(PendantLink::Channel::Encoder);
             for (size_t i = 0; i < next.encoderCount; i++) {
                 next.encoders[i] = inputs.encoders[i];
@@ -217,11 +256,8 @@ namespace
             LOG_INF("pendant type %u connected", g_session.typeId());
             atomic_clear(&g_mapChanged);
             touchType();
+            g_layers.reset();
             applyMap();
-            size_t buttons = g_session.layout().total(PendantLink::Channel::Button);
-            for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
-                Switches::baselinePendantButton(i, i < buttons && g_session.buttonHeld(i));
-            }
             publishLive();
             break;
         }
@@ -243,24 +279,35 @@ namespace
         if (!g_session.inputs(g_parser.payload, g_parser.payloadLen, nowMs, deltas)) {
             return;
         }
+        g_layer2 = g_map.layer2Held(g_session.lastInputs(), deltas.buttonCount);
         publishLive();
         for (size_t i = 0; i < deltas.encoderCount; i++) {
-            const PendantMap::EncoderMap &e = g_map.encoders[i];
-            int32_t edges = e.invert ? -deltas.encoders[i] : deltas.encoders[i];
+            int32_t edges = g_map.encoders[i].invert ? -deltas.encoders[i] : deltas.encoders[i];
             if (edges == 0) {
                 continue;
             }
-            if (e.target == EncoderTarget::RapidSpeed) {
+            EncoderTarget target = g_map.encoderTarget(i, g_layer2);
+            if (target == EncoderTarget::RapidSpeed) {
                 turnRapid(edges, nowMs);
-            } else if (PendantMap::handwheelFn(e.target) != PendantMap::NONE) {
-                Handwheel::addEdges(PendantMap::handwheelFn(e.target), edges);
+            } else if (PendantMap::handwheelFn(target) != PendantMap::NONE) {
+                Handwheel::addEdges(PendantMap::handwheelFn(target), edges);
             }
         }
+        Switches::PendantPost frame[PendantLink::MAX_BUTTONS * PendantLayers::COUNT];
+        size_t frameCount = 0;
         for (size_t i = 0; i < deltas.buttonCount; i++) {
-            if (deltas.buttonEdges[i] != 0) {
-                Switches::postPendantButton(i, deltas.buttonEdges[i], g_session.buttonHeld(i));
+            if (deltas.buttonEdges[i] == 0 || g_map.buttons[i] == PendantMap::LAYER2) {
+                continue;
+            }
+            PendantLayers::Post posts[PendantLayers::COUNT];
+            g_layers.route(i, deltas.buttonEdges[i], g_session.buttonHeld(i), g_layer2, posts);
+            for (size_t layer = 0; layer < PendantLayers::COUNT; layer++) {
+                if (posts[layer].due) {
+                    frame[frameCount++] = {switchOf(i, layer), posts[layer].edges, posts[layer].held};
+                }
             }
         }
+        Switches::postPendantSwitches(frame, frameCount);
     }
 
     void receive(int64_t nowMs)
@@ -303,7 +350,8 @@ namespace
             receive(nowMs);
             if (g_session.lost(nowMs)) {
                 LOG_WRN("pendant lost");
-                Switches::releasePendantButtons();
+                Switches::releasePendantSwitches();
+                g_layer2 = false;
                 k_mutex_lock(&g_storeLock, K_FOREVER);
                 g_connected = {};
                 k_mutex_unlock(&g_storeLock);

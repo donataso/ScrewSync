@@ -328,3 +328,107 @@ ZTEST(pendant_map, test_json_encode_round_trip)
     zassert_equal(back.buttons[2], Fn::Mist);
     zassert_equal(back.leds[1], Fn::EstopOut);
 }
+
+ZTEST(pendant_map, test_layer2_targets)
+{
+    TypeMap m = typeMap(1);
+    m.encoders[0] = {EncoderTarget::ZHandwheel, true, EncoderTarget::RapidSpeed};
+    m.encoders[1] = {EncoderTarget::XHandwheel, false, EncoderTarget::None};
+    m.buttons[0] = LAYER2;
+    m.buttons[1] = Fn::Stop;
+    m.buttons2[1] = Fn::Home;
+    m.buttons[2] = Fn::JogZPlus;
+    zassert_equal(m.encoderTarget(0, false), EncoderTarget::ZHandwheel);
+    zassert_equal(m.encoderTarget(0, true), EncoderTarget::RapidSpeed);
+    zassert_equal(m.encoderTarget(1, true), EncoderTarget::XHandwheel);
+    zassert_equal(m.buttonFn(0, false), NONE);
+    zassert_equal(m.buttonFn(0, true), NONE);
+    zassert_equal(m.buttonFn(1, true), Fn::Home);
+    zassert_equal(m.buttonFn(2, true), Fn::JogZPlus);
+    zassert_true(m.feeds(EncoderTarget::RapidSpeed));
+    zassert_false(m.feeds(EncoderTarget::JogStep));
+
+    PendantLink::Inputs inputs;
+    zassert_false(m.layer2Held(inputs, 3));
+    inputs.buttons[1] = 1;
+    zassert_false(m.layer2Held(inputs, 3));
+    inputs.buttons[0] = 3;
+    zassert_true(m.layer2Held(inputs, 3));
+    zassert_false(m.layer2Held(inputs, 0));
+}
+
+ZTEST(pendant_map, test_remove_features_layer2)
+{
+    TypeMap m = typeMap(1);
+    m.encoders[0] = {EncoderTarget::RapidSpeed, true, EncoderTarget::XHandwheel};
+    m.encoders[1] = {EncoderTarget::XHandwheel, true, EncoderTarget::None};
+    m.buttons[0] = LAYER2;
+    m.buttons2[1] = Fn::JogXPlus;
+    zassert_true(removeFeatures(m, PinMap::featureBit(PinMap::Feature::XMotor)));
+    zassert_equal(m.encoders[0].target, EncoderTarget::RapidSpeed);
+    zassert_equal(m.encoders[0].target2, EncoderTarget::None);
+    zassert_true(m.encoders[0].invert);
+    zassert_equal(m.encoders[1].target, EncoderTarget::None);
+    zassert_false(m.encoders[1].invert);
+    zassert_equal(m.buttons[0], LAYER2);
+    zassert_equal(m.buttons2[1], NONE);
+}
+
+ZTEST(pendant_map, test_stored_layer2)
+{
+    Store store;
+    TypeMap a = typeMap(3);
+    a.encoders[0] = {EncoderTarget::ZHandwheel, false, EncoderTarget::FeedOverride};
+    a.buttons[0] = LAYER2;
+    a.buttons2[1] = Fn::Mist;
+    put(store, a);
+    toStored(store, g_stored);
+    Store back;
+    g_warnings = 0;
+    zassert_true(fromStored(g_stored, back, countWarning));
+    zassert_equal(g_warnings, 0);
+    const TypeMap *m = find(back, 3);
+    zassert_equal(m->encoders[0].target2, EncoderTarget::FeedOverride);
+    zassert_equal(m->buttons[0], LAYER2);
+    zassert_equal(m->buttons2[1], Fn::Mist);
+
+    strcpy(g_stored.types[0].buttons2[2], LAYER2_ID);
+    zassert_true(fromStored(g_stored, back, countWarning));
+    zassert_equal(g_warnings, 1);
+    zassert_equal(find(back, 3)->buttons2[2], NONE);
+}
+
+ZTEST(pendant_map, test_json_layer2)
+{
+    TypeMap m;
+    zassert_is_null(decodeText("{\"typeId\":2,\"encoders\":[{\"target\":\"zHandwheel\",\"target2\":\"rapidEncoder\"}],"
+                               "\"buttons\":[\"layer2\",\"stop\"],\"buttons2\":[\"\",\"home\"]}",
+                               m),
+                    "%s", g_err);
+    zassert_equal(m.encoders[0].target2, EncoderTarget::RapidSpeed);
+    zassert_equal(m.buttons[0], LAYER2);
+    zassert_equal(m.buttons2[0], NONE);
+    zassert_equal(m.buttons2[1], Fn::Home);
+
+    TypeMap refused;
+    zassert_not_null(decodeText("{\"typeId\":1,\"buttons2\":[\"layer2\"]}", refused));
+    zassert_not_null(decodeText("{\"typeId\":1,\"buttons\":[\"layer2\"],\"buttons2\":[\"stop\"]}", refused));
+    zassert_not_null(decodeText("{\"typeId\":1,\"encoders\":[{\"target2\":\"spindle\"}]}", refused));
+
+    Store store;
+    m.leds[0] = Fn::MistOut;
+    put(store, m);
+    PendantMapJson::Connected pendant = {};
+    zassert_true(PendantMapJson::encode(store, pendant, g_json, sizeof(g_json)) > 0);
+    zassert_not_null(strstr(g_json, "\"encoders\":[{\"target\":\"zHandwheel\",\"target2\":\"rapidEncoder\",\"invert\":false}]"));
+    zassert_not_null(strstr(g_json, "\"buttons\":[\"layer2\",\"stop\"],\"buttons2\":[\"\",\"home\"]"));
+    zassert_is_null(strstr(g_json, "{\"id\":\"layer2\""));
+
+    int len = PendantMapJson::encodeBackup(store, g_json, sizeof(g_json));
+    zassert_true(len > 0);
+    Store back;
+    zassert_is_null(PendantMapJson::decodeBackup(g_json, (size_t)len, back, g_err, sizeof(g_err)), "%s", g_err);
+    zassert_equal(find(back, 2)->encoders[0].target2, EncoderTarget::RapidSpeed);
+    zassert_equal(find(back, 2)->buttons[0], LAYER2);
+    zassert_equal(find(back, 2)->buttons2[1], Fn::Home);
+}

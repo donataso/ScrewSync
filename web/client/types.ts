@@ -73,6 +73,8 @@ export interface InputsPush {
 
 export interface PendantLivePush {
   connected: boolean
+  /** Layer 2 is held. */
+  layer: boolean
   encoders: number[]
   held: boolean[]
 }

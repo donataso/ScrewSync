@@ -21,10 +21,12 @@
 #include "PendantMap.hpp"
 
 // GET /pendant: {"pendant":{connected,typeId,encoders,buttons,leds},
-//   "types":[{typeId,encoders:[{target,invert}],buttons:[id],leds:[id]}],
+//   "types":[{typeId,encoders:[{target,target2,invert}],buttons:[id],buttons2:[id],leds:[id]}],
 //   "encoderTargets":[{id,features}],"buttonTargets":[{id,features}],"ledTargets":[{id,features}]}
-// POST /pendant: one type {typeId,encoders,buttons,leds}; it replaces that type's map, else the oldest.
+// POST /pendant: one type {typeId,encoders,buttons,buttons2,leds}; it replaces that type's map, else the oldest.
 // Arrays are by channel index; "" and missing entries map nothing. Button and LED ids are pin map function ids.
+// target2 and buttons2 are the layer 2 targets, "" for the base target. A base button may be "layer2"
+// (not in buttonTargets): it holds layer 2 and has no layer 2 target.
 // All targets are listed with the PinMap feature ids they belong to.
 // Backup: {"types":[...]}, oldest first.
 namespace PendantMapJson
