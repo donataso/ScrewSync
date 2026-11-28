@@ -47,6 +47,7 @@ namespace
         struct k_spinlock lock = {};
         int16_t last = 0;
         atomic_t count = ATOMIC_INIT(0);
+        atomic_t added = ATOMIC_INIT(0);
         int shift = 1;
         bool soft = false;
         QuadDecoder::Decoder decoder;
@@ -75,9 +76,26 @@ namespace
     int64_t read(Wheel &w, bool invert)
     {
         poll(w);
-        int64_t raw = w.soft ? (int64_t)w.decoder.count() : (int64_t)atomic_get(&w.count);
+        int64_t local = w.soft ? (int64_t)w.decoder.count() : (int64_t)atomic_get(&w.count);
+        int64_t raw = local + (int64_t)atomic_get(&w.added);
         int64_t pos = raw >> w.shift;
         return invert ? -pos : pos;
+    }
+
+    Wheel *wheelOf(PinMap::Fn fn)
+    {
+        switch (fn) {
+        case PinMap::Fn::ZHandwheel:
+            return &g_z;
+        case PinMap::Fn::XHandwheel:
+            return &g_x;
+        case PinMap::Fn::JogStepEncoder:
+            return &g_step;
+        case PinMap::Fn::FeedEncoder:
+            return &g_feed;
+        default:
+            return nullptr;
+        }
     }
 
     void pollLoop(void *, void *, void *)
@@ -152,5 +170,13 @@ namespace Handwheel
     int64_t feedOverride()
     {
         return read(g_feed, false);
+    }
+
+    void addEdges(PinMap::Fn fn, int32_t edges)
+    {
+        Wheel *w = wheelOf(fn);
+        if (w) {
+            atomic_add(&w->added, edges);
+        }
     }
 }

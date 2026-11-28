@@ -236,6 +236,21 @@ ZTEST(pin_map, test_remove_features)
     zassert_is_null(check(), "%s", g_err);
 }
 
+ZTEST(pin_map, test_pendant_feature)
+{
+    zassert_equal(featuresOf(Fn::PendantTx), featureBit(Feature::Pendant));
+    zassert_equal(featuresOf(Fn::PendantRx), featureBit(Feature::Pendant));
+    zassert_false(wired(g_map, Feature::Pendant));
+    place(Fn::PendantTx, {6});
+    zassert_false(wired(g_map, Feature::Pendant));
+    place(Fn::PendantRx, {5});
+    zassert_true(wired(g_map, Feature::Pendant));
+    zassert_is_null(check(), "%s", g_err);
+    zassert_true(removeFeatures(g_map, featureBit(Feature::Pendant)));
+    zassert_equal(countOf(g_map, Fn::PendantTx) + countOf(g_map, Fn::PendantRx), 0);
+    zassert_true(wired(g_map, Feature::Probe));
+}
+
 ZTEST(pin_map, test_exclusive_and_multiple)
 {
     place(Fn::ZMotor, {38, 6, 5});

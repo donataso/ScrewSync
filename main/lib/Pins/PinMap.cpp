@@ -82,6 +82,8 @@ namespace PinMap
         {"runningOut", "Running", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
         {"estopOut", "Estop", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
         {"mistOut", "Mist", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
+        {"pendantTx", "Pendant TX", "Pendant", 1, {"SIG"}, Dir::Out, false, true, false, false, false, false, nullptr, 0, 0},
+        {"pendantRx", "Pendant RX", "Pendant", 1, {"SIG"}, Dir::In, false, true, false, false, false, false, nullptr, 0, 0},
     };
 #undef FEED_SWITCH
 #undef ZERO_SWITCH
@@ -147,6 +149,7 @@ namespace PinMap
         constexpr uint8_t X = featureBit(Feature::XMotor);
         constexpr uint8_t HOME = featureBit(Feature::Homing);
         constexpr uint8_t PROBE = featureBit(Feature::Probe);
+        constexpr uint8_t PENDANT = featureBit(Feature::Pendant);
         switch (fn) {
         case Fn::XMotor:
         case Fn::XHandwheel:
@@ -168,6 +171,9 @@ namespace PinMap
         case Fn::Probe:
         case Fn::ModeProbe:
             return PROBE;
+        case Fn::PendantTx:
+        case Fn::PendantRx:
+            return PENDANT;
         default:
             return 0;
         }
@@ -175,13 +181,13 @@ namespace PinMap
 
     const char *featureId(Feature feature)
     {
-        static const char *const IDS[FEATURE_COUNT] = {"xMotor", "homing", "probe"};
+        static const char *const IDS[FEATURE_COUNT] = {"xMotor", "homing", "probe", "pendant"};
         return IDS[(size_t)feature];
     }
 
     const char *featureLabel(Feature feature)
     {
-        static const char *const LABELS[FEATURE_COUNT] = {"X motor", "homing", "probe"};
+        static const char *const LABELS[FEATURE_COUNT] = {"X motor", "homing", "probe", "pendant"};
         return LABELS[(size_t)feature];
     }
 
@@ -192,8 +198,10 @@ namespace PinMap
             return find(map, Fn::XMotor) != nullptr;
         case Feature::Homing:
             return find(map, Fn::ZHome) || find(map, Fn::XHome);
-        default:
+        case Feature::Probe:
             return find(map, Fn::Probe) != nullptr;
+        default:
+            return find(map, Fn::PendantTx) && find(map, Fn::PendantRx);
         }
     }
 
@@ -267,7 +275,7 @@ namespace PinMap
             for (size_t i = 0; i < map.count; i++) {
                 const Assignment &a = map.list[i];
                 const FnDef &d = def(a.fn);
-                bool plainInput = d.dir == Dir::In && !d.hwEncoder && !d.swEncoder;
+                bool plainInput = d.dir == Dir::In && !d.hwEncoder && !d.swEncoder && a.fn != Fn::PendantRx;
                 for (size_t s = 0; s < d.signalCount; s++) {
                     int gpio = gpioOf(board, a, s);
                     if (gpio >= 0 && gpio <= (int)MAX_GPIO) {

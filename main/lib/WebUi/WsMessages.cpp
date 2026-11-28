@@ -21,6 +21,7 @@
 #include <zephyr/sys/util.h>
 #include "HomeInput.hpp"
 #include "InputSampler.hpp"
+#include "Pendant.hpp"
 #include "PinMapJson.hpp"
 #include "Pins.hpp"
 #include "Settings.hpp"
@@ -106,6 +107,7 @@ namespace
         JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "xMotorEnabled", conf.xMotorEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "homingEnabled", conf.homingEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "probeEnabled", conf.probeEnabled, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "pendantEnabled", conf.pendantEnabled, JSON_TOK_TRUE),
 
         JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "screwPitchDuZ", conf.z.screwPitchDu, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_PRIM_NAMED(SettingsMsg, "motorStepsZ", conf.z.motorSteps, JSON_TOK_NUMBER),
@@ -220,6 +222,7 @@ namespace
         bool has_x_motor;
         bool has_endstops;
         bool has_probe;
+        bool has_pendant;
     };
 
     struct CapabilitiesMsg
@@ -232,6 +235,7 @@ namespace
         JSON_OBJ_DESCR_PRIM(Capabilities, has_x_motor, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Capabilities, has_endstops, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Capabilities, has_probe, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(Capabilities, has_pendant, JSON_TOK_TRUE),
     };
 
     const struct json_obj_descr CAPABILITIES_MSG_DESCR[] = {
@@ -239,6 +243,7 @@ namespace
         JSON_OBJ_DESCR_PRIM_NAMED(CapabilitiesMsg, "has_x_motor", caps.has_x_motor, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM_NAMED(CapabilitiesMsg, "has_endstops", caps.has_endstops, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM_NAMED(CapabilitiesMsg, "has_probe", caps.has_probe, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM_NAMED(CapabilitiesMsg, "has_pendant", caps.has_pendant, JSON_TOK_TRUE),
     };
 
     struct TypedMsg
@@ -324,7 +329,7 @@ namespace WsMessages
     int capabilities(char *out, size_t outMax, bool withType)
     {
         Capabilities caps = {Pins::count(PinMap::Fn::XMotor) > 0, HomeInput::sensors(),
-                             Pins::count(PinMap::Fn::Probe) > 0};
+                             Pins::count(PinMap::Fn::Probe) > 0, Pendant::wired()};
         if (withType) {
             return encode(CAPABILITIES_MSG_DESCR, CapabilitiesMsg{"capabilities", caps}, out, outMax);
         }

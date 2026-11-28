@@ -83,6 +83,24 @@
 	};
 };
 
+/* Pendant link. GPIO44 (the display RX, an input either way) is only the
+ * boot routing: Pins routes uart2 to the pin map's pendant pins. */
+&pinctrl {
+	uart2_pendant: uart2_pendant {
+		group1 {
+			pinmux = <UART2_RX_GPIO44>;
+			bias-pull-up;
+		};
+	};
+};
+
+&uart2 {
+	status = "okay";
+	current-speed = <230400>;
+	pinctrl-0 = <&uart2_pendant>;
+	pinctrl-names = "default";
+};
+
 &pcnt {
 	pinctrl-0 = <&pcnt_default>;
 	pinctrl-names = "default";

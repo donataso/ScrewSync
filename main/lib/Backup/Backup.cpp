@@ -233,7 +233,8 @@ namespace Backup
 
         if (hasSettings) {
             Settings::Wired wired = hasPins ? Settings::Wired{PinMap::wired(g_pins, PinMap::Feature::Homing),
-                                                              PinMap::wired(g_pins, PinMap::Feature::Probe)}
+                                                              PinMap::wired(g_pins, PinMap::Feature::Probe),
+                                                              PinMap::wired(g_pins, PinMap::Feature::Pendant)}
                                             : Pins::savedWired();
             Settings::applyFeatureDefaults(g_doc.settings, settingsMask, wired);
         }

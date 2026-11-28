@@ -102,6 +102,7 @@ namespace Settings
         {"xMotorEnabled", FieldType::Bool, offsetof(Conf, xMotorEnabled), 0, 0},
         {"homingEnabled", FieldType::Bool, offsetof(Conf, homingEnabled), 0, 0},
         {"probeEnabled", FieldType::Bool, offsetof(Conf, probeEnabled), 0, 0},
+        {"pendantEnabled", FieldType::Bool, offsetof(Conf, pendantEnabled), 0, 0},
         {"ngcLogging", FieldType::Bool, offsetof(Conf, ngcLogging), 0, 0},
         {"blockDelete", FieldType::Bool, offsetof(Conf, blockDelete), 0, 0},
         {"screwPitchDuZ", FieldType::I32, offsetof(Conf, z.screwPitchDu), 1, 10000000},
@@ -165,6 +166,7 @@ namespace Settings
         JSON_OBJ_DESCR_PRIM(Settings::Conf, xMotorEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, homingEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, probeEnabled, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(Settings::Conf, pendantEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, ngcLogging, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, blockDelete, JSON_TOK_TRUE),
 

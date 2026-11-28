@@ -24,6 +24,7 @@
 #include "Handwheel.hpp"
 #include "Mode.hpp"
 #include "Outputs.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 #include "display_config.hpp"
 #include <stdio.h>
@@ -214,7 +215,7 @@ namespace Switches
                 g_count++;
             }
         }
-        g_dial = Pins::count(Fn::JogStepEncoder) > 0;
+        g_dial = Pins::count(Fn::JogStepEncoder) > 0 || Pendant::wired();
         g_feedDial = Pins::count(Fn::FeedEncoder) > 0;
         g_feedCount = Handwheel::feedOverride();
         if (!g_count && !g_dial && !g_feedDial) {

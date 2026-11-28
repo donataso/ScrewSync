@@ -102,8 +102,10 @@ namespace
     const struct device *const GPIO0 = DEVICE_DT_GET(DT_NODELABEL(gpio0));
     const struct device *const GPIO1 = DEVICE_DT_GET(DT_NODELABEL(gpio1));
 
-    constexpr const char *DISABLED_TEXT[FEATURE_COUNT] = {"X motor disabled", "homing disabled", "probe disabled"};
-    constexpr const char *NOT_WIRED_TEXT[FEATURE_COUNT] = {"X motor not wired", "homing not wired", "probe not wired"};
+    constexpr const char *DISABLED_TEXT[FEATURE_COUNT] = {"X motor disabled", "homing disabled", "probe disabled",
+                                                          "pendant disabled"};
+    constexpr const char *NOT_WIRED_TEXT[FEATURE_COUNT] = {"X motor not wired", "homing not wired", "probe not wired",
+                                                           "pendant not wired"};
 
     Board g_board;
     Map g_active;
@@ -164,12 +166,12 @@ namespace
     uint8_t disabledFeatures(const Settings::Conf &conf)
     {
         return (conf.xMotorEnabled ? 0 : featureBit(Feature::XMotor)) | (conf.homingEnabled ? 0 : featureBit(Feature::Homing)) |
-               (conf.probeEnabled ? 0 : featureBit(Feature::Probe));
+               (conf.probeEnabled ? 0 : featureBit(Feature::Probe)) | (conf.pendantEnabled ? 0 : featureBit(Feature::Pendant));
     }
 
     Settings::Wired wiredIn(const Map &map)
     {
-        return {wired(map, Feature::Homing), wired(map, Feature::Probe)};
+        return {wired(map, Feature::Homing), wired(map, Feature::Probe), wired(map, Feature::Pendant)};
     }
 
     void warnIgnored(const char *msg)
@@ -224,6 +226,23 @@ namespace
         for (size_t i = 0; i < n; i++) {
             gpio_pin_configure(portOf(unused[i]), unused[i] % 32, GPIO_INPUT);
         }
+    }
+
+    void routePendantUart()
+    {
+        const Assignment *tx = find(g_active, Fn::PendantTx);
+        const Assignment *rx = find(g_active, Fn::PendantRx);
+        gpio_dt_spec txSpec = tx ? specOf(*tx, 0) : gpio_dt_spec{};
+        gpio_dt_spec rxSpec = rx ? specOf(*rx, 0) : gpio_dt_spec{};
+        if (!txSpec.port || !rxSpec.port) {
+            esp_rom_gpio_connect_in_signal(GPIO_MATRIX_CONST_ONE_INPUT, U2RXD_IN_IDX, false);
+            return;
+        }
+        bool txInvert = tx->options[0].invert;
+        gpio_pin_configure(txSpec.port, txSpec.pin, txInvert ? GPIO_OUTPUT_LOW : GPIO_OUTPUT_HIGH);
+        esp_rom_gpio_connect_out_signal(gpioOf(g_board, *tx, 0), U2TXD_OUT_IDX, txInvert, false);
+        gpio_pin_configure_dt(&rxSpec, GPIO_INPUT);
+        esp_rom_gpio_connect_in_signal(gpioOf(g_board, *rx, 0), U2RXD_IN_IDX, rx->options[0].invert);
     }
 
     void routePcnt()
@@ -292,6 +311,7 @@ namespace Pins
             g_fault[0] = '\0';
         }
         routePcnt();
+        routePendantUart();
         configureUnused();
     }
 

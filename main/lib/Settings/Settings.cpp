@@ -46,6 +46,7 @@ namespace
         {"xMotorEnabled", &Settings::Conf::xMotorEnabled},
         {"homingEnabled", &Settings::Conf::homingEnabled},
         {"probeEnabled", &Settings::Conf::probeEnabled},
+        {"pendantEnabled", &Settings::Conf::pendantEnabled},
     };
 
     size_t switchIndex(size_t n)
@@ -55,7 +56,9 @@ namespace
 
     bool switchDefault(size_t n, const Settings::Wired &wired)
     {
-        return n == 0 || (n == 1 ? wired.homing : wired.probe);
+        const bool defaults[] = {true, wired.homing, wired.probe, wired.pendant};
+        static_assert(ARRAY_SIZE(defaults) == ARRAY_SIZE(SWITCHES), "one default per switch");
+        return defaults[n];
     }
 
     bool loadKey(const char *key, const Field &f)

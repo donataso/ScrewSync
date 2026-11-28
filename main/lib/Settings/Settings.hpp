@@ -80,6 +80,7 @@ namespace Settings
         bool xMotorEnabled = true;
         bool homingEnabled = false;
         bool probeEnabled = false;
+        bool pendantEnabled = false;
 
         bool ngcLogging = true;
         bool blockDelete = true;
@@ -90,13 +91,14 @@ namespace Settings
 
     extern Conf g_active;
 
-    constexpr size_t CONF_JSON_FIELDS = 59;
+    constexpr size_t CONF_JSON_FIELDS = 60;
     extern const struct json_obj_descr CONF_JSON_DESCR[CONF_JSON_FIELDS];
 
     struct Wired
     {
         bool homing;
         bool probe;
+        bool pendant;
     };
 
     void load();

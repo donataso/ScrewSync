@@ -18,6 +18,7 @@
 #ifndef Handwheel_h
 #define Handwheel_h
 
+#include "PinMap.hpp"
 #include <stdint.h>
 
 namespace Handwheel
@@ -31,6 +32,9 @@ namespace Handwheel
     int64_t jogStep();
     // Feed override encoder count since boot, one per pulse.
     int64_t feedOverride();
+
+    // Adds A/B edges decoded elsewhere (the pendant) to fn's count.
+    void addEdges(PinMap::Fn fn, int32_t edges);
 }
 
 #endif

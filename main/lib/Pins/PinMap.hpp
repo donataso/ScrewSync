@@ -101,6 +101,8 @@ namespace PinMap
         RunningOut,
         EstopOut,
         MistOut,
+        PendantTx,
+        PendantRx,
         Count,
     };
     constexpr size_t FN_COUNT = (size_t)Fn::Count;
@@ -110,6 +112,7 @@ namespace PinMap
         XMotor,
         Homing,
         Probe,
+        Pendant,
         Count,
     };
     constexpr size_t FEATURE_COUNT = (size_t)Feature::Count;

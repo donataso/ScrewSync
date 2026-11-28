@@ -75,4 +75,5 @@ export interface Capabilities {
   has_x_motor: boolean
   has_endstops: boolean
   has_probe: boolean
+  has_pendant: boolean
 }
