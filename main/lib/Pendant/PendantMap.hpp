@@ -1,0 +1,128 @@
+/*
+ * This file is part of the ScrewSync project.
+ * Copyright (c) 2026 Donatas Olsevičius
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+#ifndef PendantMap_h
+#define PendantMap_h
+
+#include "PendantLink.hpp"
+#include "PinMap.hpp"
+#include <stddef.h>
+#include <stdint.h>
+
+// What the channels of each pendant type drive. Pure logic, no Zephyr calls.
+namespace PendantMap
+{
+    constexpr size_t MAX_TYPES = 2;
+    constexpr PinMap::Fn NONE = PinMap::Fn::Count;
+
+    enum class EncoderTarget : uint8_t
+    {
+        None,
+        ZHandwheel,
+        XHandwheel,
+        JogStep,
+        FeedOverride,
+        RapidSpeed,
+        Count,
+    };
+    constexpr size_t ENCODER_TARGET_COUNT = (size_t)EncoderTarget::Count;
+
+    struct EncoderMap
+    {
+        EncoderTarget target = EncoderTarget::None;
+        bool invert = false;
+    };
+
+    struct TypeMap
+    {
+        TypeMap();
+
+        uint16_t typeId = 0;
+        EncoderMap encoders[PendantLink::MAX_ENCODERS];
+        PinMap::Fn buttons[PendantLink::MAX_BUTTONS];
+        PinMap::Fn leds[PendantLink::MAX_LEDS];
+
+        bool feeds(EncoderTarget target) const;
+    };
+
+    struct Entry
+    {
+        bool used = false;
+        uint32_t age = 0;
+        TypeMap map;
+    };
+
+    struct Store
+    {
+        Entry entries[MAX_TYPES];
+    };
+
+    // "" for None.
+    const char *encoderTargetId(EncoderTarget target);
+    int findEncoderTarget(const char *id);
+    // The Handwheel counter of the target, or NONE.
+    PinMap::Fn handwheelFn(EncoderTarget target);
+    // The switch functions, without the sensors.
+    bool buttonAllowed(PinMap::Fn fn);
+    bool ledAllowed(PinMap::Fn fn);
+    // PinMap::featureBit mask of the features the target belongs to.
+    uint8_t featuresOf(PinMap::Fn fn);
+    uint8_t featuresOf(EncoderTarget target);
+    // Unmaps the targets of the features in the mask. True if any was mapped.
+    bool removeFeatures(TypeMap &map, uint8_t mask);
+    bool removeFeatures(Store &store, uint8_t mask);
+    // "" for NONE.
+    const char *fnId(PinMap::Fn fn);
+
+    // nullptr if the type has no entry.
+    const TypeMap *find(const Store &store, uint16_t typeId);
+    // Replaces the type's entry, else fills a free one, else the oldest.
+    void put(Store &store, const TypeMap &map);
+    // Makes the type's entry the newest. False if it has none or is the newest already.
+    bool touch(Store &store, uint16_t typeId);
+
+    // Saved form, keyed by id, so new functions do not break a saved map.
+    constexpr uint32_t STORED_MAGIC = 0x504e4431; // "PND1"
+
+    struct StoredEncoder
+    {
+        char target[PinMap::ID_MAX + 1];
+        uint8_t invert;
+    };
+
+    struct StoredType
+    {
+        uint8_t used;
+        uint16_t typeId;
+        uint32_t age;
+        StoredEncoder encoders[PendantLink::MAX_ENCODERS];
+        char buttons[PendantLink::MAX_BUTTONS][PinMap::ID_MAX + 1];
+        char leds[PendantLink::MAX_LEDS][PinMap::ID_MAX + 1];
+    };
+
+    struct Stored
+    {
+        uint32_t magic;
+        StoredType types[MAX_TYPES];
+    };
+
+    void toStored(const Store &store, Stored &out);
+    // False if in is not a stored map. Drops (with warn) what this firmware does not know.
+    bool fromStored(const Stored &in, Store &out, PinMap::Warn warn);
+}
+
+#endif

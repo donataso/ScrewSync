@@ -25,12 +25,14 @@
 #include "Mode.hpp"
 #include "Outputs.hpp"
 #include "Pendant.hpp"
+#include "PendantButton.hpp"
 #include "Pins.hpp"
 #include "display_config.hpp"
 #include <stdio.h>
 #include <string.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 
 LOG_MODULE_REGISTER(switches, LOG_LEVEL_INF);
 
@@ -45,6 +47,8 @@ namespace
     constexpr size_t COMMAND_MAX = 32;
     // The same timing as the display's jog buttons.
     constexpr uint32_t JOG_HOLD_DELAY_MS = 3 * JOG_REPEAT_INTERVAL_MS;
+    constexpr int DIAL_JOG_STEP = 0;
+    constexpr int DIAL_FEED = 1;
 
     struct JogFn
     {
@@ -59,22 +63,38 @@ namespace
         {Fn::JogXMinus, "x -"},
     };
 
-    struct Switch
+    struct Target
     {
-        gpio_dt_spec pin;
         const char *action;
         // Jog button: "<axis> <dir>", else nullptr.
         const char *jog;
         bool mist;
-        SwitchDebounce debounce;
         JogButton button;
+    };
+
+    struct Switch
+    {
+        gpio_dt_spec pin;
+        SwitchDebounce debounce;
+        Target target;
+    };
+
+    struct PendantSwitch
+    {
+        PendantButton input;
+        Fn fn = Fn::Count;
+        Fn nextFn = Fn::Count;
+        Target target;
     };
 
     Switch g_switches[PinMap::MAX_ASSIGNMENTS];
     size_t g_count = 0;
+    PendantSwitch g_pendant[Switches::MAX_PENDANT_BUTTONS];
+    struct k_spinlock g_pendantLock;
     char g_reply[Command::MAX_REPLY_LEN];
     bool g_dial = false;
     bool g_feedDial = false;
+    atomic_t g_enabledDials = ATOMIC_INIT(0);
     int64_t g_feedCount = 0;
 
     K_THREAD_STACK_DEFINE(g_pollStack, 4096);
@@ -115,27 +135,47 @@ namespace
         }
     }
 
-    void jog(Switch &s, uint32_t nowMs)
+    void jog(Target &t, bool down, uint32_t nowMs)
     {
         char line[COMMAND_MAX];
-        switch (s.button.update(s.debounce.stable, nowMs, JOG_HOLD_DELAY_MS, JOG_REPEAT_INTERVAL_MS)) {
+        switch (t.button.update(down, nowMs, JOG_HOLD_DELAY_MS, JOG_REPEAT_INTERVAL_MS)) {
         case JogButton::Event::Tap:
-            snprintf(line, sizeof(line), "jog %s", s.jog);
+            snprintf(line, sizeof(line), "jog %s", t.jog);
             apply(line);
             break;
         case JogButton::Event::Hold:
-            snprintf(line, sizeof(line), "jog %s hold", s.jog);
+            snprintf(line, sizeof(line), "jog %s hold", t.jog);
             if (!apply(line)) {
-                s.button.blocked = true;
+                t.button.blocked = true;
             }
             break;
         case JogButton::Event::Release:
-            snprintf(line, sizeof(line), "jog %s release", s.jog);
+            snprintf(line, sizeof(line), "jog %s release", t.jog);
             apply(line);
             break;
         case JogButton::Event::None:
             break;
         }
+    }
+
+    void press(Target &t)
+    {
+        if (t.mist) {
+            toggleMist();
+        } else if (t.action) {
+            run(t.action);
+        }
+    }
+
+    // Stops a held jog without a tap; the button stays blocked while held.
+    void cancel(Target &t, bool held)
+    {
+        if (t.jog && t.button.holding && !t.button.blocked) {
+            char line[COMMAND_MAX];
+            snprintf(line, sizeof(line), "jog %s release", t.jog);
+            apply(line);
+        }
+        t.button = {false, false, held, 0, 0};
     }
 
     // One percent per pulse. Turns while no job takes a feed override are dropped.
@@ -149,33 +189,6 @@ namespace
         }
     }
 
-    void pollLoop(void *, void *, void *)
-    {
-        while (true) {
-            uint32_t nowMs = k_uptime_get_32();
-            for (size_t i = 0; i < g_count; i++) {
-                Switch &s = g_switches[i];
-                bool pressed = s.debounce.pressed(gpio_pin_get_dt(&s.pin) > 0, DEBOUNCE_SAMPLES);
-                if (s.jog) {
-                    jog(s, nowMs);
-                } else if (pressed) {
-                    if (s.mist) {
-                        toggleMist();
-                    } else {
-                        run(s.action);
-                    }
-                }
-            }
-            if (g_dial) {
-                JogStepDial::tick(nowMs);
-            }
-            if (g_feedDial) {
-                feedDial();
-            }
-            k_sleep(K_MSEC(POLL_PERIOD_MS));
-        }
-    }
-
     const char *jogOf(Fn fn)
     {
         for (const JogFn &j : JOG_FNS) {
@@ -185,6 +198,92 @@ namespace
         }
         return nullptr;
     }
+
+    Target targetOf(Fn fn)
+    {
+        if ((size_t)fn >= PinMap::FN_COUNT) {
+            return {};
+        }
+        return {PinMap::def(fn).action, jogOf(fn), fn == Fn::Mist, {}};
+    }
+
+    void localTick(Switch &s, uint32_t nowMs)
+    {
+        bool pressed = s.debounce.pressed(gpio_pin_get_dt(&s.pin) > 0, DEBOUNCE_SAMPLES);
+        if (s.target.jog) {
+            jog(s.target, s.debounce.stable, nowMs);
+        } else if (pressed) {
+            press(s.target);
+        }
+    }
+
+    PendantButton::Step nextStep(PendantSwitch &p, Fn &fn)
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
+        fn = p.nextFn;
+        PendantButton::Step step = fn == p.fn ? p.input.next() : PendantButton::Step::None;
+        k_spin_unlock(&g_pendantLock, key);
+        return step;
+    }
+
+    void pendantTick(PendantSwitch &p, uint32_t nowMs)
+    {
+        Fn fn;
+        PendantButton::Step step;
+        while ((step = nextStep(p, fn)) != PendantButton::Step::None) {
+            Target &t = p.target;
+            switch (step) {
+            case PendantButton::Step::Press:
+                if (t.jog) {
+                    jog(t, true, nowMs);
+                } else {
+                    press(t);
+                }
+                break;
+            case PendantButton::Step::Release:
+                if (t.jog) {
+                    jog(t, false, nowMs);
+                }
+                break;
+            case PendantButton::Step::Adopt:
+            case PendantButton::Step::None:
+                cancel(t, p.input.level);
+                break;
+            }
+        }
+        if (fn != p.fn) {
+            cancel(p.target, p.input.level);
+            p.fn = fn;
+            p.target = targetOf(fn);
+            p.target.button.blocked = p.input.level;
+            return;
+        }
+        if (p.target.jog) {
+            jog(p.target, p.input.level, nowMs);
+        }
+    }
+
+    void pollLoop(void *, void *, void *)
+    {
+        while (true) {
+            uint32_t nowMs = k_uptime_get_32();
+            for (size_t i = 0; i < g_count; i++) {
+                localTick(g_switches[i], nowMs);
+            }
+            for (PendantSwitch &p : g_pendant) {
+                pendantTick(p, nowMs);
+            }
+            g_dial = g_dial || atomic_test_bit(&g_enabledDials, DIAL_JOG_STEP);
+            if (g_dial) {
+                JogStepDial::tick(nowMs);
+            }
+            g_feedDial = g_feedDial || atomic_test_bit(&g_enabledDials, DIAL_FEED);
+            if (g_feedDial) {
+                feedDial();
+            }
+            k_sleep(K_MSEC(POLL_PERIOD_MS));
+        }
+    }
 }
 
 namespace Switches
@@ -192,36 +291,78 @@ namespace Switches
     void begin()
     {
         for (size_t f = 0; f < PinMap::FN_COUNT; f++) {
-            const PinMap::FnDef &d = PinMap::def((Fn)f);
-            const char *jog = jogOf((Fn)f);
-            bool mist = (Fn)f == Fn::Mist;
-            if (!d.action && !jog && !mist) {
+            Target target = targetOf((Fn)f);
+            if (!target.action && !target.jog && !target.mist) {
                 continue;
             }
             for (size_t n = 0; n < Pins::count((Fn)f) && g_count < PinMap::MAX_ASSIGNMENTS; n++) {
                 Switch &s = g_switches[g_count];
                 if (!Pins::spec((Fn)f, n, 0, s.pin) || !gpio_is_ready_dt(&s.pin)) {
-                    LOG_ERR("%s: GPIO not ready", d.id);
+                    LOG_ERR("%s: GPIO not ready", PinMap::def((Fn)f).id);
                     continue;
                 }
                 gpio_pin_configure_dt(&s.pin, GPIO_INPUT);
-                s.action = d.action;
-                s.jog = jog;
-                s.mist = mist;
+                s.target = target;
                 // A switch held at boot does not fire.
                 bool held = gpio_pin_get_dt(&s.pin) > 0;
                 s.debounce = {held, 0};
-                s.button = {false, false, held, 0, 0};
+                s.target.button = {false, false, held, 0, 0};
                 g_count++;
             }
         }
-        g_dial = Pins::count(Fn::JogStepEncoder) > 0 || Pendant::wired();
+        g_dial = Pins::count(Fn::JogStepEncoder) > 0;
         g_feedDial = Pins::count(Fn::FeedEncoder) > 0;
         g_feedCount = Handwheel::feedOverride();
-        if (!g_count && !g_dial && !g_feedDial) {
+        if (!g_count && !g_dial && !g_feedDial && !Pendant::wired()) {
             return;
         }
         k_thread_create(&g_pollThreadData, g_pollStack, K_THREAD_STACK_SIZEOF(g_pollStack), pollLoop, nullptr,
                         nullptr, nullptr, K_PRIO_PREEMPT(7), 0, K_NO_WAIT);
+    }
+
+    void mapPendantButtons(const Fn *fns, size_t count)
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
+        for (size_t i = 0; i < MAX_PENDANT_BUTTONS; i++) {
+            PendantSwitch &p = g_pendant[i];
+            Fn fn = i < count ? fns[i] : Fn::Count;
+            if (fn != p.nextFn) {
+                p.nextFn = fn;
+                p.input.pendingEdges = 0;
+            }
+        }
+        k_spin_unlock(&g_pendantLock, key);
+    }
+
+    void postPendantButton(size_t i, uint8_t edges, bool held)
+    {
+        if (i >= MAX_PENDANT_BUTTONS) {
+            return;
+        }
+        k_spinlock_key_t key = k_spin_lock(&g_pendantLock);
+        g_pendant[i].input.post(edges, held);
+        k_spin_unlock(&g_pendantLock, key);
+    }
+
+    void baselinePendantButton(size_t i, bool held)
+    {
+        postPendantButton(i, 0, held);
+    }
+
+    void releasePendantButtons()
+    {
+        for (size_t i = 0; i < MAX_PENDANT_BUTTONS; i++) {
+            postPendantButton(i, 0, false);
+        }
+    }
+
+    void enableDials(bool jogStep, bool feedOverride)
+    {
+        if (jogStep) {
+            atomic_set_bit(&g_enabledDials, DIAL_JOG_STEP);
+        }
+        if (feedOverride) {
+            atomic_set_bit(&g_enabledDials, DIAL_FEED);
+        }
     }
 }

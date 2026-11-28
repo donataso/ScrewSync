@@ -163,12 +163,6 @@ namespace
         }
     }
 
-    uint8_t disabledFeatures(const Settings::Conf &conf)
-    {
-        return (conf.xMotorEnabled ? 0 : featureBit(Feature::XMotor)) | (conf.homingEnabled ? 0 : featureBit(Feature::Homing)) |
-               (conf.probeEnabled ? 0 : featureBit(Feature::Probe)) | (conf.pendantEnabled ? 0 : featureBit(Feature::Pendant));
-    }
-
     Settings::Wired wiredIn(const Map &map)
     {
         return {wired(map, Feature::Homing), wired(map, Feature::Probe), wired(map, Feature::Pendant)};
@@ -356,6 +350,12 @@ namespace Pins
         }
         bool disabled = g_disabledFeatures & featureBit(feature);
         return (disabled ? DISABLED_TEXT : NOT_WIRED_TEXT)[(size_t)feature];
+    }
+
+    uint8_t disabledFeatures(const Settings::Conf &conf)
+    {
+        return (conf.xMotorEnabled ? 0 : featureBit(Feature::XMotor)) | (conf.homingEnabled ? 0 : featureBit(Feature::Homing)) |
+               (conf.probeEnabled ? 0 : featureBit(Feature::Probe)) | (conf.pendantEnabled ? 0 : featureBit(Feature::Pendant));
     }
 
     void clearDisabledFeatures()

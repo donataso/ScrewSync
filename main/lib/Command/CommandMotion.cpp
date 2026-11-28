@@ -17,9 +17,7 @@
  */
 #include "CommandInternal.hpp"
 #include "Jog.hpp"
-#include "Motion.hpp"
 #include "RunSettings.hpp"
-#include <zephyr/sys/util.h>
 
 namespace
 {
@@ -61,6 +59,17 @@ namespace
             snprintf(out, outMax, "ok %s %c%s", axisTok, rest[0], isHold ? " hold" : "");
         }
     }
+
+    void jogSpeed(const char *v, char *out, size_t outMax)
+    {
+        long du;
+        if (!Command::Detail::parseLong(v, du) || du < 0 || du > INT32_MAX) {
+            snprintf(out, outMax, "err jog speed <du/min|0>");
+            return;
+        }
+        Stepper::setSpeedOverride((int32_t)du);
+        snprintf(out, outMax, "ok speed=%ld", du);
+    }
 }
 
 namespace Command::Detail
@@ -72,30 +81,23 @@ namespace Command::Detail
             jogStep(skipSpaces(a + 4), out, outMax);
             return;
         }
+        if (!strncmp(a, "speed ", 6)) {
+            jogSpeed(skipSpaces(a + 6), out, outMax);
+            return;
+        }
         char axisTok[4];
         Stepper::Axis axis;
         const char *rest;
         if (!takeAxis(a, "jog",
-                      "jog step [<deci-microns>|next] | z|x +|- [hold|release] | "
-                      "speed <du/min|0> | status",
+                      "jog step [<deci-microns>|next] | speed <du/min|0> | z|x +|- [hold|release] | status",
                       axisTok, axis, rest, out, outMax)) {
             return;
         }
 
-        char *end;
         if (!*rest || !strcmp(rest, "status")) {
             snprintf(out, outMax, "ok axis=%s", axisTok);
         } else if (rest[0] == '+' || rest[0] == '-') {
             jogPress(axis, axisTok, rest, out, outMax);
-        } else if (!strncmp(rest, "speed ", 6)) {
-            long v = strtol(rest + 6, &end, 10);
-            if (end == rest + 6 || *end || v < 0) {
-                snprintf(out, outMax, "err jog %s speed <du/min|0>", axisTok);
-            } else {
-                int64_t steps = v == 0 ? 0 : MAX(Motion::duToSteps(axis, (double)v / 60.0), 1);
-                Stepper::setSpeedOverride(axis, (int32_t)MIN(steps, INT32_MAX));
-                snprintf(out, outMax, "ok %s speed=%ld", axisTok, v);
-            }
         } else {
             snprintf(out, outMax, "err jog '%s'", rest);
         }

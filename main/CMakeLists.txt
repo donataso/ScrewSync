@@ -67,6 +67,9 @@ target_sources(app PRIVATE
     lib/PendantLink/PendantLink.cpp
     lib/Pendant/Pendant.cpp
     lib/Pendant/PendantSession.cpp
+    lib/Pendant/PendantMap.cpp
+    lib/Pendant/PendantMapJson.cpp
+    lib/Pendant/RapidDial.cpp
     lib/Stepper/Stepper.cpp
     lib/Stepper/StepperRamp.cpp
     lib/Stepper/StepperLimits.cpp

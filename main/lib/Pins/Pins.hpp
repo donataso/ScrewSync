@@ -41,6 +41,8 @@ namespace Pins
 
     const char *unavailable(PinMap::Feature feature);
     void clearDisabledFeatures();
+    // PinMap::featureBit mask of the features the settings turn off.
+    uint8_t disabledFeatures(const Settings::Conf &conf);
     Settings::Wired savedWired();
 
     bool inputActive(PinMap::Fn fn, size_t nth, uint64_t levels);

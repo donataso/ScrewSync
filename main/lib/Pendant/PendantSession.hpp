@@ -41,6 +41,8 @@ namespace PendantSession
     {
         int16_t encoders[PendantLink::MAX_ENCODERS] = {};
         size_t encoderCount = 0;
+        uint8_t buttonEdges[PendantLink::MAX_BUTTONS] = {};
+        size_t buttonCount = 0;
     };
 
     class Session
@@ -67,6 +69,12 @@ namespace PendantSession
         uint16_t typeId() const
         {
             return knownTypeId;
+        }
+
+        // As of the last hello or inputs frame.
+        bool buttonHeld(size_t i) const
+        {
+            return PendantLink::buttonHeld(last.buttons[i]);
         }
 
     private:

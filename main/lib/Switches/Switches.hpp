@@ -18,14 +18,32 @@
 #ifndef Switches_h
 #define Switches_h
 
-// Switch inputs of the pin map. Each press runs the function's action
-// through the command dispatcher, the same as a display command. Jog
-// buttons tap, hold and release like the display's. A mist switch toggles
-// the mist output at once. Also runs the jog step and feed override encoders.
+#include "PinMap.hpp"
+#include <stddef.h>
+#include <stdint.h>
+
+// Switch inputs of the pin map and the pendant buttons. Each press runs the
+// function's action through the command dispatcher, the same as a display
+// command. Jog buttons tap, hold and release like the display's. A mist
+// switch toggles the mist output at once. Also runs the jog step and feed
+// override encoders.
 namespace Switches
 {
+    constexpr size_t MAX_PENDANT_BUTTONS = 32;
+
     // Call after Pins::begin() and the modules that the commands use.
     void begin();
+
+    // Pendant button i runs fns[i] (PinMap::Fn::Count: nothing). A held button is released first.
+    void mapPendantButtons(const PinMap::Fn *fns, size_t count);
+    // Edges since the last post, and the level after them.
+    void postPendantButton(size_t i, uint8_t edges, bool held);
+    // A new baseline: the level changes with no action.
+    void baselinePendantButton(size_t i, bool held);
+    void releasePendantButtons();
+
+    // The pendant feeds these dials; they run from now on.
+    void enableDials(bool jogStep, bool feedOverride);
 }
 
 #endif

@@ -49,6 +49,10 @@ namespace PendantSession
         for (size_t i = 0; i < out.encoderCount; i++) {
             out.encoders[i] = PendantLink::encoderDelta(now.encoders[i], last.encoders[i]);
         }
+        out.buttonCount = knownLayout.total(PendantLink::Channel::Button);
+        for (size_t i = 0; i < out.buttonCount; i++) {
+            out.buttonEdges[i] = PendantLink::buttonEdges(now.buttons[i], last.buttons[i]);
+        }
         last = now;
         lastInputsMs = nowMs;
         return true;

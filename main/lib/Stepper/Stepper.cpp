@@ -27,7 +27,10 @@
 #include <zephyr/drivers/counter.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
+#include <zephyr/sys/util.h>
 #include <initializer_list>
+#include <math.h>
 #include <utility>
 
 LOG_MODULE_REGISTER(stepper, LOG_LEVEL_INF);
@@ -112,6 +115,7 @@ namespace
         false,
         false,
     };
+    atomic_t g_speedOverrideDuPerMin = ATOMIC_INIT(0);
 
     AxisState &stateOf(Stepper::Axis axis)
     {
@@ -536,11 +540,24 @@ namespace Stepper
         return running;
     }
 
-    void setSpeedOverride(Axis axis, int32_t speedStepsPerSec)
+    void setSpeedOverride(int32_t speedDuPerMin)
     {
-        AxisState &s = stateOf(axis);
-        k_spinlock_key_t key = k_spin_lock(&s.lock);
-        s.speedOverride = speedStepsPerSec;
-        k_spin_unlock(&s.lock, key);
+        for (Axis axis : {Axis::Z, Axis::X}) {
+            AxisState &s = stateOf(axis);
+            int32_t steps = 0;
+            if (speedDuPerMin > 0) {
+                int32_t du = MIN(speedDuPerMin, s.cfg->speedRapidDuPerMin);
+                steps = (int32_t)MAX(llround((double)du * s.cfg->motorSteps / s.cfg->screwPitchDu / 60.0), 1);
+            }
+            k_spinlock_key_t key = k_spin_lock(&s.lock);
+            s.speedOverride = steps;
+            k_spin_unlock(&s.lock, key);
+        }
+        atomic_set(&g_speedOverrideDuPerMin, speedDuPerMin);
+    }
+
+    int32_t speedOverride()
+    {
+        return (int32_t)atomic_get(&g_speedOverrideDuPerMin);
     }
 }

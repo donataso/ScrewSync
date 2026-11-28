@@ -161,3 +161,33 @@ ZTEST(pendant_session, test_outputs_on_change_and_heartbeat)
     connect(s, 0, 2 * OUTPUTS_PERIOD_MS);
     zassert_true(s.outputsDue(out, 2 * OUTPUTS_PERIOD_MS));
 }
+
+ZTEST(pendant_session, test_button_edges_and_held)
+{
+    Session s;
+    Deltas d;
+    PendantLink::Hello h;
+    h.typeId = 7;
+    h.layout = LAYOUT;
+    h.inputs.buttons[0] = 1;
+    h.inputs.buttons[2] = 15;
+    uint8_t wire[PendantLink::MAX_WIRE];
+    Frame f = parse(wire, PendantLink::encodeHello(h, wire, sizeof(wire)));
+    zassert_equal(s.hello(f.payload, f.len, 0), HelloResult::Accepted);
+    zassert_true(s.buttonHeld(0));
+    zassert_false(s.buttonHeld(1));
+
+    PendantLink::Inputs in;
+    in.buttons[0] = 2;
+    in.buttons[1] = 2;
+    in.buttons[2] = 0;
+    f = parse(wire, PendantLink::encodeInputs(LAYOUT, in, wire, sizeof(wire)));
+    zassert_true(s.inputs(f.payload, f.len, 10, d));
+    zassert_equal(d.buttonCount, 3);
+    zassert_equal(d.buttonEdges[0], 1);
+    zassert_equal(d.buttonEdges[1], 2);
+    zassert_equal(d.buttonEdges[2], 1);
+    zassert_false(s.buttonHeld(0));
+    zassert_false(s.buttonHeld(1));
+    zassert_false(s.buttonHeld(2));
+}

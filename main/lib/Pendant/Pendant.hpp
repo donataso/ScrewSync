@@ -18,12 +18,29 @@
 #ifndef Pendant_h
 #define Pendant_h
 
+#include "PendantMap.hpp"
+#include <stddef.h>
+
 // The pendant link on a UART routed to the pin map's pendant pins.
 namespace Pendant
 {
     // After Pins and Handwheel.
     void begin();
     bool wired();
+
+    // Pendant maps, see PendantMapJson.hpp.
+    int toJson(char *out, size_t outMax);
+    // Validates and saves one type's map; nullptr on success, else the reason.
+    const char *fromJson(char *json, size_t len);
+    // Unmaps the saved targets of the features the settings turn off.
+    void clearDisabledFeatures();
+
+    // All types' maps for the backup, see PendantMapJson.hpp.
+    int backupJson(char *out, size_t outMax);
+    // Decodes and validates, no save; nullptr on success, else the reason.
+    const char *parseBackup(char *json, size_t len, PendantMap::Store &out);
+    // Replaces all types' maps and saves; nullptr on success, else the reason.
+    const char *restore(const PendantMap::Store &store);
 }
 
 #endif

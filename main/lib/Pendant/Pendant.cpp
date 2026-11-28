@@ -17,13 +17,23 @@
  */
 #include "Pendant.hpp"
 #include "Handwheel.hpp"
+#include "Motion.hpp"
+#include "Outputs.hpp"
 #include "PendantLink.hpp"
+#include "PendantMap.hpp"
+#include "PendantMapJson.hpp"
 #include "PendantSession.hpp"
+#include "PersistBlob.hpp"
 #include "Pins.hpp"
+#include "RapidDial.hpp"
+#include "Settings.hpp"
+#include "Stepper.hpp"
+#include "Switches.hpp"
 #include "Watchdog.hpp"
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
 LOG_MODULE_REGISTER(pendant, LOG_LEVEL_INF);
@@ -32,14 +42,17 @@ LOG_MODULE_REGISTER(pendant, LOG_LEVEL_INF);
 #error "The pendant link needs uart2 enabled in the board overlay"
 #endif
 
+using PendantMap::EncoderTarget;
 using PinMap::Fn;
+
+static_assert(PendantLink::MAX_BUTTONS <= Switches::MAX_PENDANT_BUTTONS, "a switch per pendant button");
 
 namespace
 {
     constexpr int32_t TICK_MS = 5;
     constexpr int THREAD_PRIORITY = 6;
-    // Until the mapping is configurable.
-    constexpr Fn ENCODER_FNS[] = {Fn::ZHandwheel, Fn::XHandwheel, Fn::JogStepEncoder};
+    constexpr const char *NVS_NS = "pendant";
+    constexpr const char *NVS_KEY = "map";
 
     const struct device *const UART = DEVICE_DT_GET(DT_NODELABEL(uart2));
 
@@ -53,6 +66,18 @@ namespace
     PendantSession::Session g_session;
     PendantLink::Outputs g_outputs;
     uint8_t g_warnedVersion = PendantLink::VERSION;
+
+    // g_store, g_stored and g_connected under g_storeLock; g_map is the link thread's copy.
+    K_MUTEX_DEFINE(g_storeLock);
+    PendantMap::Store g_store;
+    PendantMapJson::Connected g_connected;
+    PendantMap::Stored g_stored;
+    PendantMap::TypeMap g_map;
+    atomic_t g_mapChanged = ATOMIC_INIT(0);
+    RapidDial::Dial g_rapid;
+    // At boot, as the active pin map.
+    uint8_t g_disabledFeatures = 0;
+    char g_err[PinMap::ERROR_MAX];
 
     void onIrq(const struct device *dev, void *)
     {
@@ -73,12 +98,90 @@ namespace
         }
     }
 
+    void warnIgnored(const char *msg)
+    {
+        LOG_WRN("%s, ignored", msg);
+    }
+
+    void load()
+    {
+        size_t n = PersistBlob::load(NVS_NS, NVS_KEY, &g_stored, sizeof(g_stored));
+        if (n == 0) {
+            return;
+        }
+        if (n != sizeof(g_stored) || !PendantMap::fromStored(g_stored, g_store, warnIgnored)) {
+            LOG_ERR("saved pendant map does not fit this firmware, ignored");
+            g_store = {};
+        }
+    }
+
+    // Under g_storeLock.
+    bool save()
+    {
+        PendantMap::toStored(g_store, g_stored);
+        return PersistBlob::save(NVS_NS, NVS_KEY, &g_stored, sizeof(g_stored));
+    }
+
+    void touchType()
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        if (PendantMap::touch(g_store, g_session.typeId()) && !save()) {
+            LOG_ERR("pendant map save failed");
+        }
+        k_mutex_unlock(&g_storeLock);
+    }
+
+    void applyMap()
+    {
+        const PendantLink::Layout &layout = g_session.layout();
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        const PendantMap::TypeMap *found = PendantMap::find(g_store, g_session.typeId());
+        g_map = found ? *found : PendantMap::TypeMap();
+        PendantMap::removeFeatures(g_map, g_disabledFeatures);
+        g_connected = {true, g_session.typeId(), (uint8_t)layout.total(PendantLink::Channel::Encoder),
+                       (uint8_t)layout.total(PendantLink::Channel::Button),
+                       (uint8_t)layout.total(PendantLink::Channel::Led)};
+        k_mutex_unlock(&g_storeLock);
+        Switches::mapPendantButtons(g_map.buttons, PendantLink::MAX_BUTTONS);
+        Switches::enableDials(g_map.feeds(EncoderTarget::JogStep), g_map.feeds(EncoderTarget::FeedOverride));
+    }
+
+    bool hasXMotor()
+    {
+        return Pins::count(Fn::XMotor) > 0;
+    }
+
+    int32_t rapidMaxDuPerMin()
+    {
+        int32_t z = Settings::g_active.z.speedRapidDuPerMin;
+        int32_t x = hasXMotor() ? Settings::g_active.x.speedRapidDuPerMin : 0;
+        return MAX(z, x);
+    }
+
+    void turnRapid(int32_t edges, int64_t nowMs)
+    {
+        int32_t before = Stepper::speedOverride();
+        int32_t speed = g_rapid.turn(edges, (uint32_t)nowMs, before, rapidMaxDuPerMin());
+        if (speed != before) {
+            Stepper::setSpeedOverride(speed);
+        }
+    }
+
     void onHello(int64_t nowMs)
     {
         switch (g_session.hello(g_parser.payload, g_parser.payloadLen, nowMs)) {
         case PendantSession::HelloResult::Accepted:
+        {
             LOG_INF("pendant type %u connected", g_session.typeId());
+            atomic_clear(&g_mapChanged);
+            touchType();
+            applyMap();
+            size_t buttons = g_session.layout().total(PendantLink::Channel::Button);
+            for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
+                Switches::baselinePendantButton(i, i < buttons && g_session.buttonHeld(i));
+            }
             break;
+        }
         case PendantSession::HelloResult::OtherVersion:
             if (g_parser.payload[0] != g_warnedVersion) {
                 g_warnedVersion = g_parser.payload[0];
@@ -97,9 +200,21 @@ namespace
         if (!g_session.inputs(g_parser.payload, g_parser.payloadLen, nowMs, deltas)) {
             return;
         }
-        for (size_t i = 0; i < deltas.encoderCount && i < ARRAY_SIZE(ENCODER_FNS); i++) {
-            if (deltas.encoders[i] != 0) {
-                Handwheel::addEdges(ENCODER_FNS[i], deltas.encoders[i]);
+        for (size_t i = 0; i < deltas.encoderCount; i++) {
+            const PendantMap::EncoderMap &e = g_map.encoders[i];
+            int32_t edges = e.invert ? -deltas.encoders[i] : deltas.encoders[i];
+            if (edges == 0) {
+                continue;
+            }
+            if (e.target == EncoderTarget::RapidSpeed) {
+                turnRapid(edges, nowMs);
+            } else if (PendantMap::handwheelFn(e.target) != PendantMap::NONE) {
+                Handwheel::addEdges(PendantMap::handwheelFn(e.target), edges);
+            }
+        }
+        for (size_t i = 0; i < deltas.buttonCount; i++) {
+            if (deltas.buttonEdges[i] != 0) {
+                Switches::postPendantButton(i, deltas.buttonEdges[i], g_session.buttonHeld(i));
             }
         }
     }
@@ -119,6 +234,14 @@ namespace
         }
     }
 
+    void updateLeds()
+    {
+        for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {
+            Fn fn = g_map.leds[i];
+            g_outputs.leds[i] = fn != PendantMap::NONE && Outputs::commanded(fn);
+        }
+    }
+
     void loop(void *, void *, void *)
     {
         uint8_t wire[PendantLink::MAX_WIRE];
@@ -129,10 +252,18 @@ namespace
             receive(nowMs);
             if (g_session.lost(nowMs)) {
                 LOG_WRN("pendant lost");
+                Switches::releasePendantButtons();
+                k_mutex_lock(&g_storeLock, K_FOREVER);
+                g_connected = {};
+                k_mutex_unlock(&g_storeLock);
+            }
+            if (g_session.known() && atomic_clear(&g_mapChanged)) {
+                applyMap();
             }
             if (g_session.whoAreYouDue(nowMs)) {
                 write(wire, PendantLink::encodeWhoAreYou(wire, sizeof(wire)));
             }
+            updateLeds();
             if (g_session.outputsDue(g_outputs, nowMs)) {
                 write(wire, PendantLink::encodeOutputs(g_session.layout(), g_outputs, wire, sizeof(wire)));
             }
@@ -150,6 +281,8 @@ namespace Pendant
 
     void begin()
     {
+        g_disabledFeatures = Pins::disabledFeatures(Settings::g_active);
+        load();
         if (!wired()) {
             return;
         }
@@ -161,5 +294,63 @@ namespace Pendant
         uart_irq_rx_enable(UART);
         k_thread_create(&g_threadData, g_stack, K_THREAD_STACK_SIZEOF(g_stack), loop, nullptr, nullptr, nullptr,
                         K_PRIO_PREEMPT(THREAD_PRIORITY), 0, K_NO_WAIT);
+    }
+
+    int toJson(char *out, size_t outMax)
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        int len = PendantMapJson::encode(g_store, g_connected, out, outMax);
+        k_mutex_unlock(&g_storeLock);
+        return len;
+    }
+
+    const char *fromJson(char *json, size_t len)
+    {
+        if (!Motion::configurable()) {
+            return "machine not idle";
+        }
+        static PendantMap::TypeMap map;
+        const char *refusal = PendantMapJson::decode(json, len, map, g_err, sizeof(g_err));
+        if (refusal) {
+            return refusal;
+        }
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        PendantMap::put(g_store, map);
+        bool saved = save();
+        k_mutex_unlock(&g_storeLock);
+        atomic_set(&g_mapChanged, 1);
+        return saved ? nullptr : "save failed";
+    }
+
+    void clearDisabledFeatures()
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        if (PendantMap::removeFeatures(g_store, Pins::disabledFeatures(Settings::g_active)) && !save()) {
+            LOG_ERR("pendant map save failed");
+        }
+        k_mutex_unlock(&g_storeLock);
+    }
+
+    int backupJson(char *out, size_t outMax)
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        int len = PendantMapJson::encodeBackup(g_store, out, outMax);
+        k_mutex_unlock(&g_storeLock);
+        return len;
+    }
+
+    const char *parseBackup(char *json, size_t len, PendantMap::Store &out)
+    {
+        return PendantMapJson::decodeBackup(json, len, out, g_err, sizeof(g_err));
+    }
+
+    const char *restore(const PendantMap::Store &store)
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        g_store = store;
+        bool saved = save();
+        k_mutex_unlock(&g_storeLock);
+        atomic_set(&g_mapChanged, 1);
+        return saved ? nullptr : "save failed";
     }
 }

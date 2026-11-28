@@ -19,6 +19,7 @@
 #include "SettingsFields.hpp"
 #include "PersistBlob.hpp"
 #include "Events.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 
 #include <stdio.h>
@@ -133,6 +134,7 @@ namespace
     {
         Settings::deriveSteps(g_active);
         Pins::clearDisabledFeatures();
+        Pendant::clearDisabledFeatures();
         Events::SettingsChanged msg = {};
         Events::publish(&SETTINGS_CHAN, &msg);
     }
