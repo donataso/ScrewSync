@@ -4,6 +4,11 @@ project(screwsync_pendant)
 
 target_sources(app PRIVATE
     src/main.cpp
+    ../main/lib/PendantLink/PendantLink.cpp
+)
+
+target_include_directories(app PRIVATE
+    ../main/lib/PendantLink
 )
 
 target_compile_options(app PRIVATE -Werror)
