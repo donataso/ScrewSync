@@ -63,6 +63,7 @@ target_sources(app PRIVATE
     lib/Encoder/Encoder.cpp
     lib/Encoder/EncoderFilter.cpp
     lib/Handwheel/Handwheel.cpp
+    lib/QuadDecoder/QuadDecoder.cpp
     lib/Stepper/Stepper.cpp
     lib/Stepper/StepperRamp.cpp
     lib/Stepper/StepperLimits.cpp
@@ -126,6 +127,7 @@ target_include_directories(app PRIVATE
     lib/Backup
     lib/Encoder
     lib/Handwheel
+    lib/QuadDecoder
     lib/Stepper
     lib/Sync
     lib/Jog
