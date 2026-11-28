@@ -32,6 +32,7 @@
 #include "Wifi.hpp"
 #include "Machine.hpp"
 #include "Mode.hpp"
+#include "Pendant.hpp"
 #include "WebHttp.hpp"
 #include "WsMessages.hpp"
 
@@ -140,6 +141,8 @@ namespace
     atomic_t g_settingsDirty = ATOMIC_INIT(0);
     atomic_t g_statusDirty = ATOMIC_INIT(0);
     atomic_t g_inputsDirty = ATOMIC_INIT(0);
+    atomic_t g_pendantDirty = ATOMIC_INIT(0);
+    atomic_t g_pendantSubs = ATOMIC_INIT(0);
     atomic_t g_probeDirty = ATOMIC_INIT(0);
     struct k_spinlock g_probeLock;
     Events::ProbeResult g_probeResult;
@@ -160,6 +163,21 @@ namespace
     void onInputs()
     {
         atomic_set(&g_inputsDirty, ALL_SLOTS);
+    }
+
+    void onPendantLive()
+    {
+        atomic_set(&g_pendantDirty, ALL_SLOTS);
+    }
+
+    void setPendant(int slot, bool on)
+    {
+        if (on) {
+            atomic_set_bit(&g_pendantSubs, slot);
+            atomic_set_bit(&g_pendantDirty, slot);
+        } else {
+            atomic_clear_bit(&g_pendantSubs, slot);
+        }
     }
 
     InputSubscribers g_inputSubs;
@@ -313,6 +331,7 @@ namespace
             atomic_clear_bit(&g_settingsDirty, slot);
             atomic_clear_bit(&g_statusDirty, slot);
             atomic_clear_bit(&g_inputsDirty, slot);
+            atomic_clear_bit(&g_pendantDirty, slot);
             atomic_clear_bit(&g_probeDirty, slot);
             atomic_clear_bit(&g_printDirty, slot);
             sendTo(sock, json, WsMessages::status(json, JSON_REPLY_BUF));
@@ -342,6 +361,9 @@ namespace
             }
             if (atomic_test_and_clear_bit(&g_inputsDirty, slot) && inputsSubscribed(slot)) {
                 sendTo(sock, json, WsMessages::inputs(json, JSON_REPLY_BUF));
+            }
+            if (atomic_test_and_clear_bit(&g_pendantDirty, slot) && atomic_test_bit(&g_pendantSubs, slot)) {
+                sendTo(sock, json, WsMessages::pendantLive(json, JSON_REPLY_BUF));
             }
             if (atomic_test_and_clear_bit(&g_probeDirty, slot)) {
                 k_spinlock_key_t key = k_spin_lock(&g_probeLock);
@@ -428,6 +450,11 @@ namespace
                 setInputs(slot, inputsOn);
                 return;
             }
+            bool pendantOn = !strcmp(requested, "pendant on");
+            if (pendantOn || !strcmp(requested, "pendant off")) {
+                setPendant(slot, pendantOn);
+                return;
+            }
             char *line = g_line[slot];
             char *reply = g_reply[slot];
             strncpy(line, requested, WS_RX_BUF - 1);
@@ -480,6 +507,7 @@ namespace
             g_clients[slot] = WsClient{};
             setInputsLocked(slot, false);
             k_mutex_unlock(&g_clientsLock);
+            setPendant(slot, false);
             LOG_INF("ws: slot %d freed", slot);
         }
     }
@@ -543,6 +571,7 @@ namespace WsCommand
     void begin()
     {
         InputSampler::onChange(onInputs);
+        Pendant::onLiveChange(onPendantLive);
         for (int i = 0; i < WS_MAX_CLIENTS; i++) {
             k_sem_init(&g_wsReady[i], 0, 1);
             k_thread_create(&g_wsThreads[i], g_wsStacks[i], WS_STACK_SIZE, wsWorker,

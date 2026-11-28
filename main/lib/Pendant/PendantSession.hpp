@@ -72,6 +72,11 @@ namespace PendantSession
         }
 
         // As of the last hello or inputs frame.
+        const PendantLink::Inputs &lastInputs() const
+        {
+            return last;
+        }
+
         bool buttonHeld(size_t i) const
         {
             return PendantLink::buttonHeld(last.buttons[i]);

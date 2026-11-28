@@ -271,6 +271,23 @@ namespace
         JSON_OBJ_DESCR_PRIM(CmdRequest, line, JSON_TOK_STRING),
         JSON_OBJ_DESCR_PRIM(CmdRequest, id, JSON_TOK_NUMBER),
     };
+    struct PendantLiveMsg
+    {
+        const char *type;
+        bool connected;
+        int32_t encoders[PendantLink::MAX_ENCODERS];
+        size_t encoderCount;
+        bool held[PendantLink::MAX_BUTTONS];
+        size_t heldCount;
+    };
+
+    const struct json_obj_descr PENDANT_LIVE_DESCR[] = {
+        JSON_OBJ_DESCR_PRIM(PendantLiveMsg, type, JSON_TOK_STRING),
+        JSON_OBJ_DESCR_PRIM(PendantLiveMsg, connected, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_ARRAY(PendantLiveMsg, encoders, PendantLink::MAX_ENCODERS, encoderCount, JSON_TOK_NUMBER),
+        JSON_OBJ_DESCR_ARRAY(PendantLiveMsg, held, PendantLink::MAX_BUTTONS, heldCount, JSON_TOK_TRUE),
+    };
+
     constexpr int CMD_REQUEST_LINE_BIT = 1;
     constexpr int CMD_REQUEST_ID_BIT = 2;
 
@@ -342,6 +359,19 @@ namespace WsMessages
         uint64_t levels;
         InputSampler::published(sampled, levels);
         return PinMapJson::encodeInputs(sampled, levels, out, outMax);
+    }
+
+    int pendantLive(char *out, size_t outMax)
+    {
+        Pendant::Live live = Pendant::live();
+        PendantLiveMsg m{"pendant", live.connected, {}, live.encoderCount, {}, live.buttonCount};
+        for (size_t i = 0; i < live.encoderCount; i++) {
+            m.encoders[i] = live.encoders[i];
+        }
+        for (size_t i = 0; i < live.buttonCount; i++) {
+            m.held[i] = live.held[i];
+        }
+        return encode(PENDANT_LIVE_DESCR, m, out, outMax);
     }
 
     int typed(char *out, size_t outMax, const char *type, const char *msg, int32_t id)

@@ -1,0 +1,318 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { fetchPendant, fetchPinFunctions, savePendant, sendCommand } from "../api"
+import { SaveBar, useFooterBar } from "../footer-bar"
+import { disabledFeatures, parseMachineConfig } from "../machine-config"
+import { changedEncoders, connectedMap, ENCODER_TARGET_LABELS, targetOptions, type PendantJson, type PendantTypeJson } from "../pendant"
+import { CONFIGURE_LOCK_MESSAGE, useCanConfigure } from "../state-provider"
+import type { PendantLivePush } from "../types"
+import { Button, LockNotice, Panel, Select, Toggle } from "../ui/primitives"
+import { useToast } from "../ui/toast"
+import { wsPendant, wsSubscribe } from "../ws"
+
+const MOVED_MARK_MS = 500
+
+interface FnInfo {
+  label: string
+  group: string
+}
+
+interface Loaded {
+  doc: PendantJson
+  fns: Record<string, FnInfo>
+  disabled: string[]
+}
+
+function usePendantLive(onConnectedChange: () => void): { held: boolean[]; moved: Set<number> } {
+  const [held, setHeld] = useState<boolean[]>([])
+  const [moved, setMoved] = useState<Set<number>>(new Set())
+  const last = useRef<PendantLivePush | null>(null)
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+  const onChange = useRef(onConnectedChange)
+  onChange.current = onConnectedChange
+
+  useEffect(() => {
+    const timersNow = timers.current
+    const mark = (i: number) => {
+      clearTimeout(timersNow.get(i))
+      setMoved((m) => new Set(m).add(i))
+      timersNow.set(
+        i,
+        setTimeout(() => {
+          timersNow.delete(i)
+          setMoved((m) => {
+            const next = new Set(m)
+            next.delete(i)
+            return next
+          })
+        }, MOVED_MARK_MS),
+      )
+    }
+    wsPendant(true)
+    const unsubscribe = wsSubscribe({
+      onPendant: (live) => {
+        const prev = last.current
+        last.current = live
+        setHeld(live.held)
+        changedEncoders(prev?.encoders, live.encoders).forEach(mark)
+        if (prev && prev.connected !== live.connected) {
+          onChange.current()
+        }
+      },
+      onConnected: (connected) => {
+        if (connected) {
+          wsPendant(true)
+        }
+      },
+    })
+    return () => {
+      unsubscribe()
+      wsPendant(false)
+      timersNow.forEach(clearTimeout)
+      timersNow.clear()
+    }
+  }, [])
+  return { held, moved }
+}
+
+export function PendantScreen() {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
+
+  async function load() {
+    const [doc, fns, config] = await Promise.all([fetchPendant(), fetchPinFunctions(), sendCommand("settings get")])
+    const disabled = config.status === "ok" ? disabledFeatures(parseMachineConfig(config.data)) : []
+    setLoaded({ doc, fns: Object.fromEntries(fns.functions.map((f) => [f.id, { label: f.label, group: f.group }])), disabled })
+    setVersion((v) => v + 1)
+  }
+
+  useEffect(() => {
+    load().catch((e: Error) => setError(e.message))
+  }, [])
+
+  const live = usePendantLive(() => load().catch((e: Error) => setError(e.message)))
+
+  if (!loaded) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-lg font-semibold">Pendant</h1>
+        <Panel>
+          <p className="text-sm text-muted-foreground">{error ? `Could not load the pendant map: ${error}` : "Loading..."}</p>
+        </Panel>
+      </div>
+    )
+  }
+  return <PendantEditor key={version} loaded={loaded} held={live.held} moved={live.moved} reload={load} />
+}
+
+function PendantEditor({
+  loaded,
+  held,
+  moved,
+  reload,
+}: {
+  loaded: Loaded
+  held: boolean[]
+  moved: Set<number>
+  reload: () => Promise<void>
+}) {
+  const initial = connectedMap(loaded.doc)
+  const [saved, setSaved] = useState<PendantTypeJson | null>(initial)
+  const [map, setMap] = useState<PendantTypeJson | null>(initial)
+  const [busy, setBusy] = useState(false)
+  const canConfigure = useCanConfigure()
+  const toast = useToast()
+  const dirty = JSON.stringify(map) !== JSON.stringify(saved)
+  const editable = canConfigure && !busy
+
+  useFooterBar(
+    map && (
+      <SaveBar
+        dirty={dirty}
+        saveDisabled={busy || !canConfigure}
+        discardDisabled={busy}
+        resetDisabled={busy || !canConfigure}
+        onSave={save}
+        onDiscard={() => setMap(saved)}
+        onReset={clear}
+      />
+    ),
+  )
+
+  async function save() {
+    if (!map) {
+      return
+    }
+    setBusy(true)
+    try {
+      const r = await savePendant(map)
+      if (!r.ok) {
+        toast.push(`Not saved: ${r.message}`, "bad")
+        return
+      }
+      setSaved(map)
+      toast.push("Saved.", "good")
+      await reload().catch((e: Error) => toast.push(`Could not load the pendant map: ${e.message}`, "bad"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function blink(led: number) {
+    const r = await sendCommand(`pendant blink ${led + 1}`)
+    if (r.status !== "ok") {
+      toast.push(`Not blinked: ${r.status === "denied" ? r.msg : "no reply"}`, "bad")
+    }
+  }
+
+  function clear() {
+    if (map) {
+      setMap({
+        ...map,
+        encoders: map.encoders.map(() => ({ target: "", invert: false })),
+        buttons: map.buttons.map(() => ""),
+        leds: map.leds.map(() => ""),
+      })
+    }
+  }
+
+  const fnLabel = (id: string) => loaded.fns[id]?.label ?? id
+  const others = loaded.doc.types.filter((t) => t.typeId !== map?.typeId)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-lg font-semibold">Pendant</h1>
+      {!canConfigure && <LockNotice>{CONFIGURE_LOCK_MESSAGE}</LockNotice>}
+      {!map ? (
+        <Panel>
+          <p className="text-sm text-muted-foreground">No pendant connected.</p>
+        </Panel>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">Type {map.typeId}. Turn a wheel or push a button to find its row.</p>
+          {map.encoders.length > 0 && (
+            <Panel title="Encoders">
+              <div className="flex flex-col gap-2">
+                {map.encoders.map((e, i) => (
+                  <Row key={i} label={`Encoder ${i + 1}`} active={moved.has(i)}>
+                    <Select
+                      value={e.target}
+                      disabled={!editable}
+                      onChange={(ev) => setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, target: ev.target.value } : x)) })}
+                    >
+                      <option value="">Not used</option>
+                      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, e.target).map((id) => (
+                        <option key={id} value={id}>
+                          {ENCODER_TARGET_LABELS[id] ?? fnLabel(id)}
+                        </option>
+                      ))}
+                    </Select>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Toggle
+                        checked={e.invert}
+                        disabled={!editable}
+                        label="Invert"
+                        onChange={(v) => setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, invert: v } : x)) })}
+                      />
+                      Invert
+                    </label>
+                  </Row>
+                ))}
+              </div>
+            </Panel>
+          )}
+          {map.buttons.length > 0 && (
+            <Panel title="Buttons">
+              <div className="flex flex-col gap-2">
+                {map.buttons.map((id, i) => (
+                  <Row key={i} label={`Button ${i + 1}`} active={held[i] ?? false}>
+                    <FnSelect
+                      value={id}
+                      options={targetOptions(loaded.doc.buttonTargets, loaded.disabled, id)}
+                      fns={loaded.fns}
+                      disabled={!editable}
+                      onChange={(v) => setMap({ ...map, buttons: map.buttons.map((x, j) => (j === i ? v : x)) })}
+                    />
+                  </Row>
+                ))}
+              </div>
+            </Panel>
+          )}
+          {map.leds.length > 0 && (
+            <Panel title="LEDs">
+              <div className="flex flex-col gap-2">
+                {map.leds.map((id, i) => (
+                  <Row key={i} label={`LED ${i + 1}`} active={false}>
+                    <FnSelect
+                      value={id}
+                      options={targetOptions(loaded.doc.ledTargets, loaded.disabled, id)}
+                      fns={loaded.fns}
+                      disabled={!editable}
+                      onChange={(v) => setMap({ ...map, leds: map.leds.map((x, j) => (j === i ? v : x)) })}
+                    />
+                    <Button onClick={() => blink(i)}>Blink</Button>
+                  </Row>
+                ))}
+              </div>
+            </Panel>
+          )}
+        </>
+      )}
+      {others.length > 0 && (
+        <Panel title="Other saved types">
+          <ul className="text-sm text-muted-foreground">
+            {others.map((t) => (
+              <li key={t.typeId}>Type {t.typeId}: not connected</li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+function Row({ label, active, children }: { label: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${active ? "bg-primary" : "bg-muted"}`} aria-hidden />
+      <span className="w-24 text-sm font-medium">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+function FnSelect({
+  value,
+  options,
+  fns,
+  disabled,
+  onChange,
+}: {
+  value: string
+  options: string[]
+  fns: Record<string, FnInfo>
+  disabled: boolean
+  onChange: (id: string) => void
+}) {
+  const groups = new Map<string, string[]>()
+  for (const id of options) {
+    const group = fns[id]?.group ?? ""
+    groups.set(group, [...(groups.get(group) ?? []), id])
+  }
+  return (
+    <Select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Not used</option>
+      {[...groups].map(([group, ids]) => (
+        <optgroup key={group} label={group}>
+          {ids.map((id) => (
+            <option key={id} value={id}>
+              {fns[id]?.label ?? id}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </Select>
+  )
+}

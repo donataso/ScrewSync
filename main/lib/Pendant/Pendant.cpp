@@ -30,6 +30,7 @@
 #include "Stepper.hpp"
 #include "Switches.hpp"
 #include "Watchdog.hpp"
+#include <string.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -53,6 +54,8 @@ namespace
     constexpr int THREAD_PRIORITY = 6;
     constexpr const char *NVS_NS = "pendant";
     constexpr const char *NVS_KEY = "map";
+    constexpr int64_t BLINK_MS = 2000;
+    constexpr int64_t BLINK_HALF_PERIOD_MS = 125;
 
     const struct device *const UART = DEVICE_DT_GET(DT_NODELABEL(uart2));
 
@@ -78,6 +81,14 @@ namespace
     // At boot, as the active pin map.
     uint8_t g_disabledFeatures = 0;
     char g_err[PinMap::ERROR_MAX];
+
+    struct k_spinlock g_blinkLock;
+    size_t g_blinkLed = 0;
+    int64_t g_blinkUntilMs = 0;
+
+    struct k_spinlock g_liveLock;
+    Pendant::Live g_live;
+    void (*g_onLiveChange)() = nullptr;
 
     void onIrq(const struct device *dev, void *)
     {
@@ -167,6 +178,37 @@ namespace
         }
     }
 
+    bool sameLive(const Pendant::Live &a, const Pendant::Live &b)
+    {
+        return a.connected == b.connected && a.encoderCount == b.encoderCount && a.buttonCount == b.buttonCount &&
+               memcmp(a.encoders, b.encoders, sizeof(a.encoders)) == 0 && memcmp(a.held, b.held, sizeof(a.held)) == 0;
+    }
+
+    void publishLive()
+    {
+        Pendant::Live next;
+        if (g_session.known()) {
+            const PendantLink::Layout &layout = g_session.layout();
+            const PendantLink::Inputs &inputs = g_session.lastInputs();
+            next.connected = true;
+            next.encoderCount = layout.total(PendantLink::Channel::Encoder);
+            for (size_t i = 0; i < next.encoderCount; i++) {
+                next.encoders[i] = inputs.encoders[i];
+            }
+            next.buttonCount = layout.total(PendantLink::Channel::Button);
+            for (size_t i = 0; i < next.buttonCount; i++) {
+                next.held[i] = g_session.buttonHeld(i);
+            }
+        }
+        k_spinlock_key_t key = k_spin_lock(&g_liveLock);
+        bool changed = !sameLive(next, g_live);
+        g_live = next;
+        k_spin_unlock(&g_liveLock, key);
+        if (changed && g_onLiveChange) {
+            g_onLiveChange();
+        }
+    }
+
     void onHello(int64_t nowMs)
     {
         switch (g_session.hello(g_parser.payload, g_parser.payloadLen, nowMs)) {
@@ -180,6 +222,7 @@ namespace
             for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
                 Switches::baselinePendantButton(i, i < buttons && g_session.buttonHeld(i));
             }
+            publishLive();
             break;
         }
         case PendantSession::HelloResult::OtherVersion:
@@ -200,6 +243,7 @@ namespace
         if (!g_session.inputs(g_parser.payload, g_parser.payloadLen, nowMs, deltas)) {
             return;
         }
+        publishLive();
         for (size_t i = 0; i < deltas.encoderCount; i++) {
             const PendantMap::EncoderMap &e = g_map.encoders[i];
             int32_t edges = e.invert ? -deltas.encoders[i] : deltas.encoders[i];
@@ -234,11 +278,18 @@ namespace
         }
     }
 
-    void updateLeds()
+    void updateLeds(int64_t nowMs)
     {
         for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {
             Fn fn = g_map.leds[i];
             g_outputs.leds[i] = fn != PendantMap::NONE && Outputs::commanded(fn);
+        }
+        k_spinlock_key_t key = k_spin_lock(&g_blinkLock);
+        size_t led = g_blinkLed;
+        int64_t untilMs = g_blinkUntilMs;
+        k_spin_unlock(&g_blinkLock, key);
+        if (nowMs < untilMs) {
+            g_outputs.leds[led] = (untilMs - nowMs) / BLINK_HALF_PERIOD_MS % 2 == 0;
         }
     }
 
@@ -256,6 +307,7 @@ namespace
                 k_mutex_lock(&g_storeLock, K_FOREVER);
                 g_connected = {};
                 k_mutex_unlock(&g_storeLock);
+                publishLive();
             }
             if (g_session.known() && atomic_clear(&g_mapChanged)) {
                 applyMap();
@@ -263,7 +315,7 @@ namespace
             if (g_session.whoAreYouDue(nowMs)) {
                 write(wire, PendantLink::encodeWhoAreYou(wire, sizeof(wire)));
             }
-            updateLeds();
+            updateLeds(nowMs);
             if (g_session.outputsDue(g_outputs, nowMs)) {
                 write(wire, PendantLink::encodeOutputs(g_session.layout(), g_outputs, wire, sizeof(wire)));
             }
@@ -294,6 +346,38 @@ namespace Pendant
         uart_irq_rx_enable(UART);
         k_thread_create(&g_threadData, g_stack, K_THREAD_STACK_SIZEOF(g_stack), loop, nullptr, nullptr, nullptr,
                         K_PRIO_PREEMPT(THREAD_PRIORITY), 0, K_NO_WAIT);
+    }
+
+    Live live()
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_liveLock);
+        Live copy = g_live;
+        k_spin_unlock(&g_liveLock, key);
+        return copy;
+    }
+
+    const char *blink(size_t led)
+    {
+        k_mutex_lock(&g_storeLock, K_FOREVER);
+        bool connected = g_connected.connected;
+        size_t leds = g_connected.leds;
+        k_mutex_unlock(&g_storeLock);
+        if (!connected) {
+            return "no pendant connected";
+        }
+        if (led >= leds) {
+            return "no such LED";
+        }
+        k_spinlock_key_t key = k_spin_lock(&g_blinkLock);
+        g_blinkLed = led;
+        g_blinkUntilMs = k_uptime_get() + BLINK_MS;
+        k_spin_unlock(&g_blinkLock, key);
+        return nullptr;
+    }
+
+    void onLiveChange(void (*callback)())
+    {
+        g_onLiveChange = callback;
     }
 
     int toJson(char *out, size_t outMax)

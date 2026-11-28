@@ -11,6 +11,7 @@ import { DeviceScreen } from "./screens/device"
 import { GcodeScreen } from "./screens/gcode"
 import { MdiScreen } from "./screens/mdi"
 import { NetworkScreen } from "./screens/network"
+import { PendantScreen } from "./screens/pendant"
 import { PinsScreen } from "./screens/pins"
 import { SettingsScreen } from "./screens/settings"
 import { ThreadsScreen } from "./screens/threads"
@@ -24,6 +25,7 @@ const NAV = [
   { path: "/settings", label: "Settings" },
   { path: "/calibration", label: "Calibration" },
   { path: "/pins", label: "Pins" },
+  { path: "/pendant", label: "Pendant", needsPendant: true },
   { path: "/network", label: "Network" },
   { path: "/device", label: "Device" },
   { path: "/appearance", label: "Appearance" },
@@ -44,6 +46,9 @@ return <SettingsScreen />
 }
   if (path.startsWith("/network")) {
 return <NetworkScreen />
+}
+  if (path.startsWith("/pendant")) {
+return <PendantScreen />
 }
   if (path.startsWith("/pins")) {
 return <PinsScreen />
@@ -74,7 +79,8 @@ export function App() {
 
 function AppShell() {
   const { path, navigate } = useRouter()
-  const { connected, error } = useDeviceState()
+  const { connected, error, capabilities } = useDeviceState()
+  const nav = NAV.filter((n) => !("needsPendant" in n) || capabilities?.has_pendant)
 
   useEffect(() => {
     document.title = __DEVICE_NAME__
@@ -89,7 +95,7 @@ function AppShell() {
             <Badge tone={connected ? "good" : "bad"}>{connected ? "online" : "offline"}</Badge>
           </div>
           <nav className="flex flex-wrap gap-1">
-            {NAV.map((n) => {
+            {nav.map((n) => {
               const active =
                 n.path === "/mdi"
                   ? path === "/" || path === n.path || path.startsWith(n.path + "/")

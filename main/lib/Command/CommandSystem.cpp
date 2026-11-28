@@ -23,6 +23,7 @@
 #include "DisplayImage.hpp"
 #endif
 #include "Ota.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
@@ -174,6 +175,17 @@ namespace Command::Detail
         } else {
             snprintf(out, outMax, "err pins [reset]");
         }
+    }
+
+    void pendant(const char *args, char *out, size_t outMax)
+    {
+        const char *a = skipSpaces(args);
+        long led = 0;
+        if (strncmp(a, "blink ", 6) != 0 || !parseLong(a + 6, led) || led < 1) {
+            snprintf(out, outMax, "err pendant blink <led 1..n>");
+            return;
+        }
+        reply(out, outMax, Pendant::blink((size_t)(led - 1)), "ok pendant blink %s", a + 6);
     }
 
     void units(const char *args, char *out, size_t outMax)

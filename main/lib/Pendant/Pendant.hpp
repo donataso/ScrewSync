@@ -18,8 +18,10 @@
 #ifndef Pendant_h
 #define Pendant_h
 
+#include "PendantLink.hpp"
 #include "PendantMap.hpp"
 #include <stddef.h>
+#include <stdint.h>
 
 // The pendant link on a UART routed to the pin map's pendant pins.
 namespace Pendant
@@ -34,6 +36,20 @@ namespace Pendant
     const char *fromJson(char *json, size_t len);
     // Unmaps the saved targets of the features the settings turn off.
     void clearDisabledFeatures();
+
+    struct Live
+    {
+        bool connected = false;
+        size_t encoderCount = 0;
+        uint16_t encoders[PendantLink::MAX_ENCODERS] = {};
+        size_t buttonCount = 0;
+        bool held[PendantLink::MAX_BUTTONS] = {};
+    };
+    Live live();
+    // Blinks one LED (0-based) for a short time; nullptr, or the refusal.
+    const char *blink(size_t led);
+    // Called from the link thread when live() changes.
+    void onLiveChange(void (*callback)());
 
     // All types' maps for the backup, see PendantMapJson.hpp.
     int backupJson(char *out, size_t outMax);
