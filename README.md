@@ -137,6 +137,7 @@ Wiring per target, flashing and first setup:
 | [G-code](docs/gcode.md)                    | dialects, codes and parameters          |
 | [Display](docs/screen.md)                  | display UI design and tooling           |
 | [Troubleshooting](docs/troubleshooting.md) | boot problems, support                  |
+| [Pendant](pendant/README.md)               | pendant firmware, build and flash       |
 
 ## Support
 

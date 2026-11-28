@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SOURCES = os.path.join(_ROOT, "main") + os.sep
+_SOURCES = tuple(os.path.join(_ROOT, d) + os.sep for d in ("main", "pendant"))
 
 
 def filtered(args):

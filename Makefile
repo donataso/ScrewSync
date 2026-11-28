@@ -23,11 +23,12 @@ include displays/nextion.mk
 include $(wildcard displays/*/display.mk)
 include targets/template.mk
 include $(wildcard targets/*/target.mk)
+include pendant/Makefile
 
 test:
 	$(ZEPHYR_ENV) west build -b native_sim -d $(TEST_ZEPHYR_BUILD) $(TEST_ZEPHYR_APP) -t run
 
-CPP_SOURCES = $(shell find $(ZEPHYR_APP) $(CURDIR)/displays -name '*.cpp' -o -name '*.hpp')
+CPP_SOURCES += $(shell find $(ZEPHYR_APP) $(CURDIR)/displays -name '*.cpp' -o -name '*.hpp')
 MAX_LINE_LENGTH := 240
 
 format:
@@ -63,7 +64,7 @@ notice-check:
 	python3 scripts/notice.py check
 
 clean:
-	rm -rf $(addprefix $(CURDIR)/.build/,$(TARGETS)) $(TEST_ZEPHYR_BUILD)
+	rm -rf $(addprefix $(CURDIR)/.build/,$(TARGETS)) $(TEST_ZEPHYR_BUILD) $(CLEAN_DIRS)
 
 console:
 	python ./tools/console.py

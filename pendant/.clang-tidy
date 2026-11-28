@@ -1,0 +1,4 @@
+# Deferred logging expands Zephyr macro code that trips these.
+InheritParentConfig: true
+Checks: '-bugprone-implicit-widening-of-multiplication-result,-readability-identifier-naming'
+HeaderFilterRegex: '.*/pendant/src/.*'
