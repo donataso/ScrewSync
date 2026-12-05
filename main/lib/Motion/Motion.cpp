@@ -74,7 +74,7 @@ namespace Motion
     void setSpindleAngle(double deg)
     {
         int32_t countsPerRev = spindleCountsPerRev();
-        int64_t origin = (Encoder::position() - (int64_t)llround(deg * countsPerRev / 360.0)) % countsPerRev;
+        int64_t origin = (Encoder::filteredPosition() - (int64_t)llround(deg * countsPerRev / 360.0)) % countsPerRev;
         Encoder::setOrigin(origin < 0 ? origin + countsPerRev : origin);
         Mode::restartHelix();
     }
@@ -82,7 +82,7 @@ namespace Motion
     float spindleAngleDeg()
     {
         int32_t countsPerRev = spindleCountsPerRev();
-        int64_t count = (Encoder::position() - Encoder::origin()) % countsPerRev;
+        int64_t count = (Encoder::filteredPosition() - Encoder::origin()) % countsPerRev;
         if (count < 0) {
             count += countsPerRev;
         }

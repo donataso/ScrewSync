@@ -191,9 +191,13 @@ How to operate ScrewSync. For wiring and flashing, see
 
 - Thread mode, G-code threading and Gear follow the spindle angle zero.
   Thus a rerun cuts in the same groove: stop, measure, run again.
-- If you re-zero the angle, home an axis or reboot, the next cut starts a
-  new helix. Zeroing the angle puts the new helix through the current
-  tool position, so Gear starts at once.
+- Zeroing the angle puts a new helix through the current tool position at
+  angle 0, so Gear starts at once.
+- Reboot, homing, unhoming, estop, a disabled motor or a change to an
+  axis's screw pitch, motor steps, direction, backlash, max travel or home
+  position forgets the helix.
+  The next cut puts a new one through its start position at the current
+  angle and starts at once.
 - Thread mode, Gear and G33 start the axis from rest on a ramp that joins
   the helix at full speed. Nothing moves behind the start point. In Thread
   mode, X goes in only when Z is on the helix.

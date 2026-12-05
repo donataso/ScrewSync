@@ -65,7 +65,7 @@ namespace
             return;
         }
         g_link.duprDu = dupr;
-        g_entry.phase = helixPhase(g_link, g_link.originAxisPos);
+        g_entry.phase = helixPhase(g_link, g_link.originAxisPos, spindlePos);
     }
 
     const char *startMode(int64_t spindlePos)
@@ -90,10 +90,13 @@ namespace
         }
         g_linkPct = feedOverridePct();
         g_link = {g.axis, overridden(signedPitch()), 1, spindlePos, Stepper::position(g.axis)};
-        int64_t phase = helixPhase(g_link, g_link.originAxisPos);
+        int64_t phase = helixPhase(g_link, g_link.originAxisPos, spindlePos);
         g_entry.begin(phase, 0);
-        // On the helix already, as after zeroing the angle: follow at once.
-        g_joined = Sync::nextOnPhase(spindlePos, phase, countsPerRev(), 1) == spindlePos;
+        int64_t onPhase;
+        g_joined = Sync::onHelix(spindlePos, phase, countsPerRev(), g_link.stepsPerCount(), onPhase);
+        if (g_joined) {
+            g_link.originSpindlePos = onPhase;
+        }
         g_endDirection = 0;
         if (g.stopAfterDu > 0) {
             g_endDirection = feedDirection(signedPitch());

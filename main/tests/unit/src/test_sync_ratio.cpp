@@ -142,3 +142,45 @@ ZTEST(sync_ratio, test_ramp_offset_without_ramp_is_helix)
     zassert_equal(Sync::rampOffset(-10, 0, 0.5), 0);
     zassert_within(Sync::rampOffset(10, 0, 0.5), 5, 1e-9);
 }
+
+ZTEST(sync_ratio, test_nearest_on_phase)
+{
+    zassert_equal(Sync::nearestOnPhase(500, 500, 2400), 500);
+    zassert_equal(Sync::nearestOnPhase(497, 500, 2400), 500);
+    zassert_equal(Sync::nearestOnPhase(503, 500, 2400), 500);
+    zassert_equal(Sync::nearestOnPhase(2398, 2, 2400), 2402);
+    zassert_equal(Sync::nearestOnPhase(2402, 2398, 2400), 2398);
+    zassert_equal(Sync::nearestOnPhase(500 + 2400 * 3, 500, 2400), 500 + 2400 * 3);
+}
+
+ZTEST(sync_ratio, test_on_helix_within_half_a_step)
+{
+    double perCount = 1.0 / 8;
+    int64_t at = 0;
+    zassert_true(Sync::onHelix(504, 500, 2400, perCount, at));
+    zassert_equal(at, 500);
+    zassert_true(Sync::onHelix(496, 500, 2400, -perCount, at));
+    zassert_equal(at, 500);
+    zassert_false(Sync::onHelix(505, 500, 2400, perCount, at));
+    zassert_false(Sync::onHelix(1700, 500, 2400, perCount, at));
+}
+
+ZTEST(sync_ratio, test_forgotten_helix_is_set_through_the_start)
+{
+    double perCount = Sync::ratio(800, 4000, 1, 40000, 2400);
+    Sync::Helix helix;
+    zassert_equal(helix.phase(1234, perCount, 999), 999);
+    zassert_false(helix.forgotten);
+    zassert_equal(helix.phase(1234, perCount, 1500), 999);
+    helix.forgotten = true;
+    zassert_equal(helix.phase(1234, perCount, 1500), 1500);
+}
+
+ZTEST(sync_ratio, test_set_helix_keeps_its_phase)
+{
+    double perCount = Sync::ratio(800, 4000, 1, 40000, 2400);
+    Sync::Helix helix;
+    helix.set(777, 100);
+    zassert_equal(helix.phase(100, perCount, 5000), 777);
+    zassert_equal(helix.phase(100 + 80, perCount, 5000), 777 + 2400);
+}

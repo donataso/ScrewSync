@@ -91,6 +91,7 @@ namespace
     void setHomed(Axis axis, bool homed)
     {
         g_homed[(size_t)axis] = homed;
+        Mode::clearHelix(axis);
         Stepper::setHomingOnly(gateClosed(Settings::g_active.requireHoming));
         if (!homed) {
             Stepper::clearTravelWindow(axis);
@@ -122,7 +123,6 @@ namespace
     {
         Machine::setOrigin(axis, llround(Motion::stepsToDu(axis, Stepper::position(axis))) - cfgOf(axis).homePositionDu);
         setHomed(axis, true);
-        Mode::clearHelix(axis);
         if (++g_index == g_count) {
             end();
             return;

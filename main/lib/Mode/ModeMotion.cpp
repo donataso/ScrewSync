@@ -34,7 +34,7 @@ namespace
         return axis == Stepper::Axis::Z ? Settings::g_active.z : Settings::g_active.x;
     }
 
-    int64_t g_helixRef[2];
+    Sync::Helix g_helix[2];
 
     void endOnClamp(Stepper::Axis axis)
     {
@@ -79,9 +79,9 @@ namespace Mode::Detail
         return Stepper::arrived(axis) && Stepper::position(axis) == target;
     }
 
-    int64_t helixPhase(const Sync::Link &link, int64_t refAxisPos)
+    int64_t helixPhase(const Sync::Link &link, int64_t refAxisPos, int64_t spindlePos)
     {
-        return Sync::helixPhase(Encoder::origin(), refAxisPos - g_helixRef[(size_t)link.axis], link.stepsPerCount());
+        return g_helix[(size_t)link.axis].phase(refAxisPos, link.stepsPerCount(), spindlePos);
     }
 
     double rampAccel(Stepper::Axis axis)
@@ -110,8 +110,10 @@ namespace Mode::Detail
             if (planned && (double)(rotation * (spindlePos - link.originSpindlePos)) > -halfCounts) {
                 started = true;
             } else {
-                int32_t rpm = Rpm::value();
-                int measured = rpm > 0 ? 1 : (rpm < 0 ? -1 : 0);
+                Encoder::Direction turning = Encoder::direction();
+                int measured = turning == Encoder::Direction::Forward   ? 1
+                               : turning == Encoder::Direction::Reverse ? -1
+                                                                        : 0;
                 if (direction == 0 && measured != 0 && measured != rotation) {
                     rotation = measured;
                     planned = false;
@@ -173,13 +175,13 @@ namespace Mode
     {
         Detail::Guard guard;
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
-            g_helixRef[(size_t)axis] = Stepper::position(axis);
+            g_helix[(size_t)axis].set(Encoder::origin(), Stepper::position(axis));
         }
     }
 
     void clearHelix(Stepper::Axis axis)
     {
         Detail::Guard guard;
-        g_helixRef[(size_t)axis] = 0;
+        g_helix[(size_t)axis].forgotten = true;
     }
 }
