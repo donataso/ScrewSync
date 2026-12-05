@@ -24,8 +24,7 @@
 #include <stdint.h>
 
 // Work coordinate systems: work = machine - offset, all in du. The system of #5220 is
-// active at boot. With home switches the offsets are saved; without, only G54
-// exists and its offset is lost at reboot. The stored offset of the active
+// active at boot. The offsets are saved. The stored offset of the active
 // system can differ from the applied one: it applies when the system is
 // selected again.
 namespace Wcs

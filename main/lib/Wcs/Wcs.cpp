@@ -16,7 +16,6 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "Wcs.hpp"
-#include "HomeInput.hpp"
 #include "Machine.hpp"
 #include "PersistBlob.hpp"
 #include <string.h>
@@ -39,9 +38,6 @@ namespace Wcs
 {
     void begin()
     {
-        if (!HomeInput::sensors()) {
-            return;
-        }
         int64_t loaded[COUNT][AXES];
         if (PersistBlob::load(NVS_NS, NVS_KEY, loaded, sizeof(loaded)) == sizeof(loaded)) {
             memcpy(g_offsets, loaded, sizeof(loaded));
@@ -72,7 +68,7 @@ namespace Wcs
 
     const char *setStored(size_t index, Stepper::Axis axis, int64_t du)
     {
-        const char *reason = refusal(index, HomeInput::sensors());
+        const char *reason = refusal(index);
         if (!reason) {
             k_spinlock_key_t key = k_spin_lock(&g_lock);
             g_offsets[index][(size_t)axis] = du;
@@ -90,14 +86,14 @@ namespace Wcs
         g_dirty = false;
         memcpy(copy, g_offsets, sizeof(copy));
         k_spin_unlock(&g_lock, key);
-        if (dirty && HomeInput::sensors()) {
+        if (dirty) {
             PersistBlob::save(NVS_NS, NVS_KEY, copy, sizeof(copy));
         }
     }
 
     const char *select(size_t index)
     {
-        const char *reason = refusal(index, HomeInput::sensors());
+        const char *reason = refusal(index);
         if (!reason && index != g_active) {
             k_spinlock_key_t key = k_spin_lock(&g_lock);
             g_active = index;
@@ -127,7 +123,7 @@ namespace Wcs
 
     const char *setPosition(size_t index, Stepper::Axis axis, int64_t workDu)
     {
-        const char *reason = refusal(index, HomeInput::sensors());
+        const char *reason = refusal(index);
         if (reason) {
             return reason;
         }

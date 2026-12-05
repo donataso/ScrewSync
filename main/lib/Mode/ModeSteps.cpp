@@ -26,7 +26,6 @@
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
 #include "RunSettings.hpp"
-#include "HomeInput.hpp"
 #include "Settings.hpp"
 #include "SettingsFields.hpp"
 #include "Wcs.hpp"
@@ -209,7 +208,6 @@ namespace Mode::Detail
         }
         state.appliedDu[0] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::Z);
         state.appliedDu[1] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::X);
-        state.sensors = HomeInput::sensors();
         return state;
     }
 

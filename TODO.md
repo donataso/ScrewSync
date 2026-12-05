@@ -21,10 +21,6 @@
   for position, otherwise motor steps. Needs a DRO panel; fixed stops in
   machine coordinates can be revisited then. Scale functions need their
   own default encoder filter, short enough for their fastest edges.
-- G54–G59 without home sensors, as in LinuxCNC: the offsets and the
-  active system are always saved and restored. Without homing, machine
-  zero is the power-on position. Show the system choice on the display
-  and the web client.
 - Diameter mode, as LinuxCNC G7/G8. A setting gives the default, G-code
   overrides it. In G7 every X word is a diameter; X depths in the modes
   are diametral. Stored values and `#<_x>` stay radius. M2/M30 do not

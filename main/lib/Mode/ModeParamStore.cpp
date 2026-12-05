@@ -17,7 +17,6 @@
  */
 #include "ModeSteps.hpp"
 #include "GcodePredefined.hpp"
-#include "HomeInput.hpp"
 #include "PersistBlob.hpp"
 #include "Wcs.hpp"
 
@@ -48,7 +47,7 @@ namespace Mode::Detail
         Gcode::setVersion(FW_VERSION);
         Gcode::Params &p = params();
         p.attach(g_cells);
-        if (HomeInput::sensors() && PersistBlob::load(NVS_NS, NVS_KEY, g_blob, sizeof(g_blob)) == sizeof(g_blob)) {
+        if (PersistBlob::load(NVS_NS, NVS_KEY, g_blob, sizeof(g_blob)) == sizeof(g_blob)) {
             p.loadPersistent(g_blob);
         }
         double number;
@@ -63,7 +62,7 @@ namespace Mode::Detail
 
     void paramsSave()
     {
-        if (params().takePersistentDirty() && HomeInput::sensors()) {
+        if (params().takePersistentDirty()) {
             params().savePersistent(g_blob);
             PersistBlob::save(NVS_NS, NVS_KEY, g_blob, sizeof(g_blob));
         }

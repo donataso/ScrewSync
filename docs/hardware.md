@@ -15,7 +15,7 @@ All are optional.
 
 | Part                                                                                | What for                                         | Docs                     |
 |-------------------------------------------------------------------------------------|--------------------------------------------------|--------------------------|
-| Home switches or sensors                                                            | homing, work coordinates, travel limits          | [homing.md](homing.md)   |
+| Home switches or sensors                                                            | homing, travel limits                            | [homing.md](homing.md)   |
 | Tailstock sensor                                                                    | shares the X home input                          | [homing.md](homing.md)   |
 | [817 optocoupler module](https://www.aliexpress.com/item/1005006377989607.html)     | easier sensor wiring, input for the tailstock    | [homing.md](homing.md)   |
 | Probe: contact plate or switch                                                      | touch off Z or X                                 | [probe.md](probe.md)     |

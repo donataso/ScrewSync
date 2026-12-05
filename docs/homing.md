@@ -1,7 +1,7 @@
 # Homing
 
 Home switches give each axis a known position. With them you get travel
-limits, work systems G54–G59 and saved offsets.
+limits, and saved offsets stay valid after a power cycle.
 
 ## Cycle
 

@@ -52,8 +52,7 @@ the Z and X axes. X is a radius. Transport, commands and replies:
   `#<_probe_motor>`.
 - `G80` with axis words is an error, unless the line has `G10`.
 - `G10` needs an axis word and no motion code other than `G80`.
-- `G54`–`G59` and `G10 L20 P2`–`P6` need home switches. Without them only
-  G54 exists and its offset is lost at reboot.
+- Without home switches, machine zero is the power-on position.
 
 ### Ignored codes
 
@@ -154,7 +153,7 @@ are in program units.
   Read-only.
 - `#5599`: `DEBUG` switch. 1 at boot.
 - `#5399`, `#5600`, `#5601`: plain numbers.
-- Saved when nothing runs or moves, and only with home switches:
+- Saved when nothing runs or moves:
   `#5161`–`#5169`, `#5181`–`#5189`, `#5210`–`#5220` and the offsets. At
   boot, a `#5220` that is not G54–G59 gives G54.
 
@@ -319,7 +318,6 @@ extra and constant names, block delete, comments, log, MDI.
 - `MOD` by 0 is an error, also in a condition.
 - `#<a>=5 #<b>=#<a>` is an error if `a` is new.
 - `EXISTS[#1]` is refused.
-- A write to the offsets of G55–G59 needs home switches, as `G10 L20`.
 
 ### Other
 

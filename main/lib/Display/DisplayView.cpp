@@ -340,13 +340,11 @@ namespace
     {
         bool sensors = HomeInput::sensors();
         bool changed = pushNum("homeState.val", sensors ? homeState(s) : HOME_NO_SENSORS);
-        if (sensors) {
-            pushText("wcsBtn.txt", "%s", s.wcs);
-            for (int i = 0; i < WCS_COUNT; i++) {
-                char key[KEY_MAX];
-                snprintf(key, sizeof(key), "wcs%d", i);
-                pushSelected(key, s.wcs[2] == '4' + i);
-            }
+        pushText("wcsBtn.txt", "%s", s.wcs);
+        for (int i = 0; i < WCS_COUNT; i++) {
+            char key[KEY_MAX];
+            snprintf(key, sizeof(key), "wcs%d", i);
+            pushSelected(key, s.wcs[2] == '4' + i);
         }
         if (changed) {
             writeCommand("click layoutSync,1");

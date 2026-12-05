@@ -1788,23 +1788,6 @@ ZTEST(gcode_ngc, test_selecting_a_system_sets_5220_and_a_write_selects_none)
     zassert_true(s.live.takePersistentDirty());
 }
 
-ZTEST(gcode_ngc, test_a_refused_select_leaves_5220)
-{
-    static Session s;
-    s.live.clear();
-    s.wcs.sensors = false;
-    s.live.takePersistentDirty();
-    zassert_str_equal(s.run("G55\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("G10 L20 P2 X0\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("#5241 = 1\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("G0 X1 G58\n"), "G54 only without home switches");
-    zassert_equal(s.sink.count, 0);
-    zassert_within(s.cell(5220), 0.0, 1e-9);
-    zassert_false(s.live.takePersistentDirty());
-    zassert_is_null(s.run("G54 G10 L20 P1 X0 #5221 = 1\n"));
-    s.wcs.sensors = true;
-}
-
 ZTEST(gcode_ngc, test_only_the_numbers_of_linuxcnc_are_persistent)
 {
     static Session s;

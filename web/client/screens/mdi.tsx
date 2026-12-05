@@ -140,22 +140,20 @@ export function MdiScreen() {
               {state.homing ? "Homing" : homed ? "Homed" : "Not homed"}
             </Button>
           )}
-          {capabilities?.has_endstops && (
-            <Select
-              className="ml-auto"
-              aria-label="Work coordinate system"
-              value={state.wcs ?? "G54"}
-              onChange={(e) => {
-                queue.enqueue([e.target.value])
-              }}
-            >
-              {WCS_WORDS.map((word) => (
-                <option key={word} value={word}>
-                  {word}
-                </option>
-              ))}
-            </Select>
-          )}
+          <Select
+            className="ml-auto"
+            aria-label="Work coordinate system"
+            value={state.wcs ?? "G54"}
+            onChange={(e) => {
+              queue.enqueue([e.target.value])
+            }}
+          >
+            {WCS_WORDS.map((word) => (
+              <option key={word} value={word}>
+                {word}
+              </option>
+            ))}
+          </Select>
         </div>
       )}
       <div className="h-80 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 font-mono text-sm">

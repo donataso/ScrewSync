@@ -20,21 +20,14 @@
 
 ZTEST_SUITE(wcs_rules, NULL, NULL, NULL, NULL, NULL);
 
-ZTEST(wcs_rules, test_g54_always)
+ZTEST(wcs_rules, test_all_systems)
 {
-    zassert_is_null(Wcs::refusal(0, false));
-    zassert_is_null(Wcs::refusal(0, true));
-}
-
-ZTEST(wcs_rules, test_others_need_sensors)
-{
-    for (size_t i = 1; i < Wcs::COUNT; i++) {
-        zassert_not_null(Wcs::refusal(i, false));
-        zassert_is_null(Wcs::refusal(i, true));
+    for (size_t i = 0; i < Wcs::COUNT; i++) {
+        zassert_is_null(Wcs::refusal(i));
     }
 }
 
 ZTEST(wcs_rules, test_out_of_range)
 {
-    zassert_not_null(Wcs::refusal(Wcs::COUNT, true));
+    zassert_not_null(Wcs::refusal(Wcs::COUNT));
 }

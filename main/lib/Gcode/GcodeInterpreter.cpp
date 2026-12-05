@@ -222,7 +222,7 @@ namespace Gcode
 
     const char *Interpreter::setStoredOffset(size_t system, uint8_t axis, double value)
     {
-        const char *refusal = Wcs::refusal(system, wcs_.sensors);
+        const char *refusal = Wcs::refusal(system);
         int32_t du;
         if (refusal) {
             return refusal;
@@ -530,7 +530,7 @@ namespace Gcode
         int selectWcs = g[GROUP_WCS] == NONE ? -1 : (g[GROUP_WCS] - G54) / 10;
 
         if (selectWcs >= 0) {
-            const char *refusal = Wcs::refusal((size_t)selectWcs, wcs_.sensors);
+            const char *refusal = Wcs::refusal((size_t)selectWcs);
             if (refusal) {
                 return refusal;
             }
@@ -558,7 +558,7 @@ namespace Gcode
 
         if (hasG10) {
             size_t system = pVal == 0 ? wcs_.active : (size_t)pVal - 1;
-            const char *refusal = Wcs::refusal(system, wcs_.sensors);
+            const char *refusal = Wcs::refusal(system);
             if (refusal) {
                 return refusal;
             }

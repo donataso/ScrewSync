@@ -86,7 +86,7 @@ function setEstopUi(on: number):
 function setHomeUi():
   var shown = homeState.val != HOME_NO_SENSORS ? 1 : 0
   vis homeBtn,shown
-  vis wcsBtn,shown
+  vis wcsBtn,1
   if (homeState.val == HOME_BUSY) {
     homeBtn.pic = @pic(icons/home_busy)
   } else if (homeState.val == HOME_ALL) {
