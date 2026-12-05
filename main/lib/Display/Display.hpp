@@ -27,6 +27,15 @@ namespace Display
 
     bool connected();
 
+    // Opens the selected mode's run view, as the screen's Prepare. The refusal, or nullptr.
+    const char *prepare();
+    // True while the selected mode has a run view that is not open.
+    bool prepareDue();
+    // Closes a shown toast, else the open run view, as the screen's tap and Back. The refusal, or nullptr.
+    const char *back();
+    // True while a toast or the run view is open.
+    bool backDue();
+
     // Image px = origin + mm * pxPerMm; Z across, X down. pxPerMm 0 = unknown.
     struct PreviewMapping
     {

@@ -322,8 +322,9 @@ ZTEST(pendant_map, test_json_encode_round_trip)
     zassert_not_null(strstr(g_json, "{\"id\":\"pendantOta\",\"features\":[]}"));
     zassert_not_null(strstr(g_json, "\"buttons\":[\"\",\"\",\"mist\"]"));
     zassert_not_null(strstr(g_json, "\"rapidEncoder\""));
-    zassert_not_null(strstr(g_json, "\"ledTargets\":[{\"id\":\"runningOut\",\"features\":[]},"
-                                    "{\"id\":\"estopOut\",\"features\":[]},{\"id\":\"mistOut\",\"features\":[]}]"));
+    zassert_not_null(strstr(g_json, "\"ledTargets\":[{\"id\":\"handwheelFine\",\"features\":[]},"
+                                    "{\"id\":\"runningOut\",\"features\":[]},{\"id\":\"estopOut\",\"features\":[]},"
+                                    "{\"id\":\"mistOut\",\"features\":[]}]"));
     zassert_is_null(strstr(g_json, "{\"id\":\"zMotor\""));
 
     const char *types = strstr(g_json, "\"types\":[");

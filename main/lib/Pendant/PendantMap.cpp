@@ -21,7 +21,7 @@
 
 using PinMap::Fn;
 
-static_assert(PinMap::FN_COUNT + 2 <= UINT8_MAX, "LAYER2 and OTA fit Fn");
+static_assert(PinMap::FN_COUNT + 3 <= UINT8_MAX, "LAYER2, OTA and UNUSED fit Fn");
 
 namespace
 {
@@ -32,6 +32,7 @@ namespace
         "jogStepEncoder",
         "feedEncoder",
         "rapidEncoder",
+        "unused",
     };
 
     void copyId(char *out, const char *id)
@@ -147,12 +148,15 @@ namespace PendantMap
     EncoderTarget TypeMap::encoderTarget(size_t i, bool layer2) const
     {
         const EncoderMap &e = encoders[i];
+        if (layer2 && e.target2 == EncoderTarget::Unused) {
+            return EncoderTarget::None;
+        }
         return layer2 && e.target2 != EncoderTarget::None ? e.target2 : e.target;
     }
 
     Fn TypeMap::buttonFn(size_t i, bool layer2) const
     {
-        if (buttons[i] == LAYER2) {
+        if (buttons[i] == LAYER2 || (layer2 && buttons2[i] == UNUSED)) {
             return NONE;
         }
         return layer2 && buttons2[i] != NONE ? buttons2[i] : buttons[i];
@@ -208,7 +212,7 @@ namespace PendantMap
             return false;
         }
         bool jog = fn >= Fn::JogZPlus && fn <= Fn::JogXMinus;
-        return PinMap::def(fn).action || jog || fn == Fn::Mist;
+        return PinMap::def(fn).action || jog || fn == Fn::Mist || fn == Fn::PrepareStart;
     }
 
     bool baseButtonAllowed(Fn fn)
@@ -216,9 +220,14 @@ namespace PendantMap
         return fn == LAYER2 || buttonAllowed(fn);
     }
 
+    bool layer2ButtonAllowed(Fn fn)
+    {
+        return fn == UNUSED || buttonAllowed(fn);
+    }
+
     bool ledAllowed(Fn fn)
     {
-        return fn == Fn::RunningOut || fn == Fn::EstopOut || fn == Fn::MistOut;
+        return fn == Fn::RunningOut || fn == Fn::EstopOut || fn == Fn::MistOut || fn == Fn::HandwheelFine;
     }
 
     uint8_t featuresOf(Fn fn)
@@ -272,6 +281,9 @@ namespace PendantMap
         if (fn == OTA) {
             return OTA_ID;
         }
+        if (fn == UNUSED) {
+            return UNUSED_ID;
+        }
         return (size_t)fn < PinMap::FN_COUNT ? PinMap::def(fn).id : "";
     }
 
@@ -279,6 +291,9 @@ namespace PendantMap
     {
         if (id && !strcmp(id, LAYER2_ID)) {
             return (int)LAYER2;
+        }
+        if (id && !strcmp(id, UNUSED_ID)) {
+            return (int)UNUSED;
         }
         return id && !strcmp(id, OTA_ID) ? (int)OTA : PinMap::findFn(id);
     }
@@ -367,12 +382,13 @@ namespace PendantMap
             e.age = s.age;
             e.map.typeId = s.typeId;
             for (size_t i = 0; i < PendantLink::MAX_ENCODERS; i++) {
-                e.map.encoders[i] = {storedTarget(s.encoders[i].target, warn), s.encoders[i].invert != 0,
-                                     storedTarget(s.encoders[i].target2, warn)};
+                EncoderTarget target = storedTarget(s.encoders[i].target, warn);
+                e.map.encoders[i] = {target == EncoderTarget::Unused ? EncoderTarget::None : target,
+                                     s.encoders[i].invert != 0, storedTarget(s.encoders[i].target2, warn)};
             }
             for (size_t i = 0; i < PendantLink::MAX_BUTTONS; i++) {
                 e.map.buttons[i] = storedFn(s.buttons[i], baseButtonAllowed, warn);
-                Fn fn2 = storedFn(s.buttons2[i], buttonAllowed, warn);
+                Fn fn2 = storedFn(s.buttons2[i], layer2ButtonAllowed, warn);
                 e.map.buttons2[i] = e.map.buttons[i] == LAYER2 ? NONE : fn2;
             }
             for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {

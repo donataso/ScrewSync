@@ -77,3 +77,35 @@ ZTEST(jog_ratio, test_there_and_back_returns_to_start)
     }
     zassert_equal(total, 0, "got %lld", (long long)total);
 }
+
+ZTEST(jog_ratio, test_smoother_spreads_a_slow_move)
+{
+    Jog::Smoother s;
+    s.add(100, 1000);
+    zassert_equal(s.take(1000), 0);
+    int64_t half = s.take(1075);
+    zassert_within(half, 50, 1, "got %lld", (long long)half);
+    zassert_equal(half + s.take(1150), 100);
+    zassert_equal(s.pending(), 0);
+}
+
+ZTEST(jog_ratio, test_smoother_follows_a_fast_turn)
+{
+    Jog::Smoother s;
+    s.add(10, 1000);
+    s.add(10, 1002);
+    zassert_equal(s.take(1004), 20);
+}
+
+ZTEST(jog_ratio, test_smoother_reverse_cancels_pending)
+{
+    Jog::Smoother s;
+    s.add(100, 1000);
+    int64_t moved = s.take(1030);
+    s.add(-100, 1040);
+    int64_t total = moved;
+    for (uint32_t t = 1042; t <= 1200; t += 2) {
+        total += s.take(t);
+    }
+    zassert_equal(total, 0, "got %lld", (long long)total);
+}

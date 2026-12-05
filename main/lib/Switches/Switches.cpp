@@ -20,6 +20,7 @@
 #include "JogButton.hpp"
 #include "JogStepDial.hpp"
 #include "Command.hpp"
+#include "Display.hpp"
 #include "Events.hpp"
 #include "Handwheel.hpp"
 #include "Mode.hpp"
@@ -70,6 +71,8 @@ namespace
         const char *jog;
         bool mist;
         JogButton button;
+        bool prepareStart;
+        bool stop;
     };
 
     struct Switch
@@ -158,9 +161,28 @@ namespace
         }
     }
 
+    // The screen's start button, without its stop.
+    void prepareOrStart()
+    {
+        if (Mode::running()) {
+            return;
+        }
+        apply(!Display::connected() || Display::prepareDue() ? "prepare" : "start");
+    }
+
+    // The screen's stop, tap to dismiss and Back.
+    void stopOrBack()
+    {
+        apply(!Mode::running() && Display::backDue() ? "back" : "stop");
+    }
+
     void press(Target &t)
     {
-        if (t.mist) {
+        if (t.prepareStart) {
+            prepareOrStart();
+        } else if (t.stop) {
+            stopOrBack();
+        } else if (t.mist) {
             toggleMist();
         } else if (t.action) {
             run(t.action);
@@ -202,12 +224,12 @@ namespace
     Target targetOf(Fn fn)
     {
         if (fn == PendantMap::OTA) {
-            return {"pendant ota", nullptr, false, {}};
+            return {"pendant ota", nullptr, false, {}, false, false};
         }
         if ((size_t)fn >= PinMap::FN_COUNT) {
             return {};
         }
-        return {PinMap::def(fn).action, jogOf(fn), fn == Fn::Mist, {}};
+        return {PinMap::def(fn).action, jogOf(fn), fn == Fn::Mist, {}, fn == Fn::PrepareStart, fn == Fn::Stop};
     }
 
     void localTick(Switch &s, uint32_t nowMs)
@@ -320,7 +342,7 @@ namespace Switches
     {
         for (size_t f = 0; f < PinMap::FN_COUNT; f++) {
             Target target = targetOf((Fn)f);
-            if (!target.action && !target.jog && !target.mist) {
+            if (!target.action && !target.jog && !target.mist && !target.prepareStart) {
                 continue;
             }
             for (size_t n = 0; n < Pins::count((Fn)f) && g_count < PinMap::MAX_ASSIGNMENTS; n++) {

@@ -69,7 +69,7 @@ namespace Stepper
     void moveBy(Axis axis, int64_t deltaSteps);
 
     // Handwheel: like moveBy, but the target stays within lagUs of travel
-    // at the rapid speed. A fast axis whose target is reached or reversed
+    // at the axis rapid speed, without the speed override. A fast axis whose target is reached or reversed
     // slows at the deceleration rate and stops there; steps sent while it
     // slows are dropped.
     void followBy(Axis axis, int64_t deltaSteps, uint32_t lagUs);

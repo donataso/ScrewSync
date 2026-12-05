@@ -42,6 +42,19 @@ namespace
         }
     }
 
+    void jogFine(const char *v, char *out, size_t outMax)
+    {
+        if (!strcmp(v, "on") || !strcmp(v, "off")) {
+            Jog::setFine(!strcmp(v, "on"));
+        } else if (!strcmp(v, "toggle")) {
+            Jog::setFine(!Jog::fine());
+        } else if (*v) {
+            snprintf(out, outMax, "err jog fine [on|off|toggle]");
+            return;
+        }
+        snprintf(out, outMax, "ok fine=%s", Jog::fine() ? "on" : "off");
+    }
+
     void jogPress(Stepper::Axis axis, const char *axisTok, const char *rest, char *out, size_t outMax)
     {
         int direction = rest[0] == '+' ? 1 : -1;
@@ -89,11 +102,15 @@ namespace Command::Detail
             jogSpeed(skipSpaces(a + 6), out, outMax);
             return;
         }
+        if (!strncmp(a, "fine", 4) && (a[4] == '\0' || a[4] == ' ')) {
+            jogFine(skipSpaces(a + 4), out, outMax);
+            return;
+        }
         char axisTok[4];
         Stepper::Axis axis;
         const char *rest;
         if (!takeAxis(a, "jog",
-                      "jog step [<deci-microns>|next] | speed <du/min|0> | z|x +|- [hold|release] | status",
+                      "jog step [[custom] <deci-microns>|next] | speed <du/min|0> | fine [on|off|toggle] | z|x +|- [hold|release] | status",
                       axisTok, axis, rest, out, outMax)) {
             return;
         }

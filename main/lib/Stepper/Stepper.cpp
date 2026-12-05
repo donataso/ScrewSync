@@ -449,8 +449,10 @@ namespace Stepper
         k_spinlock_key_t key = k_spin_lock(&s.lock);
         if (!s.braking) {
             int64_t base = s.running ? s.targetPos : s.currentPos;
-            int64_t maxLag = (int64_t)rapidSpeedOf(s) * lagUs / 1000000;
-            moveToLocked(s, clampToLag(base + deltaSteps, s.currentPos, maxLag > 0 ? maxLag : 1), 0, true);
+            // The axis rapid, not the jog speed override.
+            int32_t rapid = s.cfg->speedRapidSteps;
+            int64_t maxLag = (int64_t)rapid * lagUs / 1000000;
+            moveToLocked(s, clampToLag(base + deltaSteps, s.currentPos, maxLag > 0 ? maxLag : 1), rapid, true);
         }
         k_spin_unlock(&s.lock, key);
     }

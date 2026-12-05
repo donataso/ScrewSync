@@ -10,6 +10,7 @@ import {
   connectedMap,
   ENCODER_TARGET_LABELS,
   LAYER2_ID,
+  UNUSED_ID,
   PENDANT_BUTTON_TARGETS,
   targetOptions,
   withBaseButton,
@@ -212,10 +213,11 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
   const fnLabel = (id: string) => loaded.fns[id]?.label ?? id
   const setEncoder = (i: number, change: Partial<PendantEncoderJson>) =>
     map && setMap({ ...map, encoders: map.encoders.map((x, j) => (j === i ? { ...x, ...change } : x)) })
-  const encoderSelect = (value: string, emptyLabel: string, onChange: (id: string) => void) => (
+  const encoderSelect = (value: string, emptyLabel: string, layer2: boolean, onChange: (id: string) => void) => (
     <Select className={TARGET_WIDTH} value={value} disabled={!editable} onChange={(ev) => onChange(ev.target.value)}>
       <option value="">{emptyLabel}</option>
-      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, value).map((id) => (
+      {layer2 && <option value={UNUSED_ID}>Not used</option>}
+      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, value === UNUSED_ID ? "" : value).map((id) => (
         <option key={id} value={id}>
           {ENCODER_TARGET_LABELS[id] ?? fnLabel(id)}
         </option>
@@ -241,8 +243,8 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                 <LayerHeader layer={live.layer} />
                 {map.encoders.map((e, i) => (
                   <Row key={i} label={`Encoder ${i + 1}`} active={moved.has(i)}>
-                    {encoderSelect(e.target, "Not used", (id) => setEncoder(i, { target: id }))}
-                    {encoderSelect(e.target2, "Same as base", (id) => setEncoder(i, { target2: id }))}
+                    {encoderSelect(e.target, "Not used", false, (id) => setEncoder(i, { target: id }))}
+                    {encoderSelect(e.target2, "Same as base", true, (id) => setEncoder(i, { target2: id }))}
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Toggle checked={e.invert} disabled={!editable} label="Invert" onChange={(v) => setEncoder(i, { invert: v })} />
                       Invert
@@ -271,9 +273,14 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                       <FnSelect
                         className={TARGET_WIDTH}
                         value={map.buttons2[i]}
-                        options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, map.buttons2[i])}
+                        options={targetOptions(
+                          buttonTargets(loaded.doc),
+                          loaded.disabled,
+                          map.buttons2[i] === UNUSED_ID ? "" : map.buttons2[i],
+                        )}
                         fns={loaded.fns}
                         emptyLabel="Same as base"
+                        unusedChoice
                         disabled={!editable}
                         onChange={(v) => setMap({ ...map, buttons2: map.buttons2.map((x, j) => (j === i ? v : x)) })}
                       />
@@ -351,6 +358,7 @@ function FnSelect({
   fns,
   emptyLabel = "Not used",
   layerChoice = false,
+  unusedChoice = false,
   disabled,
   onChange,
 }: {
@@ -360,6 +368,7 @@ function FnSelect({
   fns: Record<string, FnInfo>
   emptyLabel?: string
   layerChoice?: boolean
+  unusedChoice?: boolean
   disabled: boolean
   onChange: (id: string) => void
 }) {
@@ -372,6 +381,7 @@ function FnSelect({
     <Select className={className} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="">{emptyLabel}</option>
       {layerChoice && <option value={LAYER2_ID}>Layer 2 (hold)</option>}
+      {unusedChoice && <option value={UNUSED_ID}>Not used</option>}
       {[...groups].map(([group, ids]) => (
         <optgroup key={group} label={group}>
           {ids.map((id) => (

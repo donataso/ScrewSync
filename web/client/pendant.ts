@@ -5,7 +5,7 @@ export interface PendantTargetJson {
 
 export interface PendantEncoderJson {
   target: string
-  /** "" = the base target. */
+  /** "" = the base target, UNUSED_ID = nothing. */
   target2: string
   invert: boolean
 }
@@ -15,13 +15,15 @@ export interface PendantTypeJson {
   typeId: number
   encoders: PendantEncoderJson[]
   buttons: string[]
-  /** Layer 2 targets, "" = the base target. */
+  /** Layer 2 targets, "" = the base target, UNUSED_ID = nothing. */
   buttons2: string[]
   leds: string[]
 }
 
 /** A base button target: holds layer 2 while pushed. */
 export const LAYER2_ID = "layer2"
+/** A layer 2 target: nothing, instead of the base target. */
+export const UNUSED_ID = "unused"
 
 /** Pendant-only button targets, not in the pin map functions. */
 export const PENDANT_BUTTON_TARGETS: Record<string, { label: string; group: string }> = {

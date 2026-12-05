@@ -17,6 +17,7 @@
  */
 #include "Pendant.hpp"
 #include "Handwheel.hpp"
+#include "Jog.hpp"
 #include "Motion.hpp"
 #include "Outputs.hpp"
 #include "PendantLayers.hpp"
@@ -352,7 +353,11 @@ namespace
     {
         for (size_t i = 0; i < PendantLink::MAX_LEDS; i++) {
             Fn fn = g_map.leds[i];
-            g_outputs.leds[i] = fn != PendantMap::NONE && Outputs::commanded(fn);
+            if (fn == Fn::HandwheelFine) {
+                g_outputs.leds[i] = Jog::fine();
+            } else {
+                g_outputs.leds[i] = fn != PendantMap::NONE && Outputs::commanded(fn);
+            }
         }
         k_spinlock_key_t key = k_spin_lock(&g_blinkLock);
         size_t led = g_blinkLed;

@@ -48,5 +48,6 @@ namespace Display::Detail
         snprintf(cmd, sizeof(cmd), "toast.txt=\"%s\"", text);
         Nextion::writeCommand(cmd);
         Nextion::writeCommand("click toastShow,1");
+        setToastShown();
     }
 }

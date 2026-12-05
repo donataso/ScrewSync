@@ -43,6 +43,9 @@ namespace
 {
     uint32_t g_lastPushMs = 0;
     RunView g_runView;
+    // Set by Display::prepare, taken by the push.
+    atomic_t g_armRequested = ATOMIC_INIT(0);
+    atomic_t g_closeRequested = ATOMIC_INIT(0);
 
     // RAM files are lost when the display restarts.
     atomic_t g_previewLoaded = ATOMIC_INIT(0);
@@ -277,6 +280,12 @@ namespace
         }
         pushMenu(current);
         bool layoutChanged = pinsOpen() ? pushPins() : pushPanel(current, s.params);
+        if (atomic_clear(&g_armRequested)) {
+            g_runView.arm(current);
+        }
+        if (atomic_clear(&g_closeRequested)) {
+            g_runView.cancel();
+        }
         RunState view = g_runView.update(current, s.running);
         layoutChanged |= pushRun(current, s.running, s.homing, s.ready, s.job, view);
         layoutChanged |= pushOverride(current, s.running, s.feedOverridePct, view);
@@ -409,6 +418,21 @@ namespace Display::Detail
         pushSoon();
     }
 
+    bool runViewOpen()
+    {
+        return (g_runView.armed || atomic_get(&g_armRequested)) && !atomic_get(&g_closeRequested);
+    }
+
+    bool requestRunViewClose()
+    {
+        if (!runViewOpen()) {
+            return false;
+        }
+        atomic_set(&g_closeRequested, 1);
+        pushSoon();
+        return true;
+    }
+
     void pushSoon()
     {
         g_lastPushMs = 0;
@@ -440,5 +464,29 @@ namespace Display
         Nextion::release();
         LOG_INF("preview %s, %u bytes", ok ? "sent" : "failed", (unsigned)len);
         return ok;
+    }
+}
+
+namespace Display
+{
+    const char *prepare()
+    {
+        if (!connected()) {
+            return "no display";
+        }
+        if (Mode::running()) {
+            return "running";
+        }
+        if (!RunView::available(Mode::current())) {
+            return "mode has no prepare";
+        }
+        atomic_set(&g_armRequested, 1);
+        pushSoon();
+        return nullptr;
+    }
+
+    bool prepareDue()
+    {
+        return RunView::available(Mode::current()) && !g_runView.armed && !atomic_get(&g_armRequested);
     }
 }

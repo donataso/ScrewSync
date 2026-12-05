@@ -52,6 +52,9 @@ namespace
     struct k_spinlock g_toastLock;
     char g_toast[Events::REFUSAL_MAX];
     atomic_t g_toastPending = ATOMIC_INIT(0);
+    // Cleared by the page's "ui toast off".
+    atomic_t g_toastShown = ATOMIC_INIT(0);
+    atomic_t g_dismissRequested = ATOMIC_INIT(0);
 
     void onRefusal(const struct zbus_channel *chan)
     {
@@ -138,6 +141,10 @@ namespace
         if (!strncmp(line, "ui keypad ", 10)) {
             g_keypadOpen = !strcmp(line + 10, "on");
             pushSoon();
+            return;
+        }
+        if (!strcmp(line, "ui toast off")) {
+            atomic_clear(&g_toastShown);
             return;
         }
         if (!strncmp(line, "ui run ", 7)) {
@@ -257,6 +264,9 @@ namespace
     {
         updateLiveness();
         pushStatus();
+        if (atomic_clear(&g_dismissRequested)) {
+            writeCommand("click toastDismiss,0");
+        }
         showPendingToast();
     }
 
@@ -265,6 +275,7 @@ namespace
         g_lastPongMs = k_uptime_get_32();
         if (restarted) {
             g_alive = false;
+            atomic_clear(&g_toastShown);
         }
     }
 }
@@ -279,6 +290,11 @@ namespace Display::Detail
     bool keypadOpen()
     {
         return g_keypadOpen;
+    }
+
+    void setToastShown()
+    {
+        atomic_set(&g_toastShown, 1);
     }
 }
 
@@ -296,5 +312,22 @@ namespace Display
     bool connected()
     {
         return g_alive;
+    }
+
+    bool backDue()
+    {
+        return atomic_get(&g_toastShown) || runViewOpen();
+    }
+
+    const char *back()
+    {
+        if (!connected()) {
+            return "no display";
+        }
+        if (atomic_get(&g_toastShown)) {
+            atomic_set(&g_dismissRequested, 1);
+            return nullptr;
+        }
+        return requestRunViewClose() ? nullptr : "nothing to close";
     }
 }

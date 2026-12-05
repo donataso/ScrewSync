@@ -216,7 +216,7 @@ namespace
         for (size_t i = 0; i < in.encoderCount; i++) {
             const JEncoder &e = in.encoders[i];
             int target = PendantMap::findEncoderTarget(e.target ? e.target : "");
-            if (target < 0) {
+            if (target < 0 || target == (int)EncoderTarget::Unused) {
                 return fail(err, errMax, "bad encoder target", e.target);
             }
             int target2 = PendantMap::findEncoderTarget(e.target2 ? e.target2 : "");
@@ -231,7 +231,7 @@ namespace
             }
         }
         for (size_t i = 0; i < in.button2Count; i++) {
-            if (!decodeFn(in.buttons2[i], PendantMap::buttonAllowed, out.buttons2[i]) ||
+            if (!decodeFn(in.buttons2[i], PendantMap::layer2ButtonAllowed, out.buttons2[i]) ||
                 (out.buttons2[i] != PendantMap::NONE && out.buttons[i] == PendantMap::LAYER2)) {
                 return fail(err, errMax, "bad layer 2 button target", in.buttons2[i]);
             }
@@ -256,7 +256,7 @@ namespace PendantMapJson
                 encodeType(e.map, g_doc.types[g_doc.typeCount++]);
             }
         }
-        for (size_t i = 1; i < PendantMap::ENCODER_TARGET_COUNT; i++) {
+        for (size_t i = 1; i < (size_t)EncoderTarget::Unused; i++) {
             auto target = (EncoderTarget)i;
             encodeTarget(PendantMap::encoderTargetId(target), PendantMap::featuresOf(target),
                          g_doc.encoderTargets[g_doc.encoderTargetCount++]);

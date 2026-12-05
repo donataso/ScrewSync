@@ -42,7 +42,10 @@ namespace
         bool lastHandwheelCountValid; // false right after boot
         double stepRemainder;         // poll thread only
         bool holding;
+        Jog::Smoother smoother; // poll thread only
     };
+
+    atomic_t g_fine = ATOMIC_INIT(0);
 
     AxisJog g_jogZ = {&Settings::g_active.z, Handwheel::z, {}, 0, false, 0.0, false};
     AxisJog g_jogX = {&Settings::g_active.x, Handwheel::x, {}, 0, false, 0.0, false};
@@ -84,15 +87,17 @@ namespace
             s.stepRemainder = 0;
             return;
         }
-        if (handwheelCount == lastCount) {
-            return;
+        uint32_t nowMs = k_uptime_get_32();
+        if (handwheelCount != lastCount) {
+            if (Mode::owns(axis)) {
+                Mode::stopMotion();
+            }
+            double travelDu = s.cfg->handwheelTravelDu * (atomic_get(&g_fine) ? Jog::FINE_SCALE : 1.0);
+            s.smoother.add(Jog::jogSteps(handwheelCount - lastCount, s.cfg->motorSteps, s.cfg->handwheelPpr,
+                                         travelDu, s.cfg->screwPitchDu, s.stepRemainder),
+                           nowMs);
         }
-        if (Mode::owns(axis)) {
-            Mode::stopMotion();
-        }
-
-        int64_t steps = Jog::jogSteps(handwheelCount - lastCount, s.cfg->motorSteps, s.cfg->handwheelPpr,
-                                      s.cfg->handwheelTravelDu, s.cfg->screwPitchDu, s.stepRemainder);
+        int64_t steps = s.smoother.take(nowMs);
         if (steps != 0) {
             Stepper::followBy(axis, steps, (uint32_t)s.cfg->handwheelLagMs * 1000);
         }
@@ -171,5 +176,15 @@ namespace Jog
         if (swapHolding(stateOf(axis), false) && !Mode::owns(axis)) {
             Stepper::stop(axis);
         }
+    }
+
+    bool fine()
+    {
+        return atomic_get(&g_fine) != 0;
+    }
+
+    void setFine(bool on)
+    {
+        atomic_set(&g_fine, on ? 1 : 0);
     }
 }

@@ -75,6 +75,8 @@ namespace Command::Detail
 
     void mode(const char *args, char *out, size_t outMax);
     void start(const char *args, char *out, size_t outMax);
+    void prepare(const char *args, char *out, size_t outMax);
+    void back(const char *args, char *out, size_t outMax);
     void stop(const char *args, char *out, size_t outMax);
     void skip(const char *args, char *out, size_t outMax);
     void override(const char *args, char *out, size_t outMax);

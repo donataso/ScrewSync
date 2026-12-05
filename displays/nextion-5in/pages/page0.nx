@@ -109,6 +109,7 @@ function hideToast():
   tmToast.en = 0
   setToast(0)
   ref 0
+  send("ui toast off")
 
 // Clicked by the firmware after it sets toast.txt. While shown, a
 // full-screen hotspot takes the next tap so it only dismisses.

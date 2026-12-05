@@ -34,6 +34,9 @@ namespace PendantMap
     // A pendant-only button target: the pendant enters OTA mode.
     constexpr PinMap::Fn OTA = (PinMap::Fn)(PinMap::FN_COUNT + 2);
     constexpr const char *OTA_ID = "pendantOta";
+    // A layer 2 target: nothing, instead of the base target.
+    constexpr PinMap::Fn UNUSED = (PinMap::Fn)(PinMap::FN_COUNT + 3);
+    constexpr const char *UNUSED_ID = "unused";
 
     enum class EncoderTarget : uint8_t
     {
@@ -43,6 +46,8 @@ namespace PendantMap
         JogStep,
         FeedOverride,
         RapidSpeed,
+        // Layer 2 only: nothing, instead of the base target.
+        Unused,
         Count,
     };
     constexpr size_t ENCODER_TARGET_COUNT = (size_t)EncoderTarget::Count;
@@ -95,6 +100,7 @@ namespace PendantMap
     // The switch functions, without the sensors. LAYER2 is not one.
     bool buttonAllowed(PinMap::Fn fn);
     bool baseButtonAllowed(PinMap::Fn fn);
+    bool layer2ButtonAllowed(PinMap::Fn fn);
     bool ledAllowed(PinMap::Fn fn);
     // PinMap::featureBit mask of the features the target belongs to.
     uint8_t featuresOf(PinMap::Fn fn);
