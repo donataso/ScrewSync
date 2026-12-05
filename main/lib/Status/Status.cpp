@@ -22,6 +22,7 @@
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
 #include "RunSettings.hpp"
+#include "Settings.hpp"
 #include "Stepper.hpp"
 #include "Wcs.hpp"
 
@@ -45,7 +46,7 @@ namespace Status
         s.mode = Mode::name(Mode::current());
         s.running = Mode::running();
         s.ready = Mode::ready();
-        s.units = RunSettings::unitsName();
+        s.units = Settings::unitsName();
         s.jogStepDu = RunSettings::jogStepDu();
         Mode::Gear g = Mode::gear();
         s.gear = {g.reverse ? -g.pitchDu : g.pitchDu, g.axis == Stepper::Axis::Z ? "z" : "x", g.stopAfterDu};

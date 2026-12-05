@@ -71,8 +71,7 @@ Each encoder has a filter, in µs:
   speed.
 - "Handwheel x0.1" toggles fine handwheel travel. It is not saved.
 - "Go to zero" moves Z to 0, then X to 0 (the routine `o<zero>`).
-- "G54" to "G59" select the work coordinate system. Systems G55 to G59
-  need home inputs.
+- "G54" to "G59" select the work coordinate system.
 - "Mist" toggles the Mist output at once, also while a job runs. It is
   refused in estop.
 

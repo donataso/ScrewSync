@@ -5,7 +5,8 @@ How to operate ScrewSync. For wiring and flashing, see
 
 ## First setup
 
-- Machine settings are on the web client only. See [Wi-Fi](#wi-fi).
+- Machine settings are on the web client. Units and radius or diameter
+  are also in the display settings. See [Wi-Fi](#wi-fi).
 - The settings show speeds in mm/min and accelerations in mm/s². With
   inch units, they show in/min and in/s².
 - Axis directions: -Z moves toward the chuck, -X moves toward the
@@ -31,8 +32,9 @@ How to operate ScrewSync. For wiring and flashing, see
 
 - The web client shows the saved networks. Use it to scan, to join a
   network, and to remove one.
-- To get the AP again, for example after you move the machine, force AP
-  mode on the display.
+- The Network view of the display turns Wi-Fi on or off, forces AP mode
+  and shows the status and IP address. Force AP to get the AP again, for
+  example after you move the machine.
 
 ## Screen
 
@@ -109,6 +111,19 @@ How to operate ScrewSync. For wiring and flashing, see
 - The active system is saved. At boot it is active again.
 - Without home switches, machine zero is the power-on position.
 - `G53 G0 Z… X…` moves in machine coordinates, for that line only.
+
+## Diameter mode
+
+- The `diameterMode` setting shows X as a diameter, as LinuxCNC `G7`. Set
+  it on the web client or in the display settings.
+- Mode values that are X distances are diameters: Depth in Turn (axis Z),
+  Thread, Part, Slot and Ellipse, Length in Turn (axis X) and Stop in Gear
+  and Async (axis X). Finish and Peck stay radial, as the cut allowance
+  and the depth per pass of LinuxCNC `G71`. Thread depth is diametral, as
+  `G76` `K`.
+- A position typed for X is a diameter.
+- Jog steps and handwheels move X by radius, as the LinuxCNC AXIS GUI.
+- G-code starts in `G7`. See [gcode.md](gcode.md).
 
 ## Running a job
 
@@ -204,7 +219,7 @@ How to operate ScrewSync. For wiring and flashing, see
 - Dialects: LatheCode, LinuxCNC and NGC routines. The web client finds
   LatheCode by its header and a routine by its `o<name> sub`, and takes
   any other text as LinuxCNC. You can change it.
-- Program zero is the tool zero: X0 on the centerline (X is radius), Z0
+- Program zero is the tool zero: X0 on the centerline, Z0
   where the program expects it (LatheCode: the right edge of the stock).
 - If the tool is not at zero, start asks you to confirm. The first move
   starts from the current tool position.

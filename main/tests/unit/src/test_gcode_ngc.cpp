@@ -1442,6 +1442,7 @@ namespace
         WcsState wcs = {};
         bool unknown = false;
         bool mist = false;
+        bool diameter = false;
 
         // On the live parameters, or on dry (no storage) in a dry run.
         const char *run(const char *text, Params *dry = nullptr, int32_t zDu = 0, int32_t xDu = 0)
@@ -1453,7 +1454,7 @@ namespace
                 return error;
             }
             Params *params = dry ? dry : &live;
-            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr, nullptr, nullptr, DU_PER_MM, mist}, ast, zDu, xDu, wcs);
+            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr, nullptr, nullptr, DU_PER_MM, mist, diameter}, ast, zDu, xDu, wcs);
             while (true) {
                 Program::Status status = program.next(sink, 1000);
                 unknown = program.unknown();
@@ -1613,6 +1614,30 @@ ZTEST(gcode_ngc, test_predefined_names)
     zassert_within(s.named("rpm"), 0.0, 1e-9);
     zassert_within(s.named("on"), 0.0, 1e-9);
     zassert_within(s.named("fo"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_diameter_mode_names_and_radius_values)
+{
+    static Session s;
+    s.live.clear();
+    s.diameter = true;
+    zassert_is_null(s.run("G0 X10\n#<d1> = #<_lathe_diameter_mode> #<r1> = #<_lathe_radius_mode> #<x> = #<_x>\n"
+                          "G8\n#<d2> = #<_lathe_diameter_mode> #<r2> = #<_lathe_radius_mode>\n"));
+    s.diameter = false;
+    zassert_within(s.named("d1"), 1.0, 1e-9);
+    zassert_within(s.named("r1"), 0.0, 1e-9);
+    zassert_within(s.named("x"), 5.0, 1e-9);
+    zassert_within(s.named("d2"), 0.0, 1e-9);
+    zassert_within(s.named("r2"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_m2_keeps_diameter_mode)
+{
+    Interpreter interp;
+    Collect sink;
+    interp.begin(0, 0, Interpreter::Motion::None, DU_PER_MM, true);
+    zassert_is_null(interp.programEnd(1, sink));
+    zassert_true(interp.diameter());
 }
 
 ZTEST(gcode_ngc, test_predefined_motion_mode_codes)

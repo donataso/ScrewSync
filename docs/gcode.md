@@ -1,7 +1,8 @@
 # G-code
 
 LinuxCNC [G-code](https://linuxcnc.org/docs/html/gcode/overview.html) for
-the Z and X axes. X is a radius. Transport, commands and replies:
+the Z and X axes. Positions are radius; in `G7` X words are diameters.
+Transport, commands and replies:
 [protocol.md](protocol.md).
 
 ## Dialects
@@ -13,8 +14,9 @@ the Z and X axes. X is a radius. Transport, commands and replies:
 | `ngc`       | Routines                   | None               |
 
 - [LatheCode](https://kachurovskiy.com/lathecode/) starts in G1 mode.
-  `G32` is the synchronized move; `G33` and `K` are refused. On a `G32`
-  line `F` is the lead; a later `G32` without `F` keeps it.
+  `G32` is the synchronized move; `G33`, `G7` and `K` are refused. On a
+  `G32` line `F` is the lead; a later `G32` without `F` keeps it. X is
+  radius, whatever the `diameterMode` setting.
 - A `; Axes expected:` header other than `Z+ points right, X+ points down`
   is refused.
 
@@ -33,7 +35,7 @@ the Z and X axes. X is a radius. Transport, commands and replies:
 | `G20`, `G21`    |                                                   |
 | `G90`, `G91`    |                                                   |
 | `G94`           | The only feed mode                                |
-| `G8`            | No effect                                         |
+| `G7`, `G8`      | Diameter and radius mode for X words              |
 | `M0`, `M1`      | Pause until start. No optional stop switch        |
 | `M2`, `M30`     | End the program                                   |
 
@@ -77,7 +79,7 @@ time in an MDI line. `S` must not be negative. `T` must be a whole number,
 
 ### Refused codes
 
-All other codes and words are refused: for example `G2`, `G3`, `G4`, `G7`,
+All other codes and words are refused: for example `G2`, `G3`, `G4`,
 `G28`, `G30`, `G76`, `G92`, `G95`, `G96`, `G59.1`–`G59.3`, `M6`, `M98`,
 `M99`, and axis words other than `Z` and `X`. `G10` takes only `L20`.
 
@@ -88,7 +90,7 @@ motion code is allowed, the other counts); `K` without `G33`; `L` without
 ### Order in a line
 
 Values are read, assignments stored, the comment runs. Then: `F`,
-`M7`/`M9`, `G20`/`G21`, `G90`/`G91`, `G18`, `G54`–`G59`, `G10`/`G38`/move,
+`M7`/`M9`, `G20`/`G21`, `G7`/`G8`, `G90`/`G91`, `G18`, `G54`–`G59`, `G10`/`G38`/move,
 `M0`/`M1`/`M2`/`M30`. So `G21 F100` reads `F` in the unit before `G21`.
 
 ## Program start and end
@@ -96,10 +98,14 @@ Values are read, assignments stored, the comment runs. Then: `F`,
 - A program starts with `G90`, `G17`, no `F`, no motion mode (LatheCode:
   `G1`), the active work system and the current tool position. A program
   and the MDI session have separate modal state.
-- The start unit is the units setting, for all dialects and MDI. A program
-  without a literal `G20` or `G21` logs a warning at load with that unit.
+- The start unit is the `units` setting, for all dialects and MDI. A
+  program without a literal `G20` or `G21` logs a warning at load with that
+  unit.
+- A `linuxcnc` program and MDI start in `G7` when the `diameterMode`
+  setting is on, else in `G8`.
 - `M2` and `M30` select G54 with its stored offsets, `G17`, `G90`, `G94`,
-  motion mode `G1`, and clear `F`. `G20`/`G21` and all parameters stay.
+  motion mode `G1`, and clear `F`. `G20`/`G21`, `G7`/`G8` and all
+  parameters stay.
   They turn the Mist output off. Spindle, compensation and overrides have
   no state.
 - The end of a LatheCode file does the `M2` actions.
@@ -166,8 +172,9 @@ Read-only. A write is an error.
   `_coord_system`, `_line`, `_call_level`, `_value`, `_value_returned`.
 - `_motion_mode` is 800 without a motion mode; G38.2–G38.5 give 382–385.
   `_plane` is 170, or 180 after `G18`.
-- Constants: `_units_per_minute`, `_lathe_radius_mode`, `_feed_override` 1;
-  `_units_per_rev`, `_lathe_diameter_mode`, `_rpm`, `_spindle_on` 0.
+- `_lathe_diameter_mode` is 1 in `G7`, `_lathe_radius_mode` 1 in `G8`.
+- Constants: `_units_per_minute`, `_feed_override` 1; `_units_per_rev`,
+  `_rpm`, `_spindle_on` 0.
 - `_vmajor`, `_vminor`: from a version tag `M.N.m`: `M.N` and `0.m`; 0
   without a tag.
 - `_mist`: 1 while the Mist output is on, else 0. In MDI it includes the
@@ -259,8 +266,9 @@ As in LinuxCNC, with these points:
   from the current position.
 - A UI line (`@`) runs on a fresh modal state and changes only the
   position of the session.
-- The start unit is the units setting until the session has a `G20` or
-  `G21`. A UI line always uses it.
+- The start unit is the `units` setting until the session has a `G20` or
+  `G21`. `G7`/`G8` follows the `diameterMode` setting until the session has
+  a `G7` or `G8`. A UI line always uses both settings.
 - `M0`, `M1`, `MSG` and `ABORT` do nothing. `M2` and `M30` do the `M2`
   actions and end nothing.
 - `PRINT`, `LOG` and `DEBUG` take one queue slot, take their values when

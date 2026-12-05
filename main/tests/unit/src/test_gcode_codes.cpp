@@ -285,7 +285,7 @@ ZTEST(gcode_codes, test_a_refused_line_gives_no_steps_after_the_error)
 ZTEST(gcode_codes, test_words_that_no_code_uses_are_refused)
 {
     for (const char *text : {"S-1", "G1 F10 X1 P1", "G1 F10 X1 Q1", "G1 F10 X1 L20", "G1 F10 X1 K1", "G17 P1", "M3 P1", "G64 L1", "G64 K1", "G33 Z-1 K1 F10",
-                             "G33 Z-1", "G33 K1", "S1 S2", "G96 S100", "G7", "G10 L20 P1 Z0 K1", "G1 F10 X1 R1", "G2 X1 I1", "T1 T2", "T-1", "T1.5", "T1.001"}) {
+                             "G33 Z-1", "G33 K1", "S1 S2", "G96 S100", "G10 L20 P1 Z0 K1", "G1 F10 X1 R1", "G2 X1 I1", "T1 T2", "T-1", "T1.5", "T1.001"}) {
         Collect sink;
         zassert_not_null(run(text, sink), "%s", text);
     }

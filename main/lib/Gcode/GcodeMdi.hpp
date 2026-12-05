@@ -34,12 +34,17 @@ namespace Gcode
     public:
         static constexpr size_t MAX_LINE_STEPS = LINE_STEPS_MAX + 1;
 
-        // unitScaleDu: the unit until the session has a G20/G21, and for each UI line.
+        // unitScaleDu and diameter: the unit until the session has a G20/G21, G7 until it
+        // has a G7/G8, and both for each UI line.
         void begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer = nullptr,
-                   WarnSink *warnings = nullptr, int32_t unitScaleDu = DU_PER_MM);
+                   WarnSink *warnings = nullptr, int32_t unitScaleDu = DU_PER_MM, bool diameter = false);
         void setStartUnit(int32_t unitScaleDu)
         {
             startUnitScaleDu_ = unitScaleDu;
+        }
+        void setStartDiameter(bool diameter)
+        {
+            startDiameter_ = diameter;
         }
         void setMistOutput(bool present)
         {
@@ -79,6 +84,8 @@ namespace Gcode
         WarnSink *warnings_;
         int32_t startUnitScaleDu_;
         bool unitGiven_;
+        bool startDiameter_;
+        bool diameterGiven_;
         bool mistOutput_ = false;
     };
 }

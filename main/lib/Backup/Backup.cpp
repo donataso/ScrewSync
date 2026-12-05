@@ -50,7 +50,6 @@ namespace
 
     struct RunJson
     {
-        const char *units;
         int32_t jogStepDu;
         const char *mode;
         ModeJson modes[Mode::COUNT];
@@ -79,7 +78,6 @@ namespace
     };
 
     const struct json_obj_descr RUN_DESCR[] = {
-        JSON_OBJ_DESCR_PRIM(RunJson, units, JSON_TOK_STRING),
         JSON_OBJ_DESCR_PRIM(RunJson, jogStepDu, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_PRIM(RunJson, mode, JSON_TOK_STRING),
         JSON_OBJ_DESCR_OBJ_ARRAY(RunJson, modes, Mode::COUNT, modeCount, MODE_DESCR, ARRAY_SIZE(MODE_DESCR)),
@@ -120,18 +118,14 @@ namespace
 
     void currentRun(RunJson &run)
     {
-        run.units = RunSettings::unitsName();
         run.jogStepDu = RunSettings::jogStepDu();
         run.mode = Mode::name(Mode::current());
         run.modeCount = 0;
     }
 
-    const char *checkRun(const RunJson &run, RunSettings::Units &units, Mode::Id &mode)
+    const char *checkRun(const RunJson &run, Mode::Id &mode)
     {
         static char reason[64];
-        if (!run.units || !RunSettings::parseUnits(run.units, units)) {
-            return "run: bad units";
-        }
         if (!RunSettings::jogStepValid(run.jogStepDu)) {
             return "run: bad jogStepDu";
         }
@@ -153,9 +147,8 @@ namespace
         return nullptr;
     }
 
-    void applyRun(const RunJson &run, RunSettings::Units units, Mode::Id mode)
+    void applyRun(const RunJson &run, Mode::Id mode)
     {
-        RunSettings::setUnits(units);
         RunSettings::setJogStepDu(run.jogStepDu);
         for (size_t i = 0; i < run.modeCount; i++) {
             Mode::Id id;
@@ -228,9 +221,8 @@ namespace Backup
         if (hasSettings && !Settings::validate(g_doc.settings, reason, sizeof(reason))) {
             return reason;
         }
-        RunSettings::Units units;
         Mode::Id mode;
-        const char *refusal = hasRun ? checkRun(g_doc.run, units, mode) : nullptr;
+        const char *refusal = hasRun ? checkRun(g_doc.run, mode) : nullptr;
         if (refusal) {
             return refusal;
         }
@@ -285,7 +277,7 @@ namespace Backup
             GcodeStore::settingsChanged();
         }
         if (hasRun) {
-            applyRun(g_doc.run, units, mode);
+            applyRun(g_doc.run, mode);
         }
         if (hasThreads) {
             ThreadStore::replace(g_table);

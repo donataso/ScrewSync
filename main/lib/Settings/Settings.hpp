@@ -25,6 +25,9 @@
 
 namespace Settings
 {
+    constexpr int32_t UNITS_MM = 0;
+    constexpr int32_t UNITS_INCH = 1;
+
     struct Axis
     {
         int32_t screwPitchDu;
@@ -84,6 +87,8 @@ namespace Settings
 
         bool ngcLogging = true;
         bool blockDelete = true;
+        bool diameterMode = false;
+        int32_t units = UNITS_MM;
 
         Axis z{20000, 1600, 500000, 100000, 250000, 10000000, true, false, 300, 0, 600, false, 100, 250000, 5000000, 250000, 20000, 20000, 0, 0, 0, 0, 0};
         Axis x{20000, 1600, 500000, 100000, 250000, 5000000, false, false, 100, 0, 600, false, 100, 20000, 2500000, 250000, 20000, 20000, 0, 0, 0, 0, 0};
@@ -91,7 +96,10 @@ namespace Settings
 
     extern Conf g_active;
 
-    constexpr size_t CONF_JSON_FIELDS = 60;
+    bool inchUnits();
+    const char *unitsName();
+
+    constexpr size_t CONF_JSON_FIELDS = 62;
     extern const struct json_obj_descr CONF_JSON_DESCR[CONF_JSON_FIELDS];
 
     struct Wired

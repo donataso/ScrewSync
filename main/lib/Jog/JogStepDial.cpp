@@ -19,6 +19,7 @@
 #include "Handwheel.hpp"
 #include "JogStep.hpp"
 #include "RunSettings.hpp"
+#include "Settings.hpp"
 #include <stdlib.h>
 
 namespace
@@ -53,7 +54,7 @@ namespace JogStepDial
         g_lastCount = count;
         uint32_t msPerDetent = (nowMs - g_lastMoveMs) / (uint32_t)llabs(delta);
         g_lastMoveMs = nowMs;
-        bool inch = RunSettings::units() == RunSettings::Units::Inch;
+        bool inch = Settings::inchUnits();
         int32_t du = Jog::dialStep(RunSettings::jogStepDu(), (int32_t)delta, Jog::dialMultiplier(msPerDetent), inch);
         RunSettings::setJogStepDu(du, false, RunSettings::jogStepCustom());
         g_dirty = true;

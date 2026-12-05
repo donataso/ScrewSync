@@ -33,6 +33,8 @@ namespace Display::Detail
     bool paramValue(const char *params, const char *name, char *out, size_t outMax);
 
     bool cellShown(const ModeCells::Cell &cell, const char *params);
+    // An X length: shown and typed as a diameter in diameter mode.
+    bool cellOnX(const ModeCells::Cell &cell, const char *params);
     // Value with its unit; false when it is 0.
     bool formatCellValue(const ModeCells::Cell &cell, const char *raw, bool inch, char *out, size_t outMax);
 

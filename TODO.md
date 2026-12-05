@@ -21,11 +21,6 @@
   for position, otherwise motor steps. Needs a DRO panel; fixed stops in
   machine coordinates can be revisited then. Scale functions need their
   own default encoder filter, short enough for their fastest edges.
-- Diameter mode, as LinuxCNC G7/G8. A setting gives the default, G-code
-  overrides it. In G7 every X word is a diameter; X depths in the modes
-  are diametral. Stored values and `#<_x>` stay radius. M2/M30 do not
-  reset it. The readout follows the setting; the keypad sends G7/G8 as it
-  sends G20/G21.
 - add joystick support
 - Pin map: reset to board defaults from the display menu, with a
   confirmation.

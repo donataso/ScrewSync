@@ -59,7 +59,9 @@ Multi-pass modes show the pass number, and can skip a pass.
   shows the preview, the tool position and step progress.
 - Linear moves, spindle-synchronized threading (G33; LatheCode G32),
   G10 L20 position setting, work coordinate systems G54–G59 with saved
-  offsets, G53, and M0/M1 pauses.
+  offsets, G53, G7/G8 diameter and radius mode, and M0/M1 pauses.
+- Diameter mode setting: X readout and the X values of the modes as
+  diameters, as LinuxCNC G7.
 - MDI: G-code lines on the web client or the serial console, with modes
   kept between lines. G38 probe moves. Multiline paste, with a status per
   line.

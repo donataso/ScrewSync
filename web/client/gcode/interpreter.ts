@@ -1,8 +1,8 @@
-// Standard (LinuxCNC) interpreter: G0/G1/G33, G10 L20 P0-P6, G20/G21,
+// Standard (LinuxCNC) interpreter: G0/G1/G33, G7/G8, G10 L20 P0-P6, G20/G21,
 // G90/G91, G94/G17/G18, G54-G59, G53, M0/M1/M2/M30, G80, F, K, T. M7 and M9
 // are accepted and give no step: the preview has no mist state. Ignored:
-// M3-M5, M8, S, G17, G40, G49, G64, G97. Z/X axes only, X is radius.
-// Positions are in the active work system. G53 is not modal: it moves in
+// M3-M5, M8, S, G17, G40, G49, G64, G97. Z/X axes only. Positions are
+// radius; in G7 every X word is a diameter. Positions are in the active work system. G53 is not modal: it moves in
 // machine coordinates on its own line (G0/G1, G90). G10 L20 P0 is the active
 // system, P1-P6 are G54-G59. G38.x is refused: only the firmware probes.
 // Mirrors main/lib/Gcode/GcodeInterpreter.{hpp,cpp}.
@@ -95,6 +95,7 @@ const GROUP_DISTANCE = 3
 const GROUP_UNITS = 6
 const GROUP_WCS = 12
 const GROUP_CONTROL = 13
+const GROUP_DIAMETER_MODE = 15
 const G_GROUPS = 16
 
 const M_GROUP_STOP = 4
@@ -130,8 +131,9 @@ function gGroup(code: number): number {
       return GROUP_CONTROL
     case 970:
       return 14
+    case G7:
     case 80:
-      return 15
+      return GROUP_DIAMETER_MODE
     default:
       return code >= G54 && code <= 590 && code % 10 === 0 ? GROUP_WCS : NONE
   }
@@ -161,6 +163,7 @@ export class Interpreter {
   private motion: Motion = Motion.None
   private absolute = true
   private unitScaleDu: number = DU_PER_MM
+  private diameter = false
   private feedDuPerMin = 0
   private feedSet = false
   private zDu = 0
@@ -170,10 +173,11 @@ export class Interpreter {
   private lastLine = 0
   private ended = false
 
-  begin(startZDu: number, startXDu: number, motion: Motion = Motion.None, unitScaleDu: number = DU_PER_MM): void {
+  begin(startZDu: number, startXDu: number, motion: Motion = Motion.None, unitScaleDu: number = DU_PER_MM, diameter = false): void {
     this.motion = motion
     this.absolute = true
     this.unitScaleDu = unitScaleDu
+    this.diameter = diameter
     this.feedDuPerMin = 0
     this.feedSet = false
     this.zDu = startZDu
@@ -229,9 +233,6 @@ export class Interpreter {
           const code = exactTenths(w.value)
           if (code === null) {
             return "unsupported command"
-          }
-          if (code === G7) {
-            return "G7 not supported, X is radius"
           }
           if (code >= 382 && code <= 385) {
             return "only in MDI"
@@ -301,7 +302,8 @@ export class Interpreter {
     const fVal = val.F ?? 0
     const kVal = val.K ?? 0
     const zVal = val.Z ?? 0
-    const xVal = val.X ?? 0
+    const diameter = g[GROUP_DIAMETER_MODE] === NONE ? this.diameter : g[GROUP_DIAMETER_MODE] === G7
+    const xVal = diameter ? (val.X ?? 0) / 2 : (val.X ?? 0)
     const motionG = g[GROUP_MOTION]
     const hasG10 = g[GROUP_NONMODAL] === G10
     const hasG53 = g[GROUP_NONMODAL] === G53
@@ -380,6 +382,7 @@ export class Interpreter {
     if (g[GROUP_UNITS] !== NONE) {
       this.unitScaleDu = g[GROUP_UNITS] === G20 ? DU_PER_INCH : DU_PER_MM
     }
+    this.diameter = diameter
     if (g[GROUP_DISTANCE] !== NONE) {
       this.absolute = g[GROUP_DISTANCE] === G90
     }

@@ -26,6 +26,7 @@
 namespace Display::Theme
 {
     // RGB565, matching displays/nextion-5in/pages/page0.page.toml.
+    constexpr int COLOR_PAGE = 2178;
     constexpr int COLOR_SELECTED = 7037;
     constexpr int COLOR_BUTTON = 8485;
     constexpr int COLOR_BUTTON_PRESSED = 12711;
@@ -63,6 +64,8 @@ namespace Display::Theme
         Latch = 7,
         Pin = 8,
         Half = 9, // left toggle button only
+        Diameter = 10, // Length, typed as a diameter
+        Info = 11,     // text only, no click
     };
 
     // Page ids, displays/nextion-5in/app.toml order.

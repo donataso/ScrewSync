@@ -45,6 +45,9 @@ replies; see `docs/screen.md`.
   [gcode.md](gcode.md#comments-and-log)) and `blockDelete` (see
   [gcode.md](gcode.md#lines)). They are in the backup and readable as
   `#<_ngc_logging>` and `#<_block_delete>`.
+- `units`: 0 mm, 1 inch. `diameterMode` (bool): X readout and the X
+  values of the modes as diameters, and the start `G7`/`G8` of G-code. See
+  [manual.md](manual.md#diameter-mode).
 - Feature switches (bool): `xMotorEnabled`, `homingEnabled`, `probeEnabled`,
   `pendantEnabled` (see [pendant.md](pendant.md)).
   A capability is its switch on and its function wired. A change applies
@@ -214,8 +217,8 @@ The language, its parameters and its comments are in [gcode.md](gcode.md).
 
 ## Backup (HTTP)
 
-- `GET /backup`: one JSON file, `{"settings":{...}, "run":{units,
-  jogStepDu, mode, "modes":[{mode, params}]},
+- `GET /backup`: one JSON file, `{"settings":{...}, "run":{jogStepDu,
+  mode, "modes":[{mode, params}]},
   "threads":{...}, "pins":{...}, "pendant":{...}, "configVersion":n}`.
   `settings` is the `settings` push's
   fields, `threads` the `/threads` shape, `params` the `<mode> status`

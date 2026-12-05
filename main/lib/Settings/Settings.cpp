@@ -163,6 +163,16 @@ namespace Settings
 {
     Conf g_active;
 
+    bool inchUnits()
+    {
+        return g_active.units == UNITS_INCH;
+    }
+
+    const char *unitsName()
+    {
+        return inchUnits() ? "inch" : "mm";
+    }
+
     void load()
     {
         g_loadedMask = 0;

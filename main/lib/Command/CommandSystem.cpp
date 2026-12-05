@@ -34,7 +34,6 @@
 #ifndef SCREWSYNC_TARGET
 #error "SCREWSYNC_TARGET is not set"
 #endif
-#include "RunSettings.hpp"
 #include "Settings.hpp"
 #include "WsCommand.hpp"
 
@@ -205,19 +204,6 @@ namespace Command::Detail
             return;
         }
         reply(out, outMax, Pendant::blink((size_t)(led - 1)), "ok pendant blink %s", a + 6);
-    }
-
-    void units(const char *args, char *out, size_t outMax)
-    {
-        const char *a = skipSpaces(args);
-        RunSettings::Units u;
-        if (RunSettings::parseUnits(a, u)) {
-            RunSettings::setUnits(u);
-        } else if (*a && strcmp(a, "status") != 0) {
-            snprintf(out, outMax, "err units mm|inch");
-            return;
-        }
-        snprintf(out, outMax, "ok units=%s", RunSettings::unitsName());
     }
 
     void ws(const char *args, char *out, size_t outMax)

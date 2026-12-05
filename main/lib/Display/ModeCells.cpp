@@ -54,6 +54,12 @@ namespace
         return {Kind::Button, nullptr, label, nullptr, command, nullptr, nullptr, nullptr};
     }
 
+    constexpr Cell onX(Cell c, const char *when = "")
+    {
+        c.diameter = when;
+        return c;
+    }
+
     constexpr Cell pair(const Cell &left, const Cell *right = nullptr)
     {
         return {Kind::Pair, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &left, right};
@@ -72,22 +78,22 @@ namespace
     constexpr Cell GEAR[] = {
         value(Kind::Pitch, "pitch", "Feed"),
         AXIS_DIR,
-        value(Kind::Length, "stop-after", "Stop"),
+        onX(value(Kind::Length, "stop-after", "Stop"), "axis=x"),
         value(Kind::Angle, "taper", "Taper", "axis=z"),
     };
 
     constexpr Cell ASYNC[] = {
         value(Kind::Speed, "speed", "Speed"),
         AXIS_DIR,
-        value(Kind::Length, "stop-after", "Stop"),
+        onX(value(Kind::Length, "stop-after", "Stop"), "axis=x"),
     };
 
     constexpr Cell TURN[] = {
         value(Kind::Feed, "pitch", "Feed"),
         AXIS_DIR,
-        value(Kind::Length, "depth", "Depth"),
+        onX(value(Kind::Length, "depth", "Depth"), "axis=z"),
         pair(SIDE, &SPRING),
-        value(Kind::Length, "length", "Length"),
+        onX(value(Kind::Length, "length", "Length"), "axis=x"),
         GAP,
         GAP,
         GAP,
@@ -117,7 +123,7 @@ namespace
     constexpr Cell THREAD[] = {
         value(Kind::Pitch, "pitch", "Pitch"),
         pair(HAND, &SIDE),
-        value(Kind::Length, "depth", "Depth"),
+        onX(value(Kind::Length, "depth", "Depth")),
         pair(SPINDLE, &SPRING),
         value(Kind::Length, "length", "Length"),
         GAP,
@@ -136,14 +142,14 @@ namespace
     constexpr Cell PART[] = {
         value(Kind::Feed, "pitch", "Feed"),
         pair(SIDE, &SPINDLE),
-        value(Kind::Length, "depth", "Depth"),
+        onX(value(Kind::Length, "depth", "Depth")),
         value(Kind::Length, "peck", "Peck"),
     };
 
     constexpr Cell SLOT[] = {
         value(Kind::Speed, "speed", "Speed"),
         pair(DIR, &SIDE),
-        value(Kind::Length, "depth", "Depth"),
+        onX(value(Kind::Length, "depth", "Depth")),
         value(Kind::Length, "length", "Length"),
         value(Kind::Count, "passes", "Passes"),
     };
@@ -151,7 +157,7 @@ namespace
     constexpr Cell ELLIPSE[] = {
         value(Kind::Feed, "pitch", "Feed"),
         toggle("concave", "Convex", "off", "Concave", "on"),
-        value(Kind::Length, "depth", "Depth"),
+        onX(value(Kind::Length, "depth", "Depth")),
         pair(DIR, &SPINDLE),
         value(Kind::Length, "length", "Length"),
         value(Kind::Count, "passes", "Passes"),

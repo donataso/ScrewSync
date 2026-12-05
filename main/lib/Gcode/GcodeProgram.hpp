@@ -57,6 +57,7 @@ namespace Gcode
             WarnSink *warnings = nullptr; // ignored codes; silent in a dry run
             int32_t unitScaleDu = DU_PER_MM; // the unit before G20/G21
             bool mistOutput = false; // M7, M9 and the end give mist steps
+            bool diameter = false; // G7 before G7/G8
         };
 
         void begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs = {});

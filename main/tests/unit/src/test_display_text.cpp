@@ -122,6 +122,17 @@ ZTEST(display_text, test_cell_shown)
     zassert_false(cellShown(cell(Kind::Angle, "axis=z"), "pitch=1"));
 }
 
+ZTEST(display_text, test_cell_on_x)
+{
+    Cell c = cell(Kind::Length);
+    zassert_false(cellOnX(c, "axis=x"));
+    c.diameter = "";
+    zassert_true(cellOnX(c, "axis=z"));
+    c.diameter = "axis=x";
+    zassert_true(cellOnX(c, "pitch=1 axis=x"));
+    zassert_false(cellOnX(c, "pitch=1 axis=z"));
+}
+
 ZTEST(display_text, test_cell_value_lengths)
 {
     zassert_str_equal(value(Kind::Length, "15000"), "1.5 mm");

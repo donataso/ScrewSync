@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "RunSettings.hpp"
+#include "Settings.hpp"
 #include "Machine.hpp"
 #include "PersistBlob.hpp"
 #include "JogStep.hpp"
@@ -30,7 +31,6 @@ namespace
     constexpr size_t MAX_MODE_PARAMS_SIZE = 128;
 
     K_MUTEX_DEFINE(g_lock);
-    RunSettings::Units g_units = RunSettings::Units::Mm;
     int32_t g_jogStepDu = DEFAULT_JOG_STEP_DU;
     int32_t g_customJogStepDu = 0;
     bool g_jogStepCustom = false;
@@ -73,7 +73,6 @@ namespace RunSettings
             Stepper::setDisabled(axis, true);
         }
 
-        loadValue("units", g_units);
         loadValue("jogStep", g_jogStepDu);
         if (!jogStepValid(g_jogStepDu)) {
             g_jogStepDu = DEFAULT_JOG_STEP_DU;
@@ -82,7 +81,7 @@ namespace RunSettings
         if (!jogStepValid(g_customJogStepDu)) {
             g_customJogStepDu = 0;
         }
-        g_jogStepCustom = !Jog::isStepPreset(g_jogStepDu, g_units == Units::Inch);
+        g_jogStepCustom = !Jog::isStepPreset(g_jogStepDu, Settings::inchUnits());
         loadValue("jogCustomSel", g_jogStepCustom);
         if (g_jogStepCustom && g_customJogStepDu == 0) {
             g_customJogStepDu = g_jogStepDu;
@@ -100,31 +99,6 @@ namespace RunSettings
             return;
         }
         Stepper::setDisabled(axis, disabled);
-    }
-
-    Units units()
-    {
-        return read(g_units);
-    }
-    const char *unitsName()
-    {
-        return units() == Units::Inch ? "inch" : "mm";
-    }
-    void setUnits(Units units)
-    {
-        store("units", g_units, units);
-    }
-
-    bool parseUnits(const char *name, Units &out)
-    {
-        if (!strcmp(name, "mm")) {
-            out = Units::Mm;
-        } else if (!strcmp(name, "inch")) {
-            out = Units::Inch;
-        } else {
-            return false;
-        }
-        return true;
     }
 
     int32_t jogStepDu()
@@ -151,7 +125,7 @@ namespace RunSettings
         if (!jogStepValid(du)) {
             return false;
         }
-        custom = custom || !Jog::isStepPreset(du, units() == Units::Inch);
+        custom = custom || !Jog::isStepPreset(du, Settings::inchUnits());
         k_mutex_lock(&g_lock, K_FOREVER);
         g_jogStepDu = du;
         g_jogStepCustom = custom;
@@ -178,7 +152,7 @@ namespace RunSettings
     void nextJogStep()
     {
         Jog::Step next =
-            Jog::nextStep({jogStepDu(), jogStepCustom()}, read(g_customJogStepDu), units() == Units::Inch);
+            Jog::nextStep({jogStepDu(), jogStepCustom()}, read(g_customJogStepDu), Settings::inchUnits());
         setJogStepDu(next.du, true, next.custom);
     }
 

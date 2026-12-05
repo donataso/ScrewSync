@@ -82,7 +82,7 @@ function restoreModeSelection():
 // Slots the firmware left without a mode stay hidden.
 function setMenu(shown: number):
   menuOpen = shown
-  if (shown && (settingsOpen || pinsOpen)) {
+  if (shown && (settingsOpen || pinsOpen || networkOpen)) {
     hideModeSelection()
   } else if (!shown) {
     restoreModeSelection()
@@ -112,7 +112,7 @@ function setMenu(shown: number):
   v = shown && menuCmd9.txt != "" ? 1 : 0
   vis menu9,v
   vis menuSettings,shown
-  vis menuPins,shown
+  vis menuNetwork,shown
   if (!shown) {
     refreshPanel()
   }
@@ -129,41 +129,57 @@ function setSettings(shown: number):
   vis pitchAsLabel,shown
   vis pitchAsPitch,shown
   vis pitchAsTpi,shown
-  vis netLabel,shown
-  vis wifiLabel,shown
-  vis wifiOn,shown
-  vis wifiOff,shown
-  vis apLabel,shown
-  vis apOn,shown
-  vis apOff,shown
-  vis stateLabel,shown
-  vis wifiState,shown
-  vis ipLabel,shown
-  vis wifiIp,shown
+  vis xModeLabel,shown
+  vis xRadius,shown
+  vis xDiameter,shown
   vis versionLabel,shown
   vis versionValue,shown
   if (!shown) {
     refreshPanel()
   }
 
-function setPins(shown: number):
-  if (shown) {
-    send("ui pins on")
-  } else {
-    send("ui pins off")
-  }
-
-function pickMode(name: text):
-  send("mode " + name)
+// Pins and Network show in the mode panel; the firmware keeps at most one open.
+function openView(name: text):
   setMenu(0)
   if (settingsOpen) {
     setSettings(0)
+  }
+  send("ui " + name + " on")
+  ref 0
+
+function pickMode(name: text):
+  if (name == "pins") {
+    openView(name)
+  } else {
+    send("mode " + name)
+    setMenu(0)
+    if (settingsOpen) {
+      setSettings(0)
+      mode.txt = modeName.txt
+    }
+    if (pinsOpen) {
+      send("ui pins off")
+    }
+    if (networkOpen) {
+      send("ui network off")
+    }
+    ref 0
+  }
+
+function syncView():
+  if (pinsOpen || networkOpen) {
+    if (settingsOpen) {
+      setSettings(0)
+    }
+    if (pinsOpen) {
+      mode.txt = "PINS"
+    } else {
+      mode.txt = "NETWORK"
+    }
+  } else if (settingsOpen == 0) {
     mode.txt = modeName.txt
   }
-  if (pinsOpen) {
-    setPins(0)
-  }
-  ref 0
+  refreshPanel()
 
 function setTpiEntry(on: number):
   tpiEntry.val = on
@@ -171,19 +187,14 @@ function setTpiEntry(on: number):
   pitchAsTpi.bco = on ? COLOR_SELECTED : COLOR_BUTTON
 
 on pinsSync.down:
-  if (pinsOpen) {
-    if (settingsOpen) {
-      setSettings(0)
-    }
-    mode.txt = "PINS"
-  } else if (settingsOpen == 0) {
-    mode.txt = modeName.txt
-  }
-  refreshPanel()
+  syncView()
+
+on networkSync.down:
+  syncView()
 
 // Clicked by the firmware after it updates modeName.
 on modeSync.down:
-  if (settingsOpen == 0 && pinsOpen == 0) {
+  if (settingsOpen == 0 && pinsOpen == 0 && networkOpen == 0) {
     mode.txt = modeName.txt
   }
 
@@ -230,28 +241,30 @@ on menuSettings.up:
   setMenu(0)
   if (settingsOpen == 0) {
     if (pinsOpen) {
-      setPins(0)
+      send("ui pins off")
+    }
+    if (networkOpen) {
+      send("ui network off")
     }
     mode.txt = "SETTINGS"
     setSettings(1)
   }
   ref 0
 
-on menuPins.up:
-  setMenu(0)
-  if (pinsOpen == 0) {
-    if (settingsOpen) {
-      setSettings(0)
-    }
-    setPins(1)
-  }
-  ref 0
+on menuNetwork.up:
+  openView("network")
 
 on unitMm.up:
-  send("units mm")
+  send("settings set units 0")
 
 on unitIn.up:
-  send("units inch")
+  send("settings set units 1")
+
+on xRadius.up:
+  send("settings set diameterMode false")
+
+on xDiameter.up:
+  send("settings set diameterMode true")
 
 on pitchAsPitch.up:
   setTpiEntry(0)
@@ -259,14 +272,3 @@ on pitchAsPitch.up:
 on pitchAsTpi.up:
   setTpiEntry(1)
 
-on wifiOn.up:
-  send("wifi on")
-
-on wifiOff.up:
-  send("wifi off")
-
-on apOn.up:
-  send("wifi ap on")
-
-on apOff.up:
-  send("wifi ap off")

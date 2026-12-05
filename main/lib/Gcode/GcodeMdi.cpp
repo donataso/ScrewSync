@@ -51,10 +51,10 @@ namespace
         }
     };
 
-    bool givesUnit(const Words &words)
+    bool givesG(const Words &words, double a, double b)
     {
         for (size_t i = 0; i < words.count; i++) {
-            if (words.words[i].letter == 'G' && (words.words[i].value == 20 || words.words[i].value == 21)) {
+            if (words.words[i].letter == 'G' && (words.words[i].value == a || words.words[i].value == b)) {
                 return true;
             }
         }
@@ -84,7 +84,7 @@ namespace Gcode
     }
 
     void Mdi::begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer,
-                    WarnSink *warnings, int32_t unitScaleDu)
+                    WarnSink *warnings, int32_t unitScaleDu, bool diameter)
     {
         dialect_ = &dialect;
         params_ = &params;
@@ -93,8 +93,10 @@ namespace Gcode
         warnings_ = warnings;
         startUnitScaleDu_ = unitScaleDu;
         unitGiven_ = false;
+        startDiameter_ = diameter;
+        diameterGiven_ = false;
         lineNo_ = 0;
-        dialect.begin(interp_, zDu, xDu, unitScaleDu);
+        dialect.begin(interp_, zDu, xDu, unitScaleDu, diameter);
     }
 
     void Mdi::setPosition(int32_t zDu, int32_t xDu)
@@ -118,9 +120,14 @@ namespace Gcode
         Interpreter work = interp_;
         work.setMistOutput(mistOutput_);
         if (ui) {
-            work.begin(interp_.zDu(), interp_.xDu(), Interpreter::Motion::None, startUnitScaleDu_);
-        } else if (!unitGiven_) {
-            work.setUnitScaleDu(startUnitScaleDu_);
+            work.begin(interp_.zDu(), interp_.xDu(), Interpreter::Motion::None, startUnitScaleDu_, startDiameter_);
+        } else {
+            if (!unitGiven_) {
+                work.setUnitScaleDu(startUnitScaleDu_);
+            }
+            if (!diameterGiven_) {
+                work.setDiameter(startDiameter_);
+            }
         }
         Warnings warnings;
         Context ctx{params_, source_, work.unitScaleDu()};
@@ -201,7 +208,8 @@ namespace Gcode
             interp_.setWcs(work.wcs());
         } else {
             interp_ = work;
-            unitGiven_ = unitGiven_ || givesUnit(g_values.words);
+            unitGiven_ = unitGiven_ || givesG(g_values.words, 20, 21);
+            diameterGiven_ = diameterGiven_ || givesG(g_values.words, 7, 8);
         }
         for (size_t i = 0; i < buf.count; i++) {
             if (!isProgramFlow(buf.steps[i].kind)) {

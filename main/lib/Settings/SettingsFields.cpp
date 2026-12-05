@@ -106,6 +106,8 @@ namespace Settings
         {"pendantEnabled", FieldType::Bool, offsetof(Conf, pendantEnabled), 0, 0},
         {"ngcLogging", FieldType::Bool, offsetof(Conf, ngcLogging), 0, 0},
         {"blockDelete", FieldType::Bool, offsetof(Conf, blockDelete), 0, 0},
+        {"diameterMode", FieldType::Bool, offsetof(Conf, diameterMode), 0, 0},
+        {"units", FieldType::I32, offsetof(Conf, units), UNITS_MM, UNITS_INCH},
         {"screwPitchDuZ", FieldType::I32, offsetof(Conf, z.screwPitchDu), 1, 10000000},
         {"motorStepsZ", FieldType::I32, offsetof(Conf, z.motorSteps), 1, 1000000},
         {"speedStartDuPerMinZ", FieldType::I32, offsetof(Conf, z.speedStartDuPerMin), 1, 60000000},
@@ -170,6 +172,8 @@ namespace Settings
         JSON_OBJ_DESCR_PRIM(Settings::Conf, pendantEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, ngcLogging, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, blockDelete, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(Settings::Conf, diameterMode, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(Settings::Conf, units, JSON_TOK_NUMBER),
 
         JSON_OBJ_DESCR_PRIM_NAMED(Settings::Conf, "screwPitchDuZ", z.screwPitchDu, JSON_TOK_NUMBER),
         JSON_OBJ_DESCR_PRIM_NAMED(Settings::Conf, "motorStepsZ", z.motorSteps, JSON_TOK_NUMBER),

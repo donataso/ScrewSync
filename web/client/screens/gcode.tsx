@@ -43,7 +43,7 @@ interface ParseResult {
   ngc: boolean // only the firmware checks and runs it: no preview
 }
 
-function parseGcode(text: string, dialectId: string, unitScaleDu: number, blockDelete: boolean): ParseResult {
+function parseGcode(text: string, dialectId: string, unitScaleDu: number, diameter: boolean, blockDelete: boolean): ParseResult {
   const dialect = find(dialectId)
   if (!dialect) {
 return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
@@ -52,7 +52,7 @@ return { steps: [], error: { line: 0, message: "unknown dialect" }, ngc: false }
     return { steps: [], error: null, ngc: true }
   }
   const interp = new Interpreter()
-  dialect.begin(interp, 0, 0, unitScaleDu)
+  dialect.begin(interp, 0, 0, unitScaleDu, diameter)
   const steps: Step[] = []
   const sink: StepSink = { emit: (s) => steps.push(s) }
   const lines = text.split("\n")
@@ -102,6 +102,7 @@ export function GcodeScreen() {
   const canConfigure = useCanConfigure()
   const { state, capabilities, connected } = useDeviceState()
   const [blockDelete, setBlockDelete] = useState(true)
+  const [diameter, setDiameter] = useState(false)
   const unitScaleDu = state?.units === "inch" ? DU_PER_INCH : DU_PER_MM
   const toast = useToast()
   const { path, navigate } = useRouter()
@@ -112,13 +113,15 @@ export function GcodeScreen() {
     }
     sendCommand("settings get").then((outcome) => {
       if (outcome.status === "ok") {
-        setBlockDelete(parseMachineConfig(outcome.data).blockDelete !== "false")
+        const config = parseMachineConfig(outcome.data)
+        setBlockDelete(config.blockDelete !== "false")
+        setDiameter(config.diameterMode === "true")
       }
     })
   }, [connected])
 
   const text = sourceMode === "file" ? fileText : pasteText
-  const parsed = useMemo(() => parseGcode(text, dialectId, unitScaleDu, blockDelete), [text, dialectId, unitScaleDu, blockDelete])
+  const parsed = useMemo(() => parseGcode(text, dialectId, unitScaleDu, diameter, blockDelete), [text, dialectId, unitScaleDu, diameter, blockDelete])
   const extents = useMemo(() => (parsed.error || parsed.ngc ? null : computeMapping(parsed.steps)), [parsed])
   const axesHeader = useMemo(() => parseAxesHeader(text), [text])
   const axesWrong = !!axesHeader && axesMismatched(axesHeader)
@@ -242,10 +245,10 @@ return
     if (!ctx) {
 return
 }
-    const { steps } = parseGcode(sourceText, forDialectId, unitScaleDu, blockDelete)
+    const { steps } = parseGcode(sourceText, forDialectId, unitScaleDu, diameter, blockDelete)
     drawPreview(ctx, forDialectId === "lathecode" ? markLathecodeTravel(sourceText, steps) : steps)
   },
-    [unitScaleDu, blockDelete],
+    [unitScaleDu, diameter, blockDelete],
   )
 
   useEffect(() => {

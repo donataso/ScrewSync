@@ -273,7 +273,7 @@ namespace
     bool isStatusVerb(const char *verb)
     {
         static const char *const VERBS[] = {"jog", "mode", "start", "stop", "skip", "gear", "async",
-                                            "turn", "thread", "part", "slot", "ellipse", "units"};
+                                            "turn", "thread", "part", "slot", "ellipse", "settings"};
         for (const char *v : VERBS) {
             if (!strcmp(verb, v)) {
                 return true;

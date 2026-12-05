@@ -152,7 +152,7 @@ namespace Mode::Detail
 {
     void mdiBegin()
     {
-        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint, &warnSink(), startUnitScaleDu());
+        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint, &warnSink(), startUnitScaleDu(), startDiameter());
     }
 
     bool mdiActive()
@@ -261,6 +261,7 @@ namespace Mode
         }
         // Jog, handwheel, modes and programs move the axes between MDI lines.
         g_session.setStartUnit(startUnitScaleDu());
+        g_session.setStartDiameter(startDiameter());
         g_session.setMistOutput(Outputs::hasMist());
         if (!g_queue.count()) {
             g_session.setPosition((int32_t)Wcs::position(Stepper::Axis::Z), (int32_t)Wcs::position(Stepper::Axis::X));

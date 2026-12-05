@@ -53,7 +53,7 @@ export interface StepSink {
 export interface Dialect {
   id(): string
   // Resets interp and the dialect's own state for a new program.
-  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number): void
+  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number, diameter?: boolean): void
   translate(words: Word[]): string | null
   // The end of the file does the M2 actions.
   endsAtEof?(): boolean

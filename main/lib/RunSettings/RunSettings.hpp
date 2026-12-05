@@ -29,12 +29,6 @@
 // except setJogStepDu with persist false.
 namespace RunSettings
 {
-    enum class Units : uint8_t
-    {
-        Mm,
-        Inch,
-    };
-
     // Restores everything at boot, including the manual enable/disable
     // switch into Stepper. Never re-engages a mode -- that always starts off.
     void load();
@@ -42,11 +36,6 @@ namespace RunSettings
     // The manual enable/disable switch: persists across reboots on its own,
     // independent of any mode.
     void setAxisDisabled(Stepper::Axis axis, bool disabled);
-
-    Units units();
-    const char *unitsName();
-    bool parseUnits(const char *name, Units &out);
-    void setUnits(Units units);
 
     int32_t jogStepDu();
     int32_t customJogStepDu(); // 0 = none

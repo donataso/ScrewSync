@@ -41,6 +41,8 @@ namespace Mode::Detail
 
     // The unit of the units setting, for programs and MDI before G20/G21.
     int32_t startUnitScaleDu();
+    // G7 if the diameterMode setting is on, for programs and MDI before G7/G8.
+    bool startDiameter();
 
     // The probe interrupt halts no axis after this.
     void probeDisarm();

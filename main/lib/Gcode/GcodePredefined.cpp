@@ -258,8 +258,10 @@ namespace Gcode
         case Id::Rpm:
         case Id::SpindleOn:
         case Id::UnitsPerRev:
-        case Id::LatheDiameterMode:
             value = 0;
+            break;
+        case Id::LatheDiameterMode:
+            value = interp.diameter();
             break;
         case Id::MotionMode:
             value = interp.motionCode();
@@ -290,6 +292,8 @@ namespace Gcode
             break;
         case Id::UnitsPerMinute:
         case Id::LatheRadiusMode:
+            value = !interp.diameter();
+            break;
         case Id::FeedOverride:
         case Id::SpindleAtSpeed:
             value = 1;

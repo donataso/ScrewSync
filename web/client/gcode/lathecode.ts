@@ -36,7 +36,7 @@ export class Lathecode implements Dialect {
           if (w.value === 32) {
             this.thread = true
             w.value = 33
-          } else if (w.value === 33) {
+          } else if (w.value === 33 || w.value === 7) {
             return "unsupported command"
           } else if (w.value === 0 || w.value === 1 || w.value === 80 || (w.value >= 38 && w.value < 39)) {
             this.thread = false

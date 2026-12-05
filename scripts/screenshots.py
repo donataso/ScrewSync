@@ -99,12 +99,13 @@ def common():
 HOMED = ["homeState.val=1", 'wcsBtn.txt="G54"', "wcs0.bco=%d" % COLOR["SELECTED"], "click layoutSync,1"]
 
 
-MODES = ["Gear", "Async", "Turn", "Thread", "Part", "Slot", "Ellipse", "G-code", "Probe"]
-MODE_CMDS = ["gear", "async", "turn", "thread", "part", "slot", "ellipse", "gcode", "probe"]
+MODES = ["Gear", "Async", "Turn", "Thread", "Part", "Slot", "Ellipse", "G-code", "Probe", "Pins"]
+MODE_CMDS = ["gear", "async", "turn", "thread", "part", "slot", "ellipse", "gcode", "probe", "pins"]
 MENU = (['menu%d.txt="%s"' % (i, m) for i, m in enumerate(MODES)]
         + ['menuCmd%d.txt="%s"' % (i, m) for i, m in enumerate(MODE_CMDS)]
         + ['modeName.txt="THREAD"', "menu3.bco=%d" % COLOR["SELECTED"],
-           "menu%d.bco=%d" % (MODES.index("Probe"), COLOR["SETTINGS"]), "click modeSync,1"])
+           "menu%d.bco=%d" % (MODES.index("Probe"), COLOR["SETTINGS"]),
+           "menu%d.bco=%d" % (MODES.index("Pins"), COLOR["SETTINGS"]), "click modeSync,1"])
 
 IDLE = ["ready.val=1", "prepares.val=1", 'startStop.txt="PREPARE"']
 
@@ -271,8 +272,7 @@ def shots():
         + prepared("start spindle to get the reading", False) + SYNC,
         "thread-picker": picker("metric", "M12"),
         "mode-picker": common() + MENU + [tap("mode")],
-        "settings": common() + MENU + ['wifiState.txt="Workshop"', 'wifiIp.txt="192.168.1.42"',
-                                       tap("mode"), tap("menuSettings")],
+        "settings": common() + MENU + [tap("mode"), tap("menuSettings")],
         "gear-running-override": common() + GEAR + X_DISABLED + RUNNING + RUN_VIEW + OVERRIDE
         + value(0, "Feed: 0.05 mm", "Pitch")
         + value(3, "Stop: 50 mm", "Length")

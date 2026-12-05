@@ -194,16 +194,23 @@ function sendCell(du: number):
     case KIND_ANGLE:
       send(kpCmd.txt + kpValue.txt)
       break
+    case KIND_DIAMETER:
+      send(kpCmd.txt + du / 2)
+      break
     default:
       send(kpCmd.txt + du)
   }
 
-// The axis position becomes the typed value, in the display units.
+// The axis position becomes the typed value, in the display units and X mode.
 function sendPosition(axis: text):
-  if (unitsInch.val) {
-    send("@G20 G10 L20 P0 " + axis + kpValue.txt)
+  if (unitsInch.val && diaMode.val) {
+    send("@G20 G7 G10 L20 P0 " + axis + kpValue.txt)
+  } else if (unitsInch.val) {
+    send("@G20 G8 G10 L20 P0 " + axis + kpValue.txt)
+  } else if (diaMode.val) {
+    send("@G21 G7 G10 L20 P0 " + axis + kpValue.txt)
   } else {
-    send("@G21 G10 L20 P0 " + axis + kpValue.txt)
+    send("@G21 G8 G10 L20 P0 " + axis + kpValue.txt)
   }
 
 function applyKeypad():
