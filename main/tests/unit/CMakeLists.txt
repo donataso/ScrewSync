@@ -18,6 +18,7 @@ target_sources(app PRIVATE
     src/test_gcode_meta.cpp
     src/test_gcode_mdi.cpp
     src/test_gcode_ngc.cpp
+    src/test_gcode_codes.cpp
     src/test_mode_cells.cpp
     src/test_mode_pass_plan.cpp
     src/test_mode_turn_plan.cpp
@@ -34,6 +35,7 @@ target_sources(app PRIVATE
     src/test_settings_fields.cpp
     src/test_json_span.cpp
     src/test_pin_map.cpp
+    src/test_mist_latch.cpp
     src/test_input_subscribers.cpp
     src/test_switch_debounce.cpp
     src/test_jog_step.cpp
@@ -47,7 +49,14 @@ target_sources(app PRIVATE
     ${FIRMWARE_DIR}/lib/Jog/JogRatio.cpp
     ${FIRMWARE_DIR}/lib/Jog/JogStep.cpp
     ${FIRMWARE_DIR}/lib/Thread/ThreadTable.cpp
-    ${FIRMWARE_DIR}/lib/Gcode/GcodeNgc.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeParams.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodePredefined.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeAst.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeLexer.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeExpr.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeResolver.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeParser.cpp
+    ${FIRMWARE_DIR}/lib/Gcode/GcodeEval.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeProgram.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeInterpreter.cpp
     ${FIRMWARE_DIR}/lib/Gcode/GcodeLathecode.cpp
@@ -74,6 +83,7 @@ target_sources(app PRIVATE
 target_include_directories(app PRIVATE
     ${FIRMWARE_DIR}/lib/Pins
     ${FIRMWARE_DIR}/lib/Switches
+    ${FIRMWARE_DIR}/lib/Outputs
     ${FIRMWARE_DIR}/lib/Stepper
     ${FIRMWARE_DIR}/lib/Sync
     ${FIRMWARE_DIR}/lib/Jog

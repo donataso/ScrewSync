@@ -41,6 +41,10 @@ replies; see `docs/screen.md`.
 - Homing settings, per axis (suffix `Z` or `X`): `homeFastDuPerMin`,
   `homeSlowDuPerMin` (du/min), `homeLatchBackOffDu`, `homePullOffDu`,
   `homePositionDu` (du). Global: `requireHoming` (bool).
+- NGC settings (bool, both on by default): `ngcLogging` (see
+  [gcode.md](gcode.md#comments-and-log)) and `blockDelete` (see
+  [gcode.md](gcode.md#lines)). They are in the backup and readable as
+  `#<_ngc_logging>` and `#<_block_delete>`.
 - Feature switches (bool): `xMotorEnabled`, `homingEnabled`, `probeEnabled`.
   A capability is its switch on and its function wired. A change applies
   after a reboot. Saving settings removes the functions of a feature that
@@ -64,8 +68,8 @@ replies; see `docs/screen.md`.
 - Serial/UART replies are `ok [data]` / `err <reason>`.
 - Any command on any transport gets `err busy: flashing` instead of
   running while machine state is `flashing`.
-- While machine state is `estop`, `start`, `home`, `jog`, MDI lines and `o<...>`
-  calls get `err busy: estop`. All other commands run.
+- While machine state is `estop`, `start`, `home`, `jog`, `spindle angle`, MDI
+  lines and `o<...>` calls get `err busy: estop`. All other commands run.
 - `jog step [<deci-microns>|next]`: shows or sets the jog step. `next`
   selects the next preset, then the custom step, then the first preset.
 - `jog z|x speed <du/min|0>`: sets the top speed of jogs on that axis. 0
@@ -82,6 +86,8 @@ replies; see `docs/screen.md`.
   homed.
 - `unhome`: clears the homed state of both axes. Refused unless the machine
   is idle.
+- `spindle angle [<deg>]`: makes the current spindle angle `<deg>` (0
+  without a value). Refused unless the machine is idle.
 - While `requireHoming` is on, with home switches, and an axis is not homed:
   `start`, `jog`, `o<...>` calls and MDI lines with a move get `err not homed`.
   G-code that does not move (G54–G59, `G10 L20`) runs.
@@ -95,11 +101,8 @@ replies; see `docs/screen.md`.
 - A line that starts with G, M, T, F, X or Z, then a digit, sign or dot,
   or with `#` or `(`, is G-code (LinuxCNC dialect), e.g. `G91 G0 Z-1`,
   `#<depth> = 0.5`, `(PRINT, hi)`. Reply: `ok free=<n> steps=<k> done=<d>` when queued,
-  else `err <reason>`.
-- The modal state (G90/G91, G20/G21, F, motion mode) stays between lines.
-  When the queue is empty, the next line starts from the current position.
+  else `err <reason>`. The language is in [gcode.md](gcode.md), "MDI".
 - `@` before a line marks a UI line (display, switches, web buttons). It
-  runs from a fresh modal state and does not change the MDI one, so it
   gives every mode it needs, e.g. `@G21 G91 G0 Z1`.
 - The reply to an accepted line is `ok free=<n> steps=<k> done=<d>`:
   `n` is the number of free steps in the MDI queue, `k` the steps this
@@ -115,88 +118,20 @@ replies; see `docs/screen.md`.
 - Lines queue while a move runs; a full queue gives `err queue full`.
   Refused while a mode runs. `stop` stops both axes and clears the queue.
 - MDI owns both axes while it moves; a jog stops it.
-- G0 runs at the rapid speed setting of the axis. G0/G1 move with the
-  spindle stopped. The feed override applies to G1.
-- `G10 L20 P<n> Z… X…`: the current position reads the given values in
-  system n (X is radius). P0 is the active system, P1–P6 are G54–G59.
-  Also in programs.
-- `G54`–`G59` select the work coordinate system. G54 is active at boot.
-  Selecting is allowed at any time. Also in programs.
-- `G53 G0|G1 Z… X…`: a move in machine coordinates. It is not modal and
-  needs G90. Also in programs.
-- With home switches, the offsets of all systems are saved. Without, only
-  G54 exists, G55–G59 and `G10 L20 P2`–`P6` get `err G54 only without home
-  switches`, and the offset is lost at reboot.
-- `G38.2`–`G38.5 <axis>… F…` moves one axis until the probe
-  input changes: `.2`/`.3` until contact, `.4`/`.5` until the contact
-  opens. `.2`/`.4` give an error if it does not change before the target;
-  `.3`/`.5` do not. The axis halts with no deceleration. Not modal. In
-  MDI, no line queues behind it. The result is a push:
+- The result of a G38 move is a push:
   `probe z|x found=0|1 pos=<work du> motor=<du>` on the serial console,
   `{"type":"probe","msg":"z|x found=… pos=… motor=…"}` on the WebSocket.
-  `motor` is the motor position without backlash compensation.
-- MDI only: `M110 [R<deg>]` makes the current spindle angle R (0 if
-  omitted).
-- Parameters and expressions as in NGC (see "NGC"), evaluated when the
-  line is queued. O-words are refused.
+  `motor` is `#<_probe_motor>` in du.
 
-## NGC
+## G-code language
 
-- LinuxCNC NGC syntax in MDI, programs and routines:
-  - `#1`–`#30`: local to each call level; a call sets them from its
-    arguments. `#<name>`: local to the call level. `#<_name>`: global.
-  - `#5061` (X), `#5063` (Z), `#5070` (1 = tripped): the last G38 move,
-    in program units and work coordinates. `#<_probe_motor>`: the probed
-    axis's motor position there, without backlash compensation (not
-    LinuxCNC). Read-only.
-  - Each settings field reads as `#<_name>`: snake case, with `Du`,
-    `DuPerMin` and `DuPerSec2` dropped (`probeFeedDuPerMin` is
-    `#<_probe_feed>`).
-    Those values read in program units. `#<_probe_contact>`: the live probe
-    input. `#<_has_x>` and `#<_has_probe>`: 1 or 0, the X motor and probe
-    capabilities (same as `has_x_motor` and `has_probe`). All read-only.
-  - Parameters keep their values until reboot. MDI and jobs share them.
-  - `[...]` expressions: `**`, `* / MOD`, `+ -`, `EQ NE GT GE LT LE`,
-    `AND OR XOR`, in that precedence; `ABS ACOS ASIN COS EXP FIX FUP ROUND
-    LN SIN SQRT TAN [x]` and `ATAN[y]/[x]`, in degrees.
-  - Assignments on a line apply after its words.
-  - O-words: `sub`/`endsub`/`call`, `if`/`else`/`endif`,
-    `while`/`endwhile`, `repeat`/`endrepeat`. Labels are numbers or
-    `<names>`.
-  - `(MSG, text)`: the job phase. `(ABORT, text)`: ends the job with
-    `text` as the error. `(PRINT, text)`: each `#n` / `#<name>` in `text`
-    is replaced by its value; the line is a push, `print <text>` on the
-    serial console, `{"type":"print","msg":"<text>"}` on the WebSocket.
-    A parameter that cannot be read (`unsupported parameter`, or
-    `undefined parameter` for an unset name) is an error: the job stops at
-    that line, an MDI line is refused. `MSG` and `ABORT` are for jobs only.
-    In MDI, `PRINT` takes one queue slot, takes the values when the line
-    is accepted and prints when the moves before it end.
-- Lines run at execution time: a line is read after the moves before it
-  end, so a G38 result is known to the next line.
-- `o<name> call` finds a sub in the same file, then in the program, then
-  a routine (see "G-code (HTTP)"), then a built-in routine
-  (`main/lib/GcodeStore/routines/`). A routine shares the modal state of
-  its caller.
-- `o<name> call [<arg>]...` as a command runs that routine as a G-code
-  job, whatever the selected mode. Refused while a job or MDI runs. Its
-  G0/G1 moves do not wait for the spindle. Claims only the enabled axes.
-  Without the X motor capability, a job is refused before any move if
-  the program text or the call line has an X word (outside comments and
-  `<names>`, any case, moving or not). Stored routines are not checked by
-  text. A dry run of the job, with `#<_has_x>` at 0, refuses an X move in
-  a routine that is not guarded; a guarded part is skipped. A move of X
-  that a run-time value causes stops the job at that move. A job with a
-  G38 move is refused without the probe capability.
-- The built-in `o<zero>` skips its X move without the X motor capability.
-- Built-in routines (axis 0 = Z, 1 = X; dir -1 or 1):
-  - `o<probe> call [<axis>] [<dir>]`: the touch-off cycle; see
-    `docs/probe.md`.
-  - `o<zero> call [<z>] [<x>]`: rapid to work zero on each axis given 1,
-    Z first. The display's go-to-zero, the go-to-zero switches and
-    `start zero` use it.
-  - `o<backlash> call [<axis>] [<dir>] [<runs>]`: see
-    `docs/calibration.md`. Prints `backlash <mm>`.
+The language, its parameters and its comments are in [gcode.md](gcode.md).
+
+## Routine calls
+
+- `o<name> call [<arg>]...` runs a routine (see [gcode.md](gcode.md),
+  "Routines") as a G-code job, whatever the selected mode. It is refused
+  while a job or MDI runs. It claims only the enabled axes.
 
 ## Modes
 
@@ -290,37 +225,34 @@ replies; see `docs/screen.md`.
 
 ## G-code (HTTP)
 
-- Dialects: `lathecode`, `linuxcnc`, `ngc`. An `ngc` program is a
-  routine: its name, lower case without spaces, is its label; it must
-  define `o<label> sub`; labels are unique; it is never active. A saved
-  routine replaces the built-in one of the same label. Routines can not
-  change while a G-code job runs.
-- Upload body: `<dialect>\t<name>\n`, then the program text. Every upload
-  is checked line by line, then dry run to count the steps (not for a
-  routine). The count is unknown past a G38 move, a routine call, or a
-  value known only at run time. A failure replies 400
-  `{"ok":false,"error","line"}` (line 0 = not tied to a line). A LatheCode
-  `; Axes expected:` header other than `Z+ points right, X+ points down` is
-  refused.
+- Dialects: `lathecode`, `linuxcnc`, `ngc` (see [gcode.md](gcode.md),
+  "Dialects"). An `ngc` program is a routine. A saved routine can not be
+  replaced or deleted while a G-code job runs.
+- Upload body: `<dialect>\t<name>\n`, then the program text. The checks
+  of an upload are in [gcode.md](gcode.md), "Load and checks". A failure
+  replies 400 `{"ok":false,"error","line"}` (line 0 = not tied to a line).
 - `POST /gcode/save`: stores a new program. `POST /gcode/run`: makes it the
   active program without saving. `POST /gcode/update?id=`: replaces a saved
   one; an empty dialect, name or program keeps the stored one.
   `POST /gcode/select?id=`: loads a saved program as the active one.
   Success replies `{"ok":true,"id","active"}`.
 - `GET /gcode`: `{"programs":[{id, name, dialect, size}], "free", "active"}`.
-  `active` is `null` or `{name, dialect, size, steps, id, version}` (`id`
-  null if unsaved, `steps` = motion moves, null if unknown).
+  `active` is `null` or `{name, dialect, size, steps, id, version, error,
+  errorLine}` (`id` null if unsaved, `steps` = motion moves, null if
+  unknown, `error` null or why the program does not parse with the current
+  settings, `errorLine` its 1-based line, 0 if none; `start` is refused
+  with it).
 - `GET /gcode/program?id=` / `GET /gcode/active`: program text.
   `POST /gcode/delete?id=`.
 - The web client does not send or upload a program that has an X word when
   `has_x_motor` is false, or a program or routine that has G38 when
   `has_probe` is false. A routine with an X word is sent. It shows the
   reason instead.
-- `start` and `o<...> call` check the program text or call line, and dry
-  run the job, before any move: an X word or an unguarded X move without
-  the X motor capability gets `err X motor disabled` or `err X motor not wired`; a G38
-  move without the probe capability gets `err probe disabled` or
-  `err probe not wired`.
+- `start` and `o<...> call` check the capabilities before any move (see
+  [gcode.md](gcode.md), "Capability checks"). An X word or an X move
+  without the X motor capability gets `err X motor disabled` or
+  `err X motor not wired`. A G38 move without the probe capability gets
+  `err probe disabled` or `err probe not wired`.
 - Anything that would change the active program is refused while a G-code
   job runs.
 - `POST /display-preview?ox=&oy=&s=`: baseline JPEG for the display's
@@ -359,7 +291,8 @@ right after any command changes that domain:
 - `{"type":"scan", ...}` -- WiFi scan results.
 - `{"type":"metrics", ...}` -- system load/uptime/heap.
 - `{"type":"probe","msg":"..."}` -- a G38 result; see "MDI".
-- `{"type":"print","msg":"..."}` -- a `(PRINT, ...)` line; see "NGC".
+- `{"type":"print","msg":"..."}` -- a `(PRINT, ...)` line, `print <text>`
+  on the serial console. `LOG` and `DEBUG` lines are not pushed.
 - `{"type":"cal","msg":"..."}` -- a `cal` reply; see "Calibration".
 - `{"type":"error","msg":"..."}` -- only on a failed command.
 - `{"type":"reply","msg":"...","id":n}` -- see "Web" above.

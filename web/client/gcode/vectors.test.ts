@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { AXIS_X, AXIS_Z, interpretLine, type Step, type StepKind, type StepSink } from "./core"
+import { AXIS_X, AXIS_Z, finishProgram, interpretLine, type Step, type StepKind, type StepSink } from "./core"
 import { find } from "./dialects"
 import { Interpreter } from "./interpreter"
 
@@ -81,10 +81,17 @@ function runVector(dialectId: string, gcodeText: string): { steps: Step[]; error
   let errorLine = 0
   for (let i = 0; i < lines.length && !errorMsg; i++) {
     const lineNo = i + 1
-    const err = interpretLine(dialect, interp, lines[i], lineNo, sink)
+    const err = interpretLine(dialect, interp, lines[i], lineNo, sink, i < lines.length - 1)
     if (err) {
       errorMsg = err
       errorLine = lineNo
+    }
+  }
+  if (!errorMsg) {
+    const err = finishProgram(dialect, interp, sink)
+    if (err) {
+      errorMsg = err
+      errorLine = lines.length
     }
   }
   return { steps: sink.steps, errorMsg, errorLine }
@@ -125,7 +132,7 @@ describe(`${dialectId} vectors`, () => {
           expect(s.zDu).toBe(e.zDu)
           expect(s.xDu).toBe(e.xDu)
         }
-        if (e.kind === "select-wcs") {
+        if (e.kind === "select-wcs" || e.kind === "reset-wcs") {
           expect(s.wcs).toBe(e.wcs)
           expect(s.zDu).toBe(e.zDu)
           expect(s.xDu).toBe(e.xDu)

@@ -42,6 +42,7 @@ namespace
         {Fn::Estop, "E-stop", false},
         {Fn::EstopOut, "E-stop out", true},
         {Fn::RunningOut, "Running out", true},
+        {Fn::MistOut, "Mist out", true},
     };
 
     static_assert(sizeof(ROLES) / sizeof(ROLES[0]) <= Display::Theme::MENU_SLOTS, "pin cells exceed the cell grid");

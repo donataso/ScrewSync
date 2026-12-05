@@ -202,8 +202,12 @@ namespace
 
     void onPrint(const struct zbus_channel *chan)
     {
+        const Events::Print &print = *static_cast<const Events::Print *>(zbus_chan_const_msg(chan));
+        if (print.kind != Events::PrintKind::Print) {
+            return;
+        }
         k_spinlock_key_t key = k_spin_lock(&g_printLock);
-        g_print = *static_cast<const Events::Print *>(zbus_chan_const_msg(chan));
+        g_print = print;
         k_spin_unlock(&g_printLock, key);
         atomic_set(&g_printDirty, ALL_SLOTS);
     }

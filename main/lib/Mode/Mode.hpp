@@ -142,7 +142,10 @@ namespace Mode
     // Why the last job ended on its own ("" if it finished normally).
     const char *lastError();
 
+    // Stops the mode, MDI and homing and the axes, and turns mist off.
     void stop();
+    // The same, but mist stays as it is.
+    void stopMotion();
 
     void onAxisDisabled(Stepper::Axis axis);
 

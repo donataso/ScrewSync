@@ -144,6 +144,13 @@ describe("placement", () => {
     expect(canAdd(MOCK_BOARD, without("xMotor"), "xMotor")).toBe(true)
   })
 
+  it("has a Mist switch and a Mist output, each with more than one assignment", () => {
+    expect(fn("mist")).toMatchObject({ dir: "in", group: "Cycle", activeLow: true })
+    expect(fn("mistOut")).toMatchObject({ dir: "out", group: "Outputs" })
+    expect(canAdd(MOCK_BOARD, MOCK_MAP, "mist")).toBe(true)
+    expect(canAdd(MOCK_BOARD, MOCK_MAP, "mistOut")).toBe(true)
+  })
+
   it("lists every place a group fits", () => {
     const map = without("xMotor")
     expect(placements(MOCK_BOARD, map, "xMotor")).toEqual([
@@ -154,8 +161,8 @@ describe("placement", () => {
   })
 
   it("lists the functions that can be added at a pin", () => {
-    expect(functionsAt(MOCK_BOARD, MOCK_MAP, "r3c2", 2).map((f) => f.id)).toEqual(["probe", "stop"])
-    expect(functionsAt(MOCK_BOARD, without("zHandwheel"), "r3c2", 2).map((f) => f.id)).toEqual(["zHandwheel", "probe", "stop"])
+    expect(functionsAt(MOCK_BOARD, MOCK_MAP, "r3c2", 2).map((f) => f.id)).toEqual(["probe", "stop", "mist", "mistOut"])
+    expect(functionsAt(MOCK_BOARD, without("zHandwheel"), "r3c2", 2).map((f) => f.id)).toEqual(["zHandwheel", "probe", "stop", "mist", "mistOut"])
   })
 
   it("gives inputs a pull-up by default", () => {

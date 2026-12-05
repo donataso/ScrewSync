@@ -134,6 +134,7 @@ Wiring per target, flashing and first setup:
 | [Calibration](docs/calibration.md)         | machine setup checks in the web client  |
 | [Design](docs/design.md)                   | architecture and machine state          |
 | [Protocol](docs/protocol.md)               | command set for serial, display and web |
+| [G-code](docs/gcode.md)                    | dialects, codes and parameters          |
 | [Display](docs/screen.md)                  | display UI design and tooling           |
 | [Troubleshooting](docs/troubleshooting.md) | boot problems, support                  |
 

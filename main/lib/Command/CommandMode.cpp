@@ -17,9 +17,13 @@
  */
 #include "Command.hpp"
 #include "CommandInternal.hpp"
+#include "Console.hpp"
 #include "Encoder.hpp"
 #include "Mode.hpp"
 #include "ThreadStore.hpp"
+#include <zephyr/logging/log.h>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 namespace
 {
@@ -105,7 +109,11 @@ namespace Command::Detail
             snprintf(out, outMax, "err start [zero]");
             return;
         }
-        reply(out, outMax, Mode::start(*a != '\0'), "ok %s started", Mode::name(Mode::current()));
+        const char *refusal = Mode::start(*a != '\0');
+        if (refusal && Mode::current() == Mode::Id::Gcode && ngcLoggingOn()) {
+            LOG_ERR("start refused: %s", refusal);
+        }
+        reply(out, outMax, refusal, "ok %s started", Mode::name(Mode::current()));
     }
 
     void stop(const char *, char *out, size_t outMax)

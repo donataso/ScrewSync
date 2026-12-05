@@ -46,6 +46,7 @@ namespace PinMap
         {"xHome", "X home", "Homing", 1, {"SIG"}, Dir::In, false, true, false, false, false, true, nullptr, 0, 0},
         SWITCH("startHere", "Start here", "start"),
         SWITCH("stop", "Stop", "stop"),
+        SWITCH("mist", "Mist", nullptr),
         SWITCH_IN("Homing", "home", "Home", "home"),
         ZERO_SWITCH("setZero", "Set zero", "@G10 L20 P0 Z0 X0"),
         ZERO_SWITCH("setZeroZ", "Set zero Z", "@G10 L20 P0 Z0"),
@@ -80,6 +81,7 @@ namespace PinMap
         MODE_SWITCH("modeProbe", "Mode probe", "mode probe"),
         {"runningOut", "Running", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
         {"estopOut", "Estop", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
+        {"mistOut", "Mist", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
     };
 #undef FEED_SWITCH
 #undef ZERO_SWITCH

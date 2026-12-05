@@ -17,6 +17,7 @@
  */
 #include "GcodeProgram.hpp"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 namespace
@@ -27,14 +28,26 @@ namespace
     {
         StepSink &sink;
         size_t count = 0;
+        bool ended = false;
         explicit Counter(StepSink &s) : sink(s)
         {}
         void emit(const Step &step) override
         {
             count++;
+            ended = ended || step.kind == StepKind::End;
             sink.emit(step);
         }
     };
+
+    bool testBit(const uint8_t *bits, size_t index)
+    {
+        return (bits[index / 8] & (1u << (index % 8))) != 0;
+    }
+
+    void setBit(uint8_t *bits, size_t index)
+    {
+        bits[index / 8] |= (uint8_t)(1u << (index % 8));
+    }
 
     template <size_t N>
     void copyStr(char (&out)[N], const char *s)
@@ -42,355 +55,82 @@ namespace
         strncpy(out, s, N - 1);
         out[N - 1] = '\0';
     }
-
-    OKind opener(OKind end)
-    {
-        switch (end) {
-        case OKind::Endsub:
-            return OKind::Sub;
-        case OKind::Endif:
-        case OKind::Else:
-            return OKind::If;
-        case OKind::Endwhile:
-            return OKind::While;
-        case OKind::Endrepeat:
-            return OKind::Repeat;
-        default:
-            return OKind::None;
-        }
-    }
 }
 
 namespace Gcode
 {
-    bool readLine(const char *text, size_t len, size_t &pos, char (&buf)[MAX_LINE_LEN])
-    {
-        size_t start = pos;
-        size_t end = start;
-        while (end < len && text[end] != '\n') {
-            end++;
-        }
-        pos = end < len ? end + 1 : end;
-        size_t n = end - start;
-        if (n && text[start + n - 1] == '\r') {
-            n--;
-        }
-        if (n >= MAX_LINE_LEN) {
-            buf[0] = '\0';
-            return false;
-        }
-        memcpy(buf, text + start, n);
-        buf[n] = '\0';
-        return true;
-    }
-
-    bool findSub(const char *text, size_t len, const char *label, size_t &pos, uint32_t &lineNo)
-    {
-        size_t p = 0;
-        uint32_t n = 0;
-        char buf[MAX_LINE_LEN];
-        while (p < len) {
-            bool ok = readLine(text, len, p, buf);
-            n++;
-            OKind kind;
-            char found[LABEL_MAX + 1];
-            if (ok && scanOword(buf, kind, found) && kind == OKind::Sub && !strcmp(found, label)) {
-                pos = p;
-                lineNo = n;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    const char *checkProgram(const char *text, size_t len, uint32_t &line)
-    {
-        struct Open
-        {
-            OKind kind;
-            char label[LABEL_MAX + 1];
-            uint32_t line;
-            bool hasElse;
-        };
-        static Open stack[32];
-        static Line parsed;
-        size_t depth = 0;
-        size_t pos = 0;
-        line = 0;
-        char buf[MAX_LINE_LEN];
-        while (pos < len) {
-            line++;
-            if (!readLine(text, len, pos, buf)) {
-                return "line too long";
-            }
-            Context ctx{nullptr, nullptr, 1};
-            ctx.check = true;
-            const char *err = parseLine(buf, ctx, parsed);
-            if (err) {
-                return err;
-            }
-            OKind kind = parsed.okind;
-            Open *top = depth ? &stack[depth - 1] : nullptr;
-            switch (kind) {
-            case OKind::None:
-            case OKind::Call:
-                break;
-            case OKind::Sub:
-            case OKind::If:
-            case OKind::While:
-            case OKind::Repeat:
-                if (kind == OKind::Sub && depth) {
-                    return "sub inside a block";
-                }
-                if (depth >= sizeof(stack) / sizeof(stack[0])) {
-                    return "blocks too deep";
-                }
-                stack[depth].kind = kind;
-                copyStr(stack[depth].label, parsed.label);
-                stack[depth].line = line;
-                stack[depth].hasElse = false;
-                depth++;
-                break;
-            case OKind::Else:
-                if (!top || top->kind != OKind::If || strcmp(top->label, parsed.label) != 0 || top->hasElse) {
-                    return "unmatched else";
-                }
-                top->hasElse = true;
-                break;
-            default:
-                if (!top || top->kind != opener(kind) || strcmp(top->label, parsed.label) != 0) {
-                    return "unmatched O-word";
-                }
-                depth--;
-                break;
-            }
-        }
-        if (depth) {
-            line = stack[depth - 1].line;
-            return "O-word not closed";
-        }
-        return nullptr;
-    }
-
-    void Program::begin(const Setup &setup, const char *text, size_t len, int32_t startZDu, int32_t startXDu, const WcsState &wcs)
+    void Program::begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs)
     {
         setup_ = setup;
-        setup_.dialect->begin(interp_, startZDu, startXDu);
+        setup_.dialect->begin(interp_, startZDu, startXDu, setup_.unitScaleDu);
         interp_.setWcs(wcs);
+        interp_.setMistOutput(setup.mistOutput);
         setup_.params->resetCalls();
         depth_ = 0;
-        blockCount_ = 0;
-        frames_[0] = {text, len, 0, 0, "", "", 0};
+        repeatCount_ = 0;
+        frames_[0] = {&ast, 0, 0};
+        lineNo_ = 0;
         error_ = nullptr;
         errorRoutine_[0] = '\0';
         errorLine_ = 0;
         message_[0] = '\0';
         unknown_ = false;
+        jumped_ = false;
+        ended_ = false;
+        warned_ = 0;
+        memset(passed_, 0, sizeof(passed_));
+        memset(called_, 0, sizeof(called_));
+    }
+
+    Context Program::context()
+    {
+        Context ctx{setup_.params, setup_.source, interp_.unitScaleDu()};
+        ctx.dryRun = setup_.dryRun;
+        ctx.interp = &interp_;
+        ctx.line = lineNo_;
+        return ctx;
+    }
+
+    void Program::warn(uint8_t id, const char *text)
+    {
+        if (warned_ & (1u << id)) {
+            return;
+        }
+        warned_ |= (uint16_t)(1u << id);
+        const char *routine = frames_[depth_].ast->name();
+        if (*routine) {
+            snprintf(warnText_, sizeof(warnText_), "%s line %lu: %s", routine, (unsigned long)lineNo_, text);
+        } else {
+            snprintf(warnText_, sizeof(warnText_), "line %lu: %s", (unsigned long)lineNo_, text);
+        }
+        setup_.warnings->warn(id, warnText_);
+    }
+
+    bool Program::storeActiveWcs()
+    {
+        bool known = true;
+        setup_.params->setNumbered(ACTIVE_WCS_NUMBER, interp_.wcs().active + 1, known);
+        return known;
     }
 
     Program::Status Program::fail(const char *reason)
     {
         error_ = reason;
-        errorLine_ = frames_[depth_].lineNo;
-        copyStr(errorRoutine_, frames_[depth_].file);
+        errorLine_ = lineNo_;
+        copyStr(errorRoutine_, frames_[depth_].ast->name());
         return Status::Error;
     }
 
-    Program::Block *Program::top(OKind kind)
+    Program::Status Program::evalReturn(const Stmt &stmt, bool passing)
     {
-        if (blockCount_ <= frames_[depth_].blockBase) {
-            return nullptr;
-        }
-        Block &b = blocks_[blockCount_ - 1];
-        return b.kind == kind && !strcmp(b.label, line_.label) ? &b : nullptr;
-    }
-
-    bool Program::push(OKind kind, size_t pos, uint32_t lineNo, int32_t remaining)
-    {
-        if (blockCount_ >= BLOCK_MAX) {
-            fail("blocks too deep");
-            return false;
-        }
-        Block &b = blocks_[blockCount_++];
-        b.kind = kind;
-        copyStr(b.label, line_.label);
-        b.pos = pos;
-        b.lineNo = lineNo;
-        b.remaining = remaining;
-        return true;
-    }
-
-    bool Program::skipTo(OKind a, OKind b, OKind &found)
-    {
-        Frame &f = frames_[depth_];
-        char buf[MAX_LINE_LEN];
-        while (f.pos < f.len) {
-            bool ok = readLine(f.text, f.len, f.pos, buf);
-            f.lineNo++;
-            OKind kind;
-            char label[LABEL_MAX + 1];
-            if (ok && scanOword(buf, kind, label) && (kind == a || kind == b) && !strcmp(label, line_.label)) {
-                found = kind;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    bool Program::call()
-    {
-        if (depth_ >= CALL_DEPTH) {
-            fail("calls too deep");
-            return false;
-        }
-        const Frame &f = frames_[depth_];
-        const char *text = f.text;
-        size_t len = f.len;
-        const char *file = f.file;
-        size_t pos;
-        uint32_t lineNo;
-        bool found = findSub(text, len, line_.label, pos, lineNo);
-        if (!found && depth_) {
-            text = frames_[0].text;
-            len = frames_[0].len;
-            file = frames_[0].file;
-            found = findSub(text, len, line_.label, pos, lineNo);
-        }
-        if (!found) {
-            if (setup_.dryRun) {
-                unknown_ = true;
-                return false;
-            }
-            text = setup_.routines ? setup_.routines->find(line_.label, len) : nullptr;
-            if (!text) {
-                fail("unknown routine");
-                return false;
-            }
-            if (!findSub(text, len, line_.label, pos, lineNo)) {
-                fail("routine has no sub");
-                return false;
-            }
-            file = line_.label;
-        }
-        if (!setup_.params->enter(line_.args, line_.argCount)) {
-            fail("calls too deep");
-            return false;
-        }
-        Frame &next = frames_[++depth_];
-        next.text = text;
-        next.len = len;
-        next.pos = pos;
-        next.lineNo = lineNo;
-        copyStr(next.label, line_.label);
-        copyStr(next.file, file);
-        next.blockBase = blockCount_;
-        return true;
-    }
-
-    Program::Status Program::oword()
-    {
-        Frame &f = frames_[depth_];
-        OKind found;
-        switch (line_.okind) {
-        case OKind::Sub:
-            return skipTo(OKind::Endsub, OKind::Endsub, found) ? Status::Busy : fail("missing endsub");
-        case OKind::Endsub:
-            if (!depth_ || strcmp(f.label, line_.label) != 0) {
-                return fail("endsub without call");
-            }
-            blockCount_ = f.blockBase;
-            depth_--;
-            setup_.params->leave();
-            return Status::Busy;
-        case OKind::Call:
-            if (call()) {
-                return Status::Busy;
-            }
-            return unknown_ ? Status::End : Status::Error;
-        case OKind::If:
-            if (line_.args[0] != 0) {
-                return push(OKind::If, 0, 0, 0) ? Status::Busy : Status::Error;
-            }
-            if (!skipTo(OKind::Else, OKind::Endif, found)) {
-                return fail("missing endif");
-            }
-            if (found == OKind::Else && !push(OKind::If, 0, 0, 0)) {
-                return Status::Error;
-            }
-            return Status::Busy;
-        case OKind::Else:
-            if (!top(OKind::If)) {
-                return fail("unexpected else");
-            }
-            blockCount_--;
-            return skipTo(OKind::Endif, OKind::Endif, found) ? Status::Busy : fail("missing endif");
-        case OKind::Endif:
-            if (!top(OKind::If)) {
-                return fail("unexpected endif");
-            }
-            blockCount_--;
-            return Status::Busy;
-        case OKind::While:
-            if (line_.args[0] != 0) {
-                return push(OKind::While, lineStart_, f.lineNo - 1, 0) ? Status::Busy : Status::Error;
-            }
-            return skipTo(OKind::Endwhile, OKind::Endwhile, found) ? Status::Busy : fail("missing endwhile");
-        case OKind::Endwhile:
-        {
-            Block *b = top(OKind::While);
-            if (!b) {
-                return fail("unexpected endwhile");
-            }
-            f.pos = b->pos;
-            f.lineNo = b->lineNo;
-            blockCount_--;
-            return Status::Busy;
-        }
-        case OKind::Repeat:
-        {
-            double count = round(line_.args[0]);
-            if (count > 0) {
-                int32_t n = count > 1e9 ? 1000000000 : (int32_t)count;
-                return push(OKind::Repeat, f.pos, f.lineNo, n) ? Status::Busy : Status::Error;
-            }
-            return skipTo(OKind::Endrepeat, OKind::Endrepeat, found) ? Status::Busy : fail("missing endrepeat");
-        }
-        case OKind::Endrepeat:
-        {
-            Block *b = top(OKind::Repeat);
-            if (!b) {
-                return fail("unexpected endrepeat");
-            }
-            if (--b->remaining > 0) {
-                f.pos = b->pos;
-                f.lineNo = b->lineNo;
-            } else {
-                blockCount_--;
-            }
-            return Status::Busy;
-        }
-        case OKind::None:
-            break;
-        }
-        return Status::Busy;
-    }
-
-    Program::Status Program::next(StepSink &sink, uint32_t maxLines)
-    {
-        for (uint32_t n = 0; n < maxLines; n++) {
-            Frame &f = frames_[depth_];
-            if (f.pos >= f.len) {
-                return depth_ ? fail("missing endsub") : Status::End;
-            }
-            char buf[MAX_LINE_LEN];
-            lineStart_ = f.pos;
-            f.lineNo++;
-            if (!readLine(f.text, f.len, f.pos, buf)) {
-                return fail("line too long");
-            }
-            Context ctx{setup_.params, setup_.source, interp_.unitScaleDu()};
-            ctx.dryRun = setup_.dryRun;
-            const char *err = parseLine(buf, ctx, line_);
+        const uint8_t *fields = stmt.fields();
+        double v = 0;
+        bool has = fields[sizeof(uint32_t)] != 0;
+        if (has) {
+            Context ctx = context();
+            ctx.definingSub = passing;
+            const uint8_t *arg = fields + sizeof(uint32_t) + 1;
+            const char *err = evalOperand(arg, ctx, v);
             if (ctx.unknown) {
                 unknown_ = true;
                 return Status::End;
@@ -398,51 +138,294 @@ namespace Gcode
             if (err) {
                 return fail(err);
             }
-            if (line_.okind != OKind::None) {
-                Status s = oword();
-                if (s != Status::Busy) {
-                    return s;
-                }
-                continue;
+        }
+        setup_.params->setReturn(v, has);
+        return Status::Busy;
+    }
+
+    Program::Status Program::leave(const Stmt &stmt)
+    {
+        Status status = evalReturn(stmt, false);
+        if (status != Status::Busy) {
+            return status;
+        }
+        repeatCount_ = frames_[depth_].repeatBase;
+        depth_--;
+        setup_.params->leave();
+        return Status::Busy;
+    }
+
+    Program::Status Program::pass(const Stmt &stmt)
+    {
+        const uint8_t *fields = stmt.fields();
+        size_t ordinal = fields[3 * sizeof(uint32_t)];
+        if (testBit(called_, ordinal)) {
+            return fail("sub reached after its call");
+        }
+        setBit(passed_, ordinal);
+        Frame &f = frames_[depth_];
+        for (uint32_t n = loadU32(fields + 2 * sizeof(uint32_t)); n != NO_LINK; n = loadU32(f.ast->at(n).fields())) {
+            Stmt ret = f.ast->at(n);
+            lineNo_ = ret.line;
+            Status status = evalReturn(ret, true);
+            if (status != Status::Busy) {
+                return status;
             }
-            if (line_.comment == Comment::Abort) {
-                if (setup_.dryRun) {
-                    unknown_ = true;
-                    return Status::End;
+        }
+        f.pc = loadU32(fields);
+        return Status::Busy;
+    }
+
+    Program::Status Program::call(const Stmt &stmt)
+    {
+        const uint8_t *p = stmt.fields();
+        size_t argc = *p++;
+        bool indirect = *p++ != 0;
+        Context ctx = context();
+        const char *err = nullptr;
+        char indirectLabel[LABEL_MAX + 1];
+        const char *label = stmt.label();
+        if (indirect) {
+            double v = 0;
+            err = evalOperand(p, ctx, v);
+            if (!err && !integerLabel(v, indirectLabel)) {
+                err = "bad label";
+            }
+            label = indirectLabel;
+        }
+        for (size_t i = 0; i < argc && !err; i++) {
+            err = evalOperand(p, ctx, args_[i]);
+        }
+        if (ctx.unknown) {
+            unknown_ = true;
+            return Status::End;
+        }
+        if (err) {
+            return fail(err);
+        }
+        if (depth_ >= CALL_DEPTH) {
+            return fail("calls too deep");
+        }
+        const Ast *main = frames_[0].ast;
+        const Ast *ast = frames_[depth_].ast;
+        uint32_t sub = ast == main ? NO_LINK : ast->findSub(label);
+        uint32_t mainSub = main->findSub(label);
+        size_t ordinal = mainSub == NO_LINK ? 0 : main->at(mainSub).fields()[3 * sizeof(uint32_t)];
+        bool mainCalled = mainSub != NO_LINK && testBit(called_, ordinal);
+        if (sub == NO_LINK && mainSub != NO_LINK && testBit(passed_, ordinal)) {
+            ast = main;
+            sub = mainSub;
+        }
+        if (sub == NO_LINK && !mainCalled) {
+            const char *error = nullptr;
+            ast = setup_.routines ? setup_.routines->find(label, error) : nullptr;
+            if (!ast && error) {
+                return fail(error);
+            }
+            if (ast) {
+                sub = ast->findSub(label);
+                if (sub == NO_LINK) {
+                    return fail("routine has no sub");
                 }
-                copyStr(errorText_, line_.message);
+            }
+        }
+        if (sub == NO_LINK && mainSub != NO_LINK && (!setup_.dryRun || setup_.routines)) {
+            ast = main;
+            sub = mainSub;
+            setBit(called_, ordinal);
+        }
+        if (sub == NO_LINK) {
+            if (setup_.dryRun) {
+                unknown_ = true;
+                return Status::End;
+            }
+            return fail("unknown routine");
+        }
+        if (!setup_.params->enter(args_, argc)) {
+            return fail("calls too deep");
+        }
+        frames_[++depth_] = {ast, sub + (uint32_t)ast->at(sub).size, (uint32_t)repeatCount_};
+        return Status::Busy;
+    }
+
+    Program::Status Program::flow(const Stmt &stmt, uint32_t after)
+    {
+        Frame &f = frames_[depth_];
+        const uint8_t *fields = stmt.fields();
+        bool jumped = jumped_;
+        jumped_ = false;
+        switch (stmt.kind) {
+        case Node::Sub:
+            return pass(stmt);
+        case Node::Endsub:
+        case Node::Return:
+            return leave(stmt);
+        case Node::Call:
+            return call(stmt);
+        case Node::Endif:
+        case Node::Do:
+            return Status::Busy;
+        case Node::Else:
+            f.pc = jumped ? after : loadU32(fields);
+            return Status::Busy;
+        case Node::Endwhile:
+            f.pc = loadU32(fields);
+            return Status::Busy;
+        case Node::Break:
+        case Node::Continue:
+            repeatCount_ -= fields[2 * sizeof(uint32_t)];
+            f.pc = loadU32(fields);
+            return Status::Busy;
+        case Node::Endrepeat:
+            if (--repeats_[repeatCount_ - 1] > 0) {
+                f.pc = loadU32(fields);
+            } else {
+                repeatCount_--;
+            }
+            return Status::Busy;
+        default:
+            break;
+        }
+        bool labeled = stmt.kind == Node::If || stmt.kind == Node::While || stmt.kind == Node::Repeat;
+        const uint8_t *arg = fields + (labeled ? 2 : 1) * sizeof(uint32_t);
+        double v = 0;
+        Context ctx = context();
+        const char *err = evalOperand(arg, ctx, v);
+        if (ctx.unknown) {
+            unknown_ = true;
+            return Status::End;
+        }
+        if (err) {
+            return fail(err);
+        }
+        uint32_t target = loadU32(fields);
+        switch (stmt.kind) {
+        case Node::If:
+            f.pc = v != 0 ? after : target;
+            jumped_ = v == 0;
+            break;
+        case Node::Elseif:
+            f.pc = jumped && v != 0 ? after : target;
+            jumped_ = jumped && v == 0;
+            break;
+        case Node::While:
+            f.pc = v != 0 ? after : target;
+            break;
+        case Node::DoWhile:
+            f.pc = v != 0 ? target : after;
+            break;
+        default:
+        {
+            double count = nearbyint(v);
+            if (count <= 0) {
+                f.pc = target;
+                break;
+            }
+            if (repeatCount_ >= REPEAT_MAX) {
+                return fail("blocks too deep");
+            }
+            repeats_[repeatCount_++] = count > 1e9 ? 1000000000 : (int32_t)count;
+            break;
+        }
+        }
+        return Status::Busy;
+    }
+
+    Program::Status Program::line(const Stmt &stmt, StepSink &sink)
+    {
+        Context ctx = context();
+        const char *err = evalLine(stmt, ctx, values_);
+        if (ctx.unknown) {
+            unknown_ = true;
+            return Status::End;
+        }
+        if (err) {
+            return fail(err);
+        }
+        Counter counter(sink);
+        uint8_t activeBefore = interp_.wcs().active;
+        err = applyOffsetAssigns(values_, ctx, counter, stmt.line);
+        if (!err) {
+            err = applyAssigns(values_, ctx);
+        }
+        if (err) {
+            return fail(err);
+        }
+        if (values_.comment == Comment::Msg) {
+            copyStr(message_, values_.message());
+        } else if (values_.comment != Comment::None && !setup_.dryRun) {
+            bool shown;
+            err = expandComment(values_, ctx, printText_, sizeof(printText_), shown);
+            if (err) {
+                return fail(err);
+            }
+            if (values_.comment == Comment::Abort) {
+                copyStr(errorText_, printText_);
                 error_ = errorText_;
                 errorLine_ = 0;
                 errorRoutine_[0] = '\0';
                 return Status::Error;
             }
-            if (line_.comment == Comment::Msg) {
-                copyStr(message_, line_.message);
+            if (shown && setup_.printer) {
+                setup_.printer->print(printKind(values_.comment), printText_);
             }
-            if (line_.comment == Comment::Print && setup_.printer && !setup_.dryRun) {
-                char text[MESSAGE_MAX * 2];
-                const char *printErr = formatPrint(line_.message, ctx, text, sizeof(text));
-                if (printErr) {
-                    return fail(printErr);
-                }
-                setup_.printer->print(text);
+        } else if (values_.comment == Comment::Abort) {
+            unknown_ = true;
+            return Status::End;
+        }
+        if (values_.words.count) {
+            err = setup_.dialect->translate(values_.words);
+            if (!err) {
+                err = interp_.line(values_.words, stmt.line, counter, setup_.warnings && !setup_.dryRun ? this : nullptr);
             }
-            Counter counter(sink);
-            if (line_.words.count) {
-                err = setup_.dialect->translate(line_.words);
-                if (!err) {
-                    err = interp_.line(line_.words, f.lineNo, counter);
-                }
-                if (err) {
-                    return fail(err);
-                }
-            }
-            err = applyAssigns(line_, *setup_.params, setup_.source);
             if (err) {
                 return fail(err);
             }
-            if (counter.count) {
-                return Status::Steps;
+        }
+        if (interp_.wcs().active != activeBefore || counter.ended) {
+            ctx.unknown = ctx.unknown || !storeActiveWcs();
+        }
+        if (ctx.unknown) {
+            unknown_ = true;
+            return Status::End;
+        }
+        ended_ = counter.ended;
+        return counter.count ? Status::Steps : Status::Busy;
+    }
+
+    Program::Status Program::next(StepSink &sink, uint32_t maxLines)
+    {
+        for (uint32_t n = 0; n < maxLines; n++) {
+            if (ended_) {
+                return Status::End;
+            }
+            Frame &f = frames_[depth_];
+            if (f.pc >= f.ast->size()) {
+                if (f.ast->endRequired() && !f.ast->percentEnd()) {
+                    lineNo_ = 0;
+                    return fail("program end missing");
+                }
+                if (depth_ == 0 && setup_.dialect->endsAtEof()) {
+                    Counter counter(sink);
+                    const char *err = interp_.programEnd(lineNo_, counter);
+                    if (err) {
+                        return fail(err);
+                    }
+                    ended_ = true;
+                    if (!storeActiveWcs()) {
+                        unknown_ = true;
+                    }
+                    return Status::Steps;
+                }
+                return Status::End;
+            }
+            Stmt stmt = f.ast->at(f.pc);
+            uint32_t after = f.pc + (uint32_t)stmt.size;
+            f.pc = after;
+            lineNo_ = stmt.line;
+            Status status = stmt.kind == Node::Line ? line(stmt, sink) : flow(stmt, after);
+            if (status != Status::Busy) {
+                return status;
             }
         }
         return Status::Busy;

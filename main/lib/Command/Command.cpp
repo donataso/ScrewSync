@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "Command.hpp"
+#include "Console.hpp"
 #include "CommandInternal.hpp"
 #include "GcodeMdi.hpp"
 #include "Homing.hpp"
@@ -23,7 +24,11 @@
 #include "Mode.hpp"
 #include "Motion.hpp"
 #include "Pins.hpp"
+#include <math.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/sys/reboot.h>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 using namespace Command::Detail;
 
@@ -118,6 +123,34 @@ namespace
         snprintf(out, outMax, "ok unhomed");
     }
 
+    void spindle(const char *args, char *out, size_t outMax)
+    {
+        const char *arg = skipSpaces(args);
+        if (strncmp(arg, "angle", 5) != 0 || (arg[5] && arg[5] != ' ')) {
+            snprintf(out, outMax, "err spindle angle [<deg>]");
+            return;
+        }
+        const char *value = skipSpaces(arg + 5);
+        double deg = 0;
+        if (*value) {
+            char *end;
+            deg = strtod(value, &end);
+            if (end == value || *skipSpaces(end) || !isfinite(deg)) {
+                snprintf(out, outMax, "err spindle angle [<deg>]");
+                return;
+            }
+        }
+        if (Machine::state() == Machine::State::EStop) {
+            snprintf(out, outMax, "err busy: estop");
+            return;
+        }
+        if (refuseUnlessIdle(out, outMax)) {
+            return;
+        }
+        Motion::setSpindleAngle(fmod(deg, 360));
+        snprintf(out, outMax, "ok spindle angle");
+    }
+
     void commands(const char *, char *out, size_t outMax);
 
     const CommandDef COMMANDS[] = {
@@ -136,6 +169,7 @@ namespace
         {"start", "start [zero]", "starts the selected mode; zero = rapid Z then X to 0 first", start},
         {"home", "home", "homes the axes, X then Z", home},
         {"unhome", "unhome", "clears the homed state of both axes", unhome},
+        {"spindle", "spindle angle [<deg>]", "makes the current spindle angle <deg>, 0 without a value", spindle},
         {"stop", "stop", "stops the mode and decelerates both axes", stop},
         {"skip", "skip", "running multi-pass mode: skips the next pass", skip},
         {"override", "override [status] | + | - | reset", "feed override of the running job, percent", override},
@@ -278,6 +312,9 @@ namespace Command
             Mode::MdiAccepted accepted = {};
             const char *refusal = pinsFault ? pinsFault : Mode::mdi(gcode, ui, accepted);
             if (refusal) {
+                if (ngcLoggingOn()) {
+                    LOG_ERR("mdi refused: %s", refusal);
+                }
                 snprintf(out, outMax, "err %s%s", pinsFault ? "pins: " : "", refusal);
             } else {
                 snprintf(out, outMax, "ok free=%d steps=%u done=%u", (int)accepted.free, (unsigned)accepted.steps, (unsigned)accepted.done);
@@ -287,6 +324,9 @@ namespace Command
         if (isCall) {
             const char *refusal = pinsFault ? pinsFault : Mode::call(a);
             if (refusal) {
+                if (ngcLoggingOn()) {
+                    LOG_ERR("call refused: %s", refusal);
+                }
                 snprintf(out, outMax, "err %s%s", pinsFault ? "pins: " : "", refusal);
             } else {
                 snprintf(out, outMax, "ok");

@@ -30,7 +30,7 @@ Z only: an X probe is refused with the X motor error.
 The cycle is the built-in NGC routine `o<probe>`
 (`main/lib/GcodeStore/routines/probe.ngc`). A saved `ngc` routine named
 `probe` replaces it. The display sends `o<probe> call [<axis>]
-[<dir>]`; see `docs/protocol.md`, "NGC".
+[<dir>]`; see `docs/gcode.md`, "Routines".
 
 1. Refuse to start if the distance is not set, or if the probe input
    already shows contact.

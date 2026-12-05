@@ -19,6 +19,7 @@
 #include <initializer_list>
 #include <math.h>
 #include <string.h>
+#include "GcodeParams.hpp"
 #include "SettingsFields.hpp"
 
 using namespace Settings;
@@ -331,6 +332,19 @@ ZTEST(settings_fields, test_json_invalid)
     zassert_true(parse("{\"speedRapidDuPerMinZ\":") < 0);
 }
 
+ZTEST(settings_fields, test_no_field_has_a_predefined_name)
+{
+    char name[40];
+    bool length;
+    for (const Field &f : FIELDS) {
+        zassert_true(paramName(f, name, sizeof(name), length));
+        zassert_false(Gcode::isPredefinedName(name), "%s", name);
+    }
+    for (const char *source : {"_probe_contact", "_has_x", "_has_probe"}) {
+        zassert_false(Gcode::isPredefinedName(source), "%s", source);
+    }
+}
+
 ZTEST(settings_fields, test_param_names)
 {
     char name[40];
@@ -388,4 +402,26 @@ ZTEST(settings_fields, test_boot_state)
     zassert_false(set("bootState", "3"));
     zassert_false(set("bootState", "-1"));
     zassert_equal(g_conf.bootState, 2);
+}
+
+ZTEST(settings_fields, test_ngc_switches)
+{
+    zassert_true(g_conf.ngcLogging);
+    zassert_true(g_conf.blockDelete);
+    zassert_true(set("ngcLogging", "off"));
+    zassert_true(set("blockDelete", "0"));
+    zassert_false(g_conf.ngcLogging);
+    zassert_false(g_conf.blockDelete);
+    zassert_false(set("blockDelete", "maybe"));
+    zassert_false(g_conf.blockDelete);
+    char json[2048];
+    formatAll(g_conf, json, sizeof(json));
+    zassert_true(strstr(json, "\"ngcLogging\":false") != nullptr);
+    zassert_true(strstr(json, "\"blockDelete\":false") != nullptr);
+    Conf parsed;
+    char text[] = "{\"ngcLogging\":false,\"blockDelete\":false}";
+    int64_t mask = parseJson(text, strlen(text), parsed);
+    zassert_equal(mask, (int64_t)(BIT64(indexOf("ngcLogging")) | BIT64(indexOf("blockDelete"))));
+    zassert_false(parsed.ngcLogging);
+    zassert_false(parsed.blockDelete);
 }

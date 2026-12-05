@@ -16,6 +16,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "GcodeMdi.hpp"
+#include "GcodeEval.hpp"
+#include "GcodeParser.hpp"
 #include <string.h>
 
 namespace
@@ -34,6 +36,37 @@ namespace
         }
     };
 
+    struct Warnings : WarnSink
+    {
+        static constexpr size_t MAX = 12;
+        uint8_t id[MAX];
+        const char *text[MAX];
+        size_t count = 0;
+        void warn(uint8_t code, const char *line) override
+        {
+            if (count < MAX) {
+                id[count] = code;
+                text[count++] = line;
+            }
+        }
+    };
+
+    bool givesUnit(const Words &words)
+    {
+        for (size_t i = 0; i < words.count; i++) {
+            if (words.words[i].letter == 'G' && (words.words[i].value == 20 || words.words[i].value == 21)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    constexpr size_t LINE_ARENA = 2048;
+
+    uint8_t g_lineMem[LINE_ARENA];
+    Ast g_lineAst;
+    LineValues g_values;
+
     bool isProgramFlow(StepKind kind)
     {
         return kind == StepKind::Pause || kind == StepKind::OptionalPause || kind == StepKind::End;
@@ -50,15 +83,18 @@ namespace Gcode
         return text[0] && strchr("gmtfxzGMTFXZ", text[0]) && text[1] && strchr("-+.0123456789", text[1]);
     }
 
-    void Mdi::begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer)
+    void Mdi::begin(Dialect &dialect, int32_t zDu, int32_t xDu, Params &params, ParamSource *source, PrintSink *printer,
+                    WarnSink *warnings, int32_t unitScaleDu)
     {
         dialect_ = &dialect;
         params_ = &params;
         source_ = source;
         printer_ = printer;
+        warnings_ = warnings;
+        startUnitScaleDu_ = unitScaleDu;
+        unitGiven_ = false;
         lineNo_ = 0;
-        dialect.begin(interp_, zDu, xDu);
-        interp_.setMdi(true);
+        dialect.begin(interp_, zDu, xDu, unitScaleDu);
     }
 
     void Mdi::setPosition(int32_t zDu, int32_t xDu)
@@ -80,61 +116,92 @@ namespace Gcode
     const char *Mdi::line(const char *text, bool ui, size_t room, StepSink &sink)
     {
         Interpreter work = interp_;
+        work.setMistOutput(mistOutput_);
         if (ui) {
-            work.begin(interp_.zDu(), interp_.xDu());
+            work.begin(interp_.zDu(), interp_.xDu(), Interpreter::Motion::None, startUnitScaleDu_);
+        } else if (!unitGiven_) {
+            work.setUnitScaleDu(startUnitScaleDu_);
         }
-        static Line parsed;
+        Warnings warnings;
         Context ctx{params_, source_, work.unitScaleDu()};
-        const char *err = parseLine(text, ctx, parsed);
+        ctx.interp = &work;
+        ctx.line = lineNo_ + 1;
+        g_lineAst.init(g_lineMem, sizeof(g_lineMem));
+        const char *err = parseLine(text, strlen(text), g_lineAst);
         if (err) {
             return err;
         }
-        if (parsed.okind != OKind::None) {
-            return "O-word not in MDI";
-        }
-        char printText[MESSAGE_MAX * 2];
-        bool printLine = parsed.comment == Comment::Print && printer_;
-        if (printLine) {
-            err = formatPrint(parsed.message, ctx, printText, sizeof(printText));
+        if (g_lineAst.size()) {
+            Stmt stmt = g_lineAst.at(0);
+            if (stmt.kind != Node::Line) {
+                return "O-word not in MDI";
+            }
+            err = evalLine(stmt, ctx, g_values);
             if (err) {
                 return err;
             }
+        } else {
+            g_values.words.count = 0;
+            g_values.assignCount = 0;
+            g_values.comment = Comment::None;
         }
+        bool printLine = printer_ && (g_values.comment == Comment::Print || g_values.comment == Comment::Debug || g_values.comment == Comment::Log);
         Buffer buf;
         ++lineNo_;
-        if (parsed.words.count) {
-            err = dialect_->translate(parsed.words);
+        err = applyOffsetAssigns(g_values, ctx, buf, lineNo_);
+        if (err) {
+            return err;
+        }
+        if (g_values.words.count) {
+            err = dialect_->translate(g_values.words);
             if (!err) {
-                err = work.line(parsed.words, lineNo_, buf);
+                err = work.line(g_values.words, lineNo_, buf, &warnings);
             }
             if (err) {
                 return err;
             }
         }
         size_t stepCount = 0;
+        bool ended = false;
         for (size_t i = 0; i < buf.count; i++) {
             stepCount += !isProgramFlow(buf.steps[i].kind);
+            ended = ended || buf.steps[i].kind == StepKind::End;
         }
         stepCount += printLine;
         if (stepCount > room) {
             return "queue full";
         }
-        err = applyAssigns(parsed, *params_, source_);
+        err = applyAssigns(g_values, ctx);
         if (err) {
             return err;
         }
+        char printText[MESSAGE_MAX * 2];
         if (printLine) {
-            printer_->print(printText);
+            err = expandComment(g_values, ctx, printText, sizeof(printText), printLine);
+            if (err) {
+                return err;
+            }
+        }
+        if (work.wcs().active != interp_.wcs().active || ended) {
+            bool known = true;
+            params_->setNumbered(ACTIVE_WCS_NUMBER, work.wcs().active + 1, known);
+        }
+        if (printLine) {
+            printer_->print(printKind(g_values.comment), printText);
             Step printStep = {};
             printStep.kind = StepKind::Print;
             printStep.line = lineNo_;
             sink.emit(printStep);
+        }
+        for (size_t i = 0; warnings_ && i < warnings.count; i++) {
+            warnings_->warn(warnings.id[i], warnings.text[i]);
         }
         if (ui) {
             interp_.setPosition(work.zDu(), work.xDu());
             interp_.setWcs(work.wcs());
         } else {
             interp_ = work;
+            unitGiven_ = unitGiven_ || givesUnit(g_values.words);
         }
         for (size_t i = 0; i < buf.count; i++) {
             if (!isProgramFlow(buf.steps[i].kind)) {

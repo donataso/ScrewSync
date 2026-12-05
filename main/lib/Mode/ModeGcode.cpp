@@ -19,13 +19,20 @@
 #include "ModeSteps.hpp"
 #include "GcodeDialects.hpp"
 #include "GcodeMeta.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
+#include "Console.hpp"
 #include "GcodeStore.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
+#include "Settings.hpp"
 #include "Wcs.hpp"
 #include <stdio.h>
 #include <string.h>
+#include <zephyr/logging/log.h>
 #include <initializer_list>
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 // Runs the active G-code program, or one routine call, line by line at
 // execution time; ModeSteps runs each step.
@@ -34,7 +41,7 @@ namespace
     using namespace Mode::Detail;
 
     constexpr uint32_t LINES_PER_TICK = 64;
-    constexpr size_t QUEUE_LEN = 4;
+    constexpr size_t QUEUE_LEN = Gcode::LINE_STEPS_MAX;
     constexpr uint32_t PRESCAN_TICKS_MAX = 4096;
 
     enum class Phase : uint8_t
@@ -46,9 +53,9 @@ namespace
 
     struct Routines : Gcode::RoutineSource
     {
-        const char *find(const char *label, size_t &len) override
+        const Gcode::Ast *find(const char *label, const char *&error) override
         {
-            return GcodeStore::routine(label, len);
+            return GcodeStore::routine(label, error);
         }
     };
 
@@ -68,9 +75,23 @@ namespace
     Gcode::Program g_program;
     Routines g_routines;
     Job g_job;
-    char g_callText[Gcode::MAX_LINE_LEN];
+    constexpr size_t CALL_ARENA = 4096;
+    uint8_t g_callMem[CALL_ARENA];
+    Gcode::Ast g_callAst;
     const char *g_call = nullptr;
     char g_error[96];
+
+    struct WarnLog : Gcode::WarnSink
+    {
+        void warn(uint8_t, const char *text) override
+        {
+            if (ngcLoggingOn()) {
+                LOG_WRN("%s", text);
+            }
+        }
+    };
+
+    WarnLog g_warnLog;
 
     struct QueueSink : Gcode::StepSink
     {
@@ -122,6 +143,7 @@ namespace
                 xDu = s.xDu;
                 break;
             case Gcode::StepKind::SelectWcs:
+            case Gcode::StepKind::ResetWcs:
                 xDu = s.xDu;
                 break;
             case Gcode::StepKind::SetPosition:
@@ -135,7 +157,7 @@ namespace
         }
     };
 
-    const char *scanUnavailable(Gcode::Dialect *dialect, const char *text, size_t len, int32_t zDu, int32_t xDu)
+    const char *scanUnavailable(Gcode::Dialect *dialect, const Gcode::Ast &ast, const char *text, size_t len, int32_t zDu, int32_t xDu)
     {
         const char *xRefusal = Stepper::unavailable(Stepper::Axis::X);
         if (!xRefusal && !Pins::unavailable(PinMap::Feature::Probe)) {
@@ -146,7 +168,7 @@ namespace
         }
         static Gcode::Params params;
         params.clear();
-        g_program.begin({dialect, &params, &paramSource(), &g_routines, true}, text, len, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params, &paramSource(), &g_routines, true, nullptr, nullptr, startUnitScaleDu()}, ast, zDu, xDu, wcsState());
         ScanSink sink;
         sink.xDu = xDu;
         for (uint32_t i = 0; i < PRESCAN_TICKS_MAX && !sink.refusal; i++) {
@@ -174,26 +196,37 @@ namespace
     {
         const char *text;
         size_t len;
+        const Gcode::Ast *ast;
         Gcode::Dialect *dialect;
         if (g_call) {
-            Gcode::OKind kind;
-            char label[Gcode::LABEL_MAX + 1];
-            if (!Gcode::scanOword(g_call, kind, label) || kind != Gcode::OKind::Call) {
+            len = strlen(g_call);
+            g_callAst.init(g_callMem, sizeof(g_callMem));
+            uint32_t line;
+            const char *parseError = Gcode::parse(g_call, len, g_callAst, line, false, Settings::g_active.blockDelete);
+            if (parseError) {
+                return parseError;
+            }
+            if (!g_callAst.size() || g_callAst.at(0).kind != Gcode::Node::Call) {
                 return "not a call";
             }
             const char *refusal = claimEnabled();
             if (refusal) {
                 return refusal;
             }
-            strncpy(g_callText, g_call, sizeof(g_callText) - 1);
-            g_callText[sizeof(g_callText) - 1] = '\0';
-            text = g_callText;
-            len = strlen(g_callText);
+            text = g_call;
+            ast = &g_callAst;
             dialect = Gcode::find("linuxcnc");
         } else {
             GcodeStore::ActiveInfo info = GcodeStore::active();
             if (!info.present) {
                 return "no program loaded";
+            }
+            if (info.error) {
+                if (info.errorLine) {
+                    snprintf(g_error, sizeof(g_error), "line %lu: %s", (unsigned long)info.errorLine, info.error);
+                    return g_error;
+                }
+                return info.error;
             }
             dialect = Gcode::find(info.dialect);
             if (!dialect) {
@@ -207,14 +240,15 @@ namespace
                 return refusal;
             }
             text = GcodeStore::activeText(len);
-            if (!text) {
+            ast = GcodeStore::activeProgram();
+            if (!text || !ast) {
                 return "no program loaded";
             }
         }
         int32_t zDu = (int32_t)Wcs::position(Stepper::Axis::Z);
         int32_t xDu = (int32_t)Wcs::position(Stepper::Axis::X);
         GcodeStore::resetRoutines();
-        const char *refusal = scanUnavailable(dialect, text, len, zDu, xDu);
+        const char *refusal = scanUnavailable(dialect, *ast, text, len, zDu, xDu);
         if (refusal) {
             GcodeStore::resetRoutines();
             return refusal;
@@ -222,8 +256,7 @@ namespace
         g_job = {};
         g_job.spindleGated = g_call == nullptr;
         GcodeStore::resetRoutines();
-        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink()}, text, len, zDu, xDu,
-                        wcsState());
+        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu(), Outputs::hasMist()}, *ast, zDu, xDu, wcsState());
         return nullptr;
     }
 
@@ -274,7 +307,11 @@ namespace
             QueueSink sink;
             Gcode::Program::Status status = g_program.next(sink, LINES_PER_TICK);
             if (status == Gcode::Program::Status::Error) {
-                finish(formatError());
+                const char *error = formatError();
+                if (ngcLoggingOn()) {
+                    LOG_ERR("%s", error);
+                }
+                finish(error);
                 return;
             }
             if (status == Gcode::Program::Status::End) {
@@ -313,8 +350,11 @@ namespace
             finish();
             break;
         case Gcode::StepKind::SetPosition:
+        case Gcode::StepKind::SetOffset:
         case Gcode::StepKind::SelectWcs:
-        case Gcode::StepKind::SpindleAngle:
+        case Gcode::StepKind::ResetWcs:
+        case Gcode::StepKind::MistOn:
+        case Gcode::StepKind::MistOff:
         {
             g_job.pendingIndex++;
             const char *refusal = applyMachineStep(s);
@@ -350,5 +390,10 @@ namespace Mode::Detail
     void gcodeSetCall(const char *line)
     {
         g_call = line;
+    }
+
+    Gcode::WarnSink &warnSink()
+    {
+        return g_warnLog;
     }
 }

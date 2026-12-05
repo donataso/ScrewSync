@@ -14,6 +14,8 @@ export interface GcodeActiveInfo {
   steps: number | null // null: known only at run time
   id: string | null
   version: number
+  error: string | null
+  errorLine: number
 }
 
 export interface GcodeListResult {

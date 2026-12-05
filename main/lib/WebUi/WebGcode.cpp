@@ -18,7 +18,11 @@
 #include "WebRoutes.hpp"
 #include "WebHttp.hpp"
 #include <string.h>
+#include <zephyr/logging/log.h>
+#include "Console.hpp"
 #include "GcodeStore.hpp"
+
+LOG_MODULE_DECLARE(gcode, LOG_LEVEL_INF);
 
 using WebHttp::JsonWriter;
 using WebHttp::reply;
@@ -66,7 +70,8 @@ namespace
             j.raw("null");
         }
         j.raw(",\"id\":").strOrNull(a.savedId);
-        j.fmt(",\"version\":%u}", (unsigned)a.version);
+        j.fmt(",\"version\":%u,\"error\":", (unsigned)a.version).strOrNull(a.error);
+        j.fmt(",\"errorLine\":%u}", (unsigned)a.errorLine);
     }
 
     int replyResult(struct http_response_ctx *response, const GcodeStore::Result &r)
@@ -77,6 +82,9 @@ namespace
             writeActive(j);
             j.raw("}");
         } else {
+            if (ngcLoggingOn()) {
+                LOG_ERR("upload refused: line %u: %s", (unsigned)r.line, r.error ? r.error : "error");
+            }
             j.raw("{\"ok\":false,\"error\":").str(r.error ? r.error : "error").fmt(",\"line\":%u}", (unsigned)r.line);
         }
         return WebHttp::replyJson(response, r.ok ? HTTP_200_OK : HTTP_400_BAD_REQUEST, j);

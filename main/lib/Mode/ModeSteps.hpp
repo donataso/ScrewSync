@@ -19,7 +19,7 @@
 #define ModeSteps_h
 
 #include "GcodeCore.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParams.hpp"
 #include "ModeInternal.hpp"
 #include "Stepper.hpp"
 #include "Sync.hpp"
@@ -34,16 +34,22 @@ namespace Mode::Detail
 {
     bool isMotion(Gcode::StepKind kind);
 
-    // SetPosition, SelectWcs, SpindleAngle. The reason if refused, else nullptr.
+    // SetPosition, SetOffset, SelectWcs, ResetWcs, MistOn, MistOff. The reason if refused, else nullptr.
     const char *applyMachineStep(const Gcode::Step &s);
 
     Gcode::WcsState wcsState();
 
+    // The unit of the units setting, for programs and MDI before G20/G21.
+    int32_t startUnitScaleDu();
+
     // The probe interrupt halts no axis after this.
     void probeDisarm();
 
-    // NGC parameters, shared by MDI and jobs; kept until reboot.
+    // NGC parameters, shared by MDI and jobs. The persistent ones are saved.
     Gcode::Params &params();
+    void paramsBegin();
+    // Writes flash, which stalls the steps: only when nothing moves.
+    void paramsSave();
     // Settings as #<_name>, and #<_probe_contact>.
     Gcode::ParamSource &paramSource();
 

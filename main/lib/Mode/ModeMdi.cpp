@@ -21,6 +21,7 @@
 #include "GcodeDialects.hpp"
 #include "GcodeMdi.hpp"
 #include "Homing.hpp"
+#include "Outputs.hpp"
 #include "Wcs.hpp"
 #include <string.h>
 #include <zephyr/logging/log.h>
@@ -34,9 +35,11 @@ namespace
 
     struct PendingPrint : Gcode::PrintSink
     {
+        Gcode::PrintKind kind;
         char text[MdiQueue::TEXT_MAX];
-        void print(const char *line) override
+        void print(Gcode::PrintKind printKind, const char *line) override
         {
+            kind = printKind;
             strncpy(text, line, sizeof(text) - 1);
             text[sizeof(text) - 1] = '\0';
         }
@@ -78,7 +81,7 @@ namespace
     {
         for (size_t i = 0; i < line.count; i++) {
             Gcode::Step &s = line.steps[i];
-            if (s.kind == Gcode::StepKind::SelectWcs) {
+            if (s.kind == Gcode::StepKind::SelectWcs || s.kind == Gcode::StepKind::ResetWcs) {
                 active = s.wcs;
                 z = s.zDu;
                 x = s.xDu;
@@ -136,6 +139,7 @@ namespace
     {
         LOG_WRN("mdi stopped: %s", reason);
         setLastError(reason);
+        Outputs::setMist(false);
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             Stepper::stop(axis);
         }
@@ -148,7 +152,7 @@ namespace Mode::Detail
 {
     void mdiBegin()
     {
-        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint);
+        g_session.begin(*Gcode::find("linuxcnc"), 0, 0, params(), &paramSource(), &g_pendingPrint, &warnSink(), startUnitScaleDu());
     }
 
     bool mdiActive()
@@ -160,7 +164,7 @@ namespace Mode::Detail
     {
         const Gcode::Step &s = g_queue.head();
         if (s.kind == Gcode::StepKind::Print) {
-            printSink().print(g_queue.headText());
+            printSink().print(g_queue.headKind(), g_queue.headText());
             pop();
             if (!g_queue.count()) {
                 releaseAxes();
@@ -210,6 +214,17 @@ namespace Mode::Detail
         }
     }
 
+    bool mdiMist(bool current)
+    {
+        for (size_t i = 0; i < g_queue.count(); i++) {
+            Gcode::StepKind kind = g_queue.at(i).kind;
+            if (kind == Gcode::StepKind::MistOn || kind == Gcode::StepKind::MistOff) {
+                current = kind == Gcode::StepKind::MistOn;
+            }
+        }
+        return current;
+    }
+
     void mdiClear()
     {
         g_queue.clear();
@@ -245,6 +260,8 @@ namespace Mode
             }
         }
         // Jog, handwheel, modes and programs move the axes between MDI lines.
+        g_session.setStartUnit(startUnitScaleDu());
+        g_session.setMistOutput(Outputs::hasMist());
         if (!g_queue.count()) {
             g_session.setPosition((int32_t)Wcs::position(Stepper::Axis::Z), (int32_t)Wcs::position(Stepper::Axis::X));
             g_session.setWcs(wcsState());
@@ -276,7 +293,7 @@ namespace Mode
         }
         for (size_t i = 0; i < steps.count; i++) {
             if (steps.steps[i].kind == Gcode::StepKind::Print) {
-                g_queue.pushPrint(g_pendingPrint.text);
+                g_queue.pushPrint(g_pendingPrint.kind, g_pendingPrint.text);
             } else {
                 g_queue.push(steps.steps[i]);
             }

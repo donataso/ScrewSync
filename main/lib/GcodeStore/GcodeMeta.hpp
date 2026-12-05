@@ -18,6 +18,7 @@
 #ifndef GcodeMeta_h
 #define GcodeMeta_h
 
+#include "GcodeAst.hpp"
 #include "GcodeCore.hpp"
 #include <stddef.h>
 #include <stdint.h>
@@ -60,13 +61,16 @@ namespace GcodeMeta
         bool stepsKnown;
     };
 
-    // Checks every line (Gcode::checkProgram), then dry-runs the program
-    // from 0, 0 to count its motion steps. The count is unknown past a G38
+    // Parses the program into ast (Gcode::parse), then dry-runs it from
+    // 0, 0 to count its motion steps. The count is unknown past a G38
     // move, a routine call, or a value known only at run time. Rejects an
     // empty program, an embedded NUL byte, an axesMismatch() header, the
-    // first error, and a program with a known zero count. A routine
-    // (Gcode::ROUTINE_DIALECT) is only checked.
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect);
+    // first error, and a program with a known zero count and no M7 or M9. A routine
+    // (Gcode::ROUTINE_DIALECT) is only parsed. After success ast is the
+    // program.
+    // unitScaleDu is the unit before G20/G21. blockDelete as in Gcode::parse.
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, bool blockDelete,
+                                   int32_t unitScaleDu = Gcode::DU_PER_MM);
 
     // True if text carries the LatheCode generator's
     // "; Axes expected: Z+ points <left|right>, X+ points <up|down>"
@@ -76,6 +80,9 @@ namespace GcodeMeta
     bool axesMismatch(const char *text, size_t len);
 
     bool hasXWord(const char *text, size_t len);
+
+    // True if text has a G20 or G21 word with a number in it.
+    bool hasUnitCode(const char *text, size_t len);
 
     // Lower-case hex of exactly idLen digits.
     bool validId(const char *id, size_t idLen);

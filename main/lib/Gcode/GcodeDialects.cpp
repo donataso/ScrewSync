@@ -28,28 +28,33 @@ namespace
     class Linuxcnc : public Dialect
     {
     public:
-        explicit Linuxcnc(const char *id) : id_(id)
+        Linuxcnc(const char *id, bool endRequired) : id_(id), endRequired_(endRequired)
         {}
         const char *id() const override
         {
             return id_;
         }
-        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) override
+        void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) override
         {
-            interp.begin(startZDu, startXDu);
+            interp.begin(startZDu, startXDu, Interpreter::Motion::None, unitScaleDu);
         }
         const char *translate(Words &) override
         {
             return nullptr;
         }
+        bool endRequired() const override
+        {
+            return endRequired_;
+        }
 
     private:
         const char *id_;
+        bool endRequired_;
     };
 
     Lathecode g_lathecode;
-    Linuxcnc g_linuxcnc("linuxcnc");
-    Linuxcnc g_ngc(ROUTINE_DIALECT);
+    Linuxcnc g_linuxcnc("linuxcnc", true);
+    Linuxcnc g_ngc(ROUTINE_DIALECT, false);
     Dialect *const DIALECTS[] = {&g_lathecode, &g_linuxcnc, &g_ngc};
     constexpr size_t DIALECT_COUNT = sizeof(DIALECTS) / sizeof(DIALECTS[0]);
 }

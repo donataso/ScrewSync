@@ -21,7 +21,9 @@
 #include "GcodeCore.hpp"
 #include "GcodeDialects.hpp"
 #include "GcodeInterpreter.hpp"
+#include "GcodeParser.hpp"
 #include "GcodeProgram.hpp"
+#include "gcode_test_util.hpp"
 
 using namespace Gcode;
 
@@ -29,11 +31,11 @@ namespace
 {
     const char *tokenize(const char *text, Words &out)
     {
-        static Params params;
-        static Line line;
+        static GcodeTest::LiveParams params;
+        static LineValues values;
         Context ctx{&params, nullptr, DU_PER_MM};
-        const char *err = parseLine(text, ctx, line);
-        out = line.words;
+        const char *err = GcodeTest::evalText(text, ctx, values);
+        out = values.words;
         return err;
     }
 
@@ -43,8 +45,8 @@ namespace
     constexpr size_t VECTORS_BLOB_LEN = sizeof(VECTORS_BLOB);
     constexpr size_t MAX_BLOB_CHARS = 32768;
     constexpr size_t MAX_LINES = 1024;
-    constexpr size_t MAX_BLOCKS = 128;
-    constexpr size_t MAX_VECTORS = 64;
+    constexpr size_t MAX_BLOCKS = 256;
+    constexpr size_t MAX_VECTORS = 128;
     constexpr size_t MAX_STEPS_PER_VECTOR = 64;
 
     // Splits buf in place on sep, writing up to maxToks non-empty token
@@ -210,14 +212,20 @@ namespace
             return "end";
         case StepKind::SetPosition:
             return "set-position";
+        case StepKind::SetOffset:
+            return "set-offset";
         case StepKind::SelectWcs:
             return "select-wcs";
-        case StepKind::SpindleAngle:
-            return "spindle-angle";
         case StepKind::Probe:
             return "probe";
+        case StepKind::ResetWcs:
+            return "reset-wcs";
         case StepKind::Print:
             return "print";
+        case StepKind::MistOn:
+            return "mist-on";
+        case StepKind::MistOff:
+            return "mist-off";
         }
         return "?";
     }
@@ -276,6 +284,10 @@ namespace
         }
         if (strcmp(text, "select-wcs") == 0) {
             kind = StepKind::SelectWcs;
+            return true;
+        }
+        if (strcmp(text, "reset-wcs") == 0) {
+            kind = StepKind::ResetWcs;
             return true;
         }
         return false;
@@ -356,15 +368,20 @@ namespace
             len += n;
             text[len++] = '\n';
         }
-        static Params params;
+        static uint8_t mem[128 * 1024];
+        static Ast ast;
+        static GcodeTest::LiveParams params;
         static Program program;
+        ast.init(mem, sizeof(mem));
         params.clear();
-        program.begin({dialect, &params, nullptr, nullptr, false}, text, len, 0, 0);
         CollectSink sink;
 
-        const char *errorMsg = nullptr;
         uint32_t errorLine = 0;
-        while (true) {
+        const char *errorMsg = parse(text, len, ast, errorLine, false, true);
+        if (!errorMsg) {
+            program.begin({dialect, &params, nullptr, nullptr, false}, ast, 0, 0);
+        }
+        while (!errorMsg) {
             Program::Status status = program.next(sink, 1000);
             if (status == Program::Status::Error) {
                 errorMsg = program.error();
@@ -393,7 +410,7 @@ namespace
                 zassert_equal(s.zDu, e.zDu, "%s: step %u wrong zDu", v.name, (unsigned)stepIndex);
                 zassert_equal(s.xDu, e.xDu, "%s: step %u wrong xDu", v.name, (unsigned)stepIndex);
             }
-            if (e.kind == StepKind::SelectWcs) {
+            if (e.kind == StepKind::SelectWcs || e.kind == StepKind::ResetWcs) {
                 zassert_equal(s.wcs, e.wcs, "%s: step %u wrong wcs", v.name, (unsigned)stepIndex);
                 zassert_equal(s.zDu, e.zDu, "%s: step %u wrong zDu", v.name, (unsigned)stepIndex);
                 zassert_equal(s.xDu, e.xDu, "%s: step %u wrong xDu", v.name, (unsigned)stepIndex);
@@ -448,8 +465,7 @@ ZTEST(gcode, test_tokenize_strips_comments)
     zassert_equal(words.words[1].letter, 'X');
     zassert_is_null(tokenize("(only a comment)", words));
     zassert_equal(words.count, 0);
-    zassert_is_null(tokenize("%", words));
-    zassert_equal(words.count, 0);
+    zassert_not_null(tokenize("%", words));
 }
 
 ZTEST(gcode, test_tokenize_crlf)

@@ -18,9 +18,21 @@
 #include <zephyr/ztest.h>
 #include <string.h>
 #include "GcodeMeta.hpp"
+#include "GcodeDialects.hpp"
 #include "GcodeLathecode.hpp"
 
 using namespace GcodeMeta;
+
+namespace
+{
+    ValidateResult validate(const char *text, size_t len, Gcode::Dialect &dialect)
+    {
+        static uint8_t mem[64 * 1024];
+        static Gcode::Ast ast;
+        ast.init(mem, sizeof(mem));
+        return validateProgram(text, len, dialect, ast, true);
+    }
+}
 
 ZTEST_SUITE(gcode_meta, NULL, NULL, NULL, NULL, NULL);
 
@@ -84,7 +96,7 @@ ZTEST(gcode_meta, test_validate_program_ok)
 {
     Gcode::Lathecode dialect;
     const char *text = "G0 Z-1 X0\nG1 X1 Z-2 F100\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_true(r.ok);
     zassert_is_null(r.error);
     zassert_equal(r.steps, 2);
@@ -94,7 +106,7 @@ ZTEST(gcode_meta, test_validate_program_axes_mismatch)
 {
     Gcode::Lathecode dialect;
     const char *text = "; Axes expected: Z+ points left, X+ points up\nG1 X1 Z-2 F100\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_not_null(strstr(r.error, "axes mismatch"));
 }
@@ -102,7 +114,7 @@ ZTEST(gcode_meta, test_validate_program_axes_mismatch)
 ZTEST(gcode_meta, test_validate_program_empty)
 {
     Gcode::Lathecode dialect;
-    ValidateResult r = validateProgram("", 0, dialect);
+    ValidateResult r = validate("", 0, dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "empty program");
 }
@@ -111,7 +123,7 @@ ZTEST(gcode_meta, test_validate_program_embedded_nul)
 {
     Gcode::Lathecode dialect;
     char text[] = {'G', '0', ' ', 'X', '0', '\0', '\n'};
-    ValidateResult r = validateProgram(text, sizeof(text), dialect);
+    ValidateResult r = validate(text, sizeof(text), dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "embedded NUL byte");
 }
@@ -129,7 +141,7 @@ ZTEST(gcode_meta, test_validate_program_line_too_long)
         text[n++] = '0';
     }
     text[n++] = '\n';
-    ValidateResult r = validateProgram(text, n, dialect);
+    ValidateResult r = validate(text, n, dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "line too long");
     zassert_equal(r.line, 1);
@@ -138,8 +150,8 @@ ZTEST(gcode_meta, test_validate_program_line_too_long)
 ZTEST(gcode_meta, test_validate_program_syntax_error_reports_line)
 {
     Gcode::Lathecode dialect;
-    const char *text = "G0 X0 Z0\nG97\nG1 X1\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    const char *text = "G0 X0 Z0\nG96\nG1 X1\n";
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_not_null(r.error);
     zassert_equal(r.line, 2);
@@ -149,9 +161,35 @@ ZTEST(gcode_meta, test_validate_program_no_motion_steps)
 {
     Gcode::Lathecode dialect;
     const char *text = "G20\nG90\n(just comments)\n";
-    ValidateResult r = validateProgram(text, strlen(text), dialect);
+    ValidateResult r = validate(text, strlen(text), dialect);
     zassert_false(r.ok);
     zassert_str_equal(r.error, "no motion steps");
+}
+
+ZTEST(gcode_meta, test_validate_program_with_only_mist_codes)
+{
+    Gcode::Lathecode lathecode;
+    const char *text = "M7\n";
+    ValidateResult r = validate(text, strlen(text), lathecode);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 0);
+    text = "M9\n";
+    zassert_true(validate(text, strlen(text), lathecode).ok);
+    Gcode::Dialect *linuxcnc = Gcode::find("linuxcnc");
+    text = "M7\nM2\n";
+    r = validate(text, strlen(text), *linuxcnc);
+    zassert_true(r.ok);
+    zassert_equal(r.steps, 0);
+    text = "M9 M2\n";
+    zassert_true(validate(text, strlen(text), *linuxcnc).ok);
+    text = "%\nM9\n%\n";
+    zassert_true(validate(text, strlen(text), *linuxcnc).ok);
+    text = "M2\n";
+    zassert_false(validate(text, strlen(text), *linuxcnc).ok);
+    text = "M30\n";
+    zassert_false(validate(text, strlen(text), *linuxcnc).ok);
+    text = "G20\n";
+    zassert_false(validate(text, strlen(text), lathecode).ok);
 }
 
 ZTEST(gcode_meta, test_axes_mismatch_no_header)
@@ -231,4 +269,71 @@ ZTEST(gcode_meta, test_has_x_word)
     zassert_false(has("o<xprobe> call [1]"));
     zassert_false(has("M3 S100\nEXIT"));
     zassert_true(has("(note)\nG0 X1"));
+}
+
+ZTEST(gcode_meta, test_has_x_word_after_digits)
+{
+    zassert_true(GcodeMeta::hasXWord("G1X5", 4));
+    zassert_false(GcodeMeta::hasXWord("#<ax> = 1", 9));
+}
+
+ZTEST(gcode_meta, test_has_unit_code)
+{
+    auto has = [](const char *text) {
+        return GcodeMeta::hasUnitCode(text, strlen(text));
+    };
+    zassert_true(has("G21\nG1 X1"));
+    zassert_true(has("g20"));
+    zassert_true(has("G90 G21 G0 X1"));
+    zassert_true(has("G90G21"));
+    zassert_true(has("G 2 1"));
+    zassert_true(has("(a)\nN10 G21"));
+    zassert_false(has("G0 X1\nG1 Z2 F20"));
+    zassert_false(has("G2 X1"));
+    zassert_false(has("G210"));
+    zassert_false(has("G21.5"));
+    zassert_false(has("(G21)"));
+    zassert_false(has("; G21"));
+    zassert_false(has("#<g21> = 1"));
+    zassert_false(has("M21"));
+}
+
+ZTEST(gcode_meta, test_validate_numbered_parameters)
+{
+    const char *unknownRead = "#<a> = #100\nG0 X1\nM2\n";
+    ValidateResult r = validate(unknownRead, strlen(unknownRead), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_false(r.stepsKnown);
+    const char *known = "#100 = 1\n#<a> = #100\nG0 X#<a>\nM2\n";
+    r = validate(known, strlen(known), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_true(r.stepsKnown);
+    zassert_equal(r.steps, 1);
+    const char *range = "#5602 = 1\nG0 X1\nM2\n";
+    r = validate(range, strlen(range), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "parameter number out of range");
+    zassert_equal(r.line, 1);
+    const char *readOnly = "G0 X1\n#5420 = 1\nM2\n";
+    r = validate(readOnly, strlen(readOnly), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "read-only parameter");
+    zassert_equal(r.line, 2);
+    const char *predefined = "#<_x> = 1\nG0 X1\nM2\n";
+    r = validate(predefined, strlen(predefined), *Gcode::find("linuxcnc"));
+    zassert_false(r.ok);
+    zassert_str_equal(r.error, "read-only parameter");
+}
+
+ZTEST(gcode_meta, test_validate_state_values)
+{
+    const char *modal = "G20\no1 if [#<_imperial>]\nG0 X1\no1 endif\nM2\n";
+    ValidateResult r = validate(modal, strlen(modal), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_true(r.stepsKnown);
+    zassert_equal(r.steps, 1);
+    const char *position = "G0 X1\no1 if [#<_x> GT 0]\nG0 X2\no1 endif\nM2\n";
+    r = validate(position, strlen(position), *Gcode::find("linuxcnc"));
+    zassert_true(r.ok, "%s", r.error);
+    zassert_false(r.stepsKnown);
 }

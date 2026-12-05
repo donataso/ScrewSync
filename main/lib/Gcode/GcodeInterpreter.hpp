@@ -21,11 +21,13 @@
 #include "GcodeCore.hpp"
 
 // Standard (LinuxCNC) interpreter: G0/G1/G33, G10 L20 P0-P6, G20/G21,
-// G90/G91, G94/G18/G8, G54-G59, G53, M0/M1/M2/M30, G38.2-.5, M110 (MDI only),
-// F, K, T (ignored). Z/X axes only, X is radius. G38.x is not modal.
-// Positions are in the active work system. G53 is not modal: it moves in
-// machine coordinates on its own line (G0/G1, G90). G10 L20 P0 is the active
-// system, P1-P6 are G54-G59.
+// G90/G91, G94/G17/G18, G54-G59, G53, M0/M1/M2/M30, G38.2-.5, G80, F, K, T.
+// M7, M9 and the M2/M30 end give mist steps when the machine has a mist output.
+// Ignored with a warning: M3-M5, M8, M7 without a mist output, S, G17, G40,
+// G49, G64, G97.
+// Z/X axes only, X is radius. Positions are in the active work system. G53 is
+// not modal: it moves in machine coordinates on its own line (G0/G1, G90).
+// G10 L20 P0 is the active system, P1-P6 are G54-G59.
 namespace Gcode
 {
     class Interpreter
@@ -36,11 +38,20 @@ namespace Gcode
             None,
             Rapid,
             Feed,
-            Thread
+            Thread,
+            Probe
         };
 
-        void begin(int32_t startZDu, int32_t startXDu, Motion motion = Motion::None);
-        const char *line(const Words &words, uint32_t lineNo, StepSink &sink);
+        void begin(int32_t startZDu, int32_t startXDu, Motion motion = Motion::None, int32_t unitScaleDu = DU_PER_MM);
+        const char *line(const Words &words, uint32_t lineNo, StepSink &sink, WarnSink *warnings = nullptr);
+        // The M2/M30 actions and the End step.
+        const char *programEnd(uint32_t lineNo, StepSink &sink);
+
+        // Survives begin().
+        void setMistOutput(bool present)
+        {
+            mistOutput_ = present;
+        }
 
         // Keeps the modal state.
         void setPosition(int32_t zDu, int32_t xDu)
@@ -56,6 +67,10 @@ namespace Gcode
         {
             return xDu_;
         }
+        void setUnitScaleDu(int32_t unitScaleDu)
+        {
+            unitScaleDu_ = unitScaleDu;
+        }
         int32_t unitScaleDu() const
         {
             return unitScaleDu_;
@@ -68,9 +83,22 @@ namespace Gcode
         {
             wcs_ = wcs;
         }
-        void setMdi(bool mdi)
+        // Stored offset in mm, and its write. A write does not change the applied offset.
+        double storedOffset(size_t system, uint8_t axis) const;
+        const char *setStoredOffset(size_t system, uint8_t axis, double value);
+        // G-code times 10: 0, 10, 330, 382-385, or 800 for none.
+        int32_t motionCode() const;
+        bool absolute() const
         {
-            mdi_ = mdi;
+            return absolute_;
+        }
+        int32_t feedDuPerMin() const
+        {
+            return feedSet_ ? feedDuPerMin_ : 0;
+        }
+        int32_t plane() const
+        {
+            return plane_;
         }
 
     private:
@@ -81,8 +109,10 @@ namespace Gcode
         bool feedSet_;
         int32_t zDu_;
         int32_t xDu_;
-        bool mdi_ = false;
         WcsState wcs_ = {};
+        int32_t plane_ = 170;
+        uint8_t probeFlags_ = 0;
+        bool mistOutput_ = false;
     };
 }
 

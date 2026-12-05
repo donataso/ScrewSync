@@ -29,7 +29,7 @@ namespace Gcode
     constexpr int32_t DU_PER_INCH = 254000;
 
     constexpr size_t MAX_WORDS = 16;
-    constexpr size_t MAX_LINE_LEN = 128;
+    constexpr size_t MAX_LINE_LEN = 255; // a line and its NUL, as LinuxCNC LINELEN
 
     struct Word
     {
@@ -52,10 +52,13 @@ namespace Gcode
         OptionalPause,
         End,
         SetPosition,  // G10 L20: the axes in mask read zDu/xDu in system wcs
+        SetOffset,    // #5221+: the axes in mask get the stored offsets zDu/xDu of system wcs
         SelectWcs,
-        SpindleAngle, // M110: the current angle becomes feed millidegrees
         Probe,        // G38.x: one axis toward zDu/xDu at feed, see the probe flags
+        ResetWcs,     // M2/M30: G54 with its stored offsets, zDu/xDu the position in it
         Print,        // MDI only: the queue holds the text
+        MistOn,       // M7
+        MistOff,      // M9, M2/M30
     };
 
     constexpr uint8_t PROBE_AWAY = 1;     // G38.4/.5: stops when the contact opens
@@ -66,11 +69,18 @@ namespace Gcode
 
     constexpr size_t WCS_COUNT = 6;
 
+    // Stored offsets of all systems, the applied offsets of the active one,
+    // and whether G55-G59 exist (home switches).
     struct WcsState
     {
         uint8_t active;
         int32_t offsetDu[WCS_COUNT][2];
+        int32_t appliedDu[2];
+        bool sensors = true;
     };
+
+    // The steps of one line: offsets of each system, mist on, select, G10 or a move, M2 reset, mist off and end.
+    constexpr size_t LINE_STEPS_MAX = WCS_COUNT + 6;
 
     // One interpreted motion/control action. For the motion kinds zDu/xDu
     // are absolute targets.
@@ -93,10 +103,27 @@ namespace Gcode
         {}
     };
 
+    enum class PrintKind : uint8_t
+    {
+        Print,
+        Log,
+        Debug,
+    };
+
     struct PrintSink
     {
-        virtual void print(const char *text) = 0;
+        virtual void print(PrintKind kind, const char *text) = 0;
         virtual ~PrintSink()
+        {}
+    };
+
+    // Each ignored code has an id below WARN_CODES.
+    constexpr uint8_t WARN_CODES = 16;
+
+    struct WarnSink
+    {
+        virtual void warn(uint8_t id, const char *text) = 0;
+        virtual ~WarnSink()
         {}
     };
 
@@ -108,8 +135,18 @@ namespace Gcode
     {
         virtual const char *id() const = 0;
         // Resets interp and the dialect's own state for a new program.
-        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu) = 0;
+        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) = 0;
         virtual const char *translate(Words &words) = 0;
+        // A program of this dialect needs M2, M30 or a closing % to end.
+        virtual bool endRequired() const
+        {
+            return false;
+        }
+        // The end of the file does the M2 actions.
+        virtual bool endsAtEof() const
+        {
+            return false;
+        }
         virtual ~Dialect()
         {}
     };

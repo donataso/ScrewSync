@@ -96,11 +96,12 @@ How to operate ScrewSync. For wiring and flashing, see
 ## Work coordinates
 
 - The display and the web client show positions in the active work
-  coordinate system. G54 is active at boot. `G10 L20 P0 Z0` sets zero in the
+  coordinate system. `G10 L20 P0 Z0` sets zero in the
   active system, `P1`–`P6` in G54–G59. The Set zero switches and the probe
   set the active system.
 - With home switches, select G54–G59 on the display, the web client or
   with `G55` etc. Also before homing. The offsets are saved.
+- The active system is saved. At boot it is active again.
 - Without home switches, only G54 exists. Its offset is lost at reboot.
 - `G53 G0 Z… X…` moves in machine coordinates, for that line only.
 
@@ -211,7 +212,7 @@ How to operate ScrewSync. For wiring and flashing, see
 - Motion pauses while the spindle is stopped and continues when it turns.
 - M0/M1 pause until start. M2/M30 or stop end the program.
 - LinuxCNC programs can use NGC parameters, expressions, O-words and
-  routine calls ([protocol.md](protocol.md), "NGC"). The web client shows
+  routine calls ([gcode.md](gcode.md)). The web client shows
   no preview for them, and the step count is unknown when it depends on
   a probe result or a routine.
 
@@ -236,8 +237,8 @@ How to operate ScrewSync. For wiring and flashing, see
 - After an error, the rest of the lines are skipped.
 - Stop, estop and motor power go out at once and skip all unfinished
   lines.
-- `G10 L20 P0 Z0` sets Z zero at the tool. `M110` sets the spindle angle
-  to 0.
+- `G10 L20 P0 Z0` sets Z zero at the tool. `spindle angle` sets the
+  spindle angle to 0.
 
 ## Probe
 

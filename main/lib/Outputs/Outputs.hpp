@@ -27,6 +27,13 @@ namespace Outputs
     void begin();
 
     bool commanded(PinMap::Fn fn);
+
+    // True if a Mist output pin is assigned.
+    bool hasMist();
+    bool mist();
+    // nullptr, or the refusal. With no Mist pin they do nothing.
+    const char *setMist(bool on);
+    const char *toggleMist();
 }
 
 #endif

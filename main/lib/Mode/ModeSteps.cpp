@@ -21,10 +21,12 @@
 #include "Events.hpp"
 #include "Machine.hpp"
 #include "Mode.hpp"
-#include "Motion.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "ProbeInput.hpp"
 #include "Rpm.hpp"
+#include "RunSettings.hpp"
+#include "HomeInput.hpp"
 #include "Settings.hpp"
 #include "SettingsFields.hpp"
 #include "Wcs.hpp"
@@ -83,6 +85,12 @@ namespace
         bool get(const char *name, double &value, bool &length, bool &live) override
         {
             live = false;
+            if (!strcmp(name, Gcode::MIST)) {
+                value = mdiMist(Outputs::mist()) ? 1 : 0;
+                length = false;
+                live = true;
+                return true;
+            }
             if (!strcmp(name, "_probe_contact")) {
                 value = ProbeInput::contact() ? 1 : 0;
                 length = false;
@@ -196,20 +204,31 @@ namespace Mode::Detail
         Gcode::WcsState state = {};
         state.active = (uint8_t)Wcs::active();
         for (size_t i = 0; i < Wcs::COUNT; i++) {
-            state.offsetDu[i][0] = (int32_t)Wcs::offset(i, Stepper::Axis::Z);
-            state.offsetDu[i][1] = (int32_t)Wcs::offset(i, Stepper::Axis::X);
+            state.offsetDu[i][0] = (int32_t)Wcs::stored(i, Stepper::Axis::Z);
+            state.offsetDu[i][1] = (int32_t)Wcs::stored(i, Stepper::Axis::X);
         }
+        state.appliedDu[0] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::Z);
+        state.appliedDu[1] = (int32_t)Wcs::offset(Wcs::active(), Stepper::Axis::X);
+        state.sensors = HomeInput::sensors();
         return state;
+    }
+
+    int32_t startUnitScaleDu()
+    {
+        return RunSettings::units() == RunSettings::Units::Inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM;
     }
 
     const char *applyMachineStep(const Gcode::Step &s)
     {
-        if (s.kind == Gcode::StepKind::SpindleAngle) {
-            Motion::setSpindleAngle(s.feed / 1000.0);
-            return nullptr;
-        }
         if (s.kind == Gcode::StepKind::SelectWcs) {
             return Wcs::select(s.wcs);
+        }
+        if (s.kind == Gcode::StepKind::ResetWcs) {
+            Wcs::reset();
+            return nullptr;
+        }
+        if (s.kind == Gcode::StepKind::MistOn || s.kind == Gcode::StepKind::MistOff) {
+            return Outputs::setMist(s.kind == Gcode::StepKind::MistOn);
         }
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             bool isZ = axis == Stepper::Axis::Z;
@@ -217,8 +236,9 @@ namespace Mode::Detail
                 continue;
             }
             int32_t value = isZ ? s.zDu : s.xDu;
-            if (s.kind == Gcode::StepKind::SetPosition) {
-                const char *refusal = Wcs::setPosition(s.wcs, axis, value);
+            if (s.kind == Gcode::StepKind::SetPosition || s.kind == Gcode::StepKind::SetOffset) {
+                const char *refusal = s.kind == Gcode::StepKind::SetPosition ? Wcs::setPosition(s.wcs, axis, value)
+                                                                             : Wcs::setStored(s.wcs, axis, value);
                 if (refusal) {
                     return refusal;
                 }

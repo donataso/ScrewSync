@@ -27,6 +27,15 @@ describe("machine config fields", () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
+  it("end with the NGC checkboxes", () => {
+    const last = MACHINE_CONFIG_SECTIONS[MACHINE_CONFIG_SECTIONS.length - 1]
+    expect(last.title).toBe("NGC")
+    expect(last.fields.map((f) => [f.key, f.type])).toEqual([
+      ["ngcLogging", "checkbox"],
+      ["blockDelete", "checkbox"],
+    ])
+  })
+
   it("pair Z and X fields of the same setting", () => {
     for (const p of MACHINE_CONFIG_SECTIONS.flatMap((s) => s.pairs ?? [])) {
       expect(p.z.key.endsWith("Z"), p.z.key).toBe(true)

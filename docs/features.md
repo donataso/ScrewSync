@@ -63,8 +63,11 @@ Multi-pass modes show the pass number, and can skip a pass.
 - MDI: G-code lines on the web client or the serial console, with modes
   kept between lines. G38 probe moves. Multiline paste, with a status per
   line.
-- LinuxCNC NGC: parameters, expressions, O-word subs, conditions and
-  loops, G38 results, settings as parameters. Run at execution time.
+- LinuxCNC NGC: parameters (saved with home switches), expressions, subs
+  with return values, conditions and loops, G38 results, settings as
+  parameters, `PRINT` and `LOG` to the log. Run at execution time.
+- Mist output: `M7`/`M9` and a switch. Other spindle and coolant codes log
+  a warning and do nothing. See [gcode.md](gcode.md).
 - NGC routines stored on the device and called by name, also as a
   command.
 - Programs with the wrong axis directions are refused; the web client

@@ -20,13 +20,13 @@
 
 namespace Gcode
 {
-    void Lathecode::begin(Interpreter &interp, int32_t startZDu, int32_t startXDu)
+    void Lathecode::begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu)
     {
-        interp.begin(startZDu, startXDu, Interpreter::Motion::Feed);
+        interp.begin(startZDu, startXDu, Interpreter::Motion::Feed, unitScaleDu);
         thread_ = false;
         leadSet_ = false;
         leadDu_ = 0;
-        unitScaleDu_ = DU_PER_MM;
+        unitScaleDu_ = unitScaleDu;
     }
 
     const char *Lathecode::translate(Words &words)
@@ -42,7 +42,7 @@ namespace Gcode
                     w.value = 33;
                 } else if (w.value == 33) {
                     return "unsupported command";
-                } else if (w.value == 0 || w.value == 1) {
+                } else if (w.value == 0 || w.value == 1 || w.value == 80 || (w.value >= 38 && w.value < 39)) {
                     thread_ = false;
                 } else if (w.value == 20) {
                     unitScaleDu_ = DU_PER_INCH;

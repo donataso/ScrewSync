@@ -1,7 +1,7 @@
 // Dialect registry, mirroring main/lib/Gcode/GcodeDialects.{hpp,cpp}.
 
 import type { Dialect } from "./core"
-import type { Interpreter } from "./interpreter"
+import { type Interpreter, Motion } from "./interpreter"
 import { detectLathecode, Lathecode } from "./lathecode"
 
 // Saved programs of this dialect are routines, called by name.
@@ -15,8 +15,8 @@ class Linuxcnc implements Dialect {
     return this.dialectId
   }
 
-  begin(interp: Interpreter, startZDu: number, startXDu: number): void {
-    interp.begin(startZDu, startXDu)
+  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number): void {
+    interp.begin(startZDu, startXDu, Motion.None, unitScaleDu)
   }
 
   translate(): string | null {

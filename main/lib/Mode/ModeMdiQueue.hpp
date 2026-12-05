@@ -19,7 +19,7 @@
 #define ModeMdiQueue_h
 
 #include "GcodeCore.hpp"
-#include "GcodeNgc.hpp"
+#include "GcodeParams.hpp"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -29,7 +29,7 @@ namespace Mode::Detail
     class MdiQueue
     {
     public:
-        static constexpr size_t LEN = 4;
+        static constexpr size_t LEN = Gcode::LINE_STEPS_MAX + 1;
         static constexpr size_t TEXT_MAX = Gcode::MESSAGE_MAX * 2;
 
         size_t count() const
@@ -62,18 +62,25 @@ namespace Mode::Detail
             return texts_[textHead_];
         }
 
+        Gcode::PrintKind headKind() const
+        {
+            return kinds_[textHead_];
+        }
+
         void push(const Gcode::Step &step)
         {
             steps_[(head_ + count_) % LEN] = step;
             count_++;
         }
 
-        void pushPrint(const char *text)
+        void pushPrint(Gcode::PrintKind kind, const char *text)
         {
             Gcode::Step step = {};
             step.kind = Gcode::StepKind::Print;
-            strncpy(texts_[(textHead_ + textCount_) % LEN], text, TEXT_MAX - 1);
-            texts_[(textHead_ + textCount_) % LEN][TEXT_MAX - 1] = '\0';
+            size_t slot = (textHead_ + textCount_) % LEN;
+            kinds_[slot] = kind;
+            strncpy(texts_[slot], text, TEXT_MAX - 1);
+            texts_[slot][TEXT_MAX - 1] = '\0';
             textCount_++;
             push(step);
         }
@@ -100,6 +107,7 @@ namespace Mode::Detail
     private:
         Gcode::Step steps_[LEN];
         char texts_[LEN][TEXT_MAX];
+        Gcode::PrintKind kinds_[LEN];
         size_t head_ = 0;
         size_t count_ = 0;
         size_t textHead_ = 0;

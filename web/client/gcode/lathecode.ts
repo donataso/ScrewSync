@@ -15,12 +15,16 @@ export class Lathecode implements Dialect {
     return "lathecode"
   }
 
-  begin(interp: Interpreter, startZDu: number, startXDu: number): void {
-    interp.begin(startZDu, startXDu, Motion.Feed)
+  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu: number = DU_PER_MM): void {
+    interp.begin(startZDu, startXDu, Motion.Feed, unitScaleDu)
     this.thread = false
     this.leadSet = false
     this.leadDu = 0
-    this.unitScaleDu = DU_PER_MM
+    this.unitScaleDu = unitScaleDu
+  }
+
+  endsAtEof(): boolean {
+    return true
   }
 
   translate(words: Word[]): string | null {
@@ -34,7 +38,7 @@ export class Lathecode implements Dialect {
             w.value = 33
           } else if (w.value === 33) {
             return "unsupported command"
-          } else if (w.value === 0 || w.value === 1) {
+          } else if (w.value === 0 || w.value === 1 || w.value === 80 || (w.value >= 38 && w.value < 39)) {
             this.thread = false
           } else if (w.value === 20) {
             this.unitScaleDu = DU_PER_INCH

@@ -22,6 +22,7 @@
 #include "GcodeCore.hpp"
 #include "Homing.hpp"
 #include "Machine.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "Watchdog.hpp"
 #include "ModeSteps.hpp"
@@ -157,17 +158,32 @@ namespace
                 Mode::Detail::mdiTick(Encoder::filteredPosition());
             } else if (Homing::active()) {
                 Homing::tick();
+            } else if (!Stepper::isMoving(Stepper::Axis::Z) && !Stepper::isMoving(Stepper::Axis::X)) {
+                Mode::Detail::paramsSave();
             }
             k_mutex_unlock(&g_lock);
             k_sleep(K_MSEC(TICK_PERIOD_MS));
         }
     }
 
+    Events::PrintKind eventKind(Gcode::PrintKind kind)
+    {
+        switch (kind) {
+        case Gcode::PrintKind::Log:
+            return Events::PrintKind::Log;
+        case Gcode::PrintKind::Debug:
+            return Events::PrintKind::Debug;
+        default:
+            return Events::PrintKind::Print;
+        }
+    }
+
     struct Printer : Gcode::PrintSink
     {
-        void print(const char *text) override
+        void print(Gcode::PrintKind kind, const char *text) override
         {
             Events::Print msg = {};
+            msg.kind = eventKind(kind);
             strncpy(msg.text, text, sizeof(msg.text) - 1);
             Events::publish(&PRINT_CHAN, &msg);
         }
@@ -266,6 +282,7 @@ namespace Mode::Detail
         g_lastError = reason ? reason : "";
         if (reason) {
             LOG_WRN("%s stopped: %s", NAMES[(size_t)g_activeId], reason);
+            Outputs::setMist(false);
             for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
                 Stepper::stop(axis);
             }
@@ -299,6 +316,7 @@ namespace Mode
         if (unavailable(current())) {
             RunSettings::setMode(Id::Gear);
         }
+        Detail::paramsBegin();
         Detail::mdiBegin();
         k_thread_create(&g_runnerThread, g_runnerStack, K_THREAD_STACK_SIZEOF(g_runnerStack), runnerLoop, nullptr,
                         nullptr, nullptr, K_PRIO_PREEMPT(4), 0, K_NO_WAIT);
@@ -511,7 +529,7 @@ namespace Mode
         return g_lastError;
     }
 
-    void stop()
+    void stopMotion()
     {
         Detail::Guard guard;
         Detail::mdiClear();
@@ -520,6 +538,13 @@ namespace Mode
         for (Stepper::Axis axis : {Stepper::Axis::Z, Stepper::Axis::X}) {
             Stepper::stop(axis);
         }
+    }
+
+    void stop()
+    {
+        Detail::Guard guard;
+        stopMotion();
+        Outputs::setMist(false);
     }
 
     void onAxisDisabled(Stepper::Axis axis)

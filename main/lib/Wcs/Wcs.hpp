@@ -23,17 +23,27 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Work coordinate systems: work = machine - offset, all in du. G54 is active
-// at boot. With home switches the offsets are saved; without, only G54
-// exists and its offset is lost at reboot.
+// Work coordinate systems: work = machine - offset, all in du. The system of #5220 is
+// active at boot. With home switches the offsets are saved; without, only G54
+// exists and its offset is lost at reboot. The stored offset of the active
+// system can differ from the applied one: it applies when the system is
+// selected again.
 namespace Wcs
 {
     void begin();
 
     size_t active();
+    // Applied: the offset that work positions use.
     int64_t offset(size_t index, Stepper::Axis axis);
+    int64_t stored(size_t index, Stepper::Axis axis);
+    // Does not change the applied offset. The reason if refused.
+    const char *setStored(size_t index, Stepper::Axis axis, int64_t du);
+    // Writes the offsets to flash if they changed. Only when no axis moves.
+    void flush();
 
     const char *select(size_t index);
+    // G54 with its stored offsets applied.
+    void reset();
 
     // Work position in the active system.
     int64_t position(Stepper::Axis axis);

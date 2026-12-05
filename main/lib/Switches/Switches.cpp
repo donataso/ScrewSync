@@ -23,6 +23,7 @@
 #include "Events.hpp"
 #include "Handwheel.hpp"
 #include "Mode.hpp"
+#include "Outputs.hpp"
 #include "Pins.hpp"
 #include "display_config.hpp"
 #include <stdio.h>
@@ -63,6 +64,7 @@ namespace
         const char *action;
         // Jog button: "<axis> <dir>", else nullptr.
         const char *jog;
+        bool mist;
         SwitchDebounce debounce;
         JogButton button;
     };
@@ -100,6 +102,15 @@ namespace
                 apply(line);
             }
             action += len + (action[len] == ';');
+        }
+    }
+
+    void toggleMist()
+    {
+        const char *refusal = Outputs::toggleMist();
+        if (refusal) {
+            LOG_WRN("switch mist: %s", refusal);
+            Events::publishRefusal(refusal);
         }
     }
 
@@ -147,7 +158,11 @@ namespace
                 if (s.jog) {
                     jog(s, nowMs);
                 } else if (pressed) {
-                    run(s.action);
+                    if (s.mist) {
+                        toggleMist();
+                    } else {
+                        run(s.action);
+                    }
                 }
             }
             if (g_dial) {
@@ -178,7 +193,8 @@ namespace Switches
         for (size_t f = 0; f < PinMap::FN_COUNT; f++) {
             const PinMap::FnDef &d = PinMap::def((Fn)f);
             const char *jog = jogOf((Fn)f);
-            if (!d.action && !jog) {
+            bool mist = (Fn)f == Fn::Mist;
+            if (!d.action && !jog && !mist) {
                 continue;
             }
             for (size_t n = 0; n < Pins::count((Fn)f) && g_count < PinMap::MAX_ASSIGNMENTS; n++) {
@@ -190,6 +206,7 @@ namespace Switches
                 gpio_pin_configure_dt(&s.pin, GPIO_INPUT);
                 s.action = d.action;
                 s.jog = jog;
+                s.mist = mist;
                 // A switch held at boot does not fire.
                 bool held = gpio_pin_get_dt(&s.pin) > 0;
                 s.debounce = {held, 0};

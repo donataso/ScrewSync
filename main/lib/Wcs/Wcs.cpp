@@ -30,16 +30,9 @@ namespace
 
     struct k_spinlock g_lock;
     int64_t g_offsets[Wcs::COUNT][AXES];
+    int64_t g_applied[AXES];
     size_t g_active = 0;
-
-    void save()
-    {
-        k_spinlock_key_t key = k_spin_lock(&g_lock);
-        int64_t copy[Wcs::COUNT][AXES];
-        memcpy(copy, g_offsets, sizeof(copy));
-        k_spin_unlock(&g_lock, key);
-        PersistBlob::save(NVS_NS, NVS_KEY, copy, sizeof(copy));
-    }
+    bool g_dirty = false;
 }
 
 namespace Wcs
@@ -53,6 +46,7 @@ namespace Wcs
         if (PersistBlob::load(NVS_NS, NVS_KEY, loaded, sizeof(loaded)) == sizeof(loaded)) {
             memcpy(g_offsets, loaded, sizeof(loaded));
         }
+        memcpy(g_applied, g_offsets[0], sizeof(g_applied));
     }
 
     size_t active()
@@ -63,18 +57,62 @@ namespace Wcs
     int64_t offset(size_t index, Stepper::Axis axis)
     {
         k_spinlock_key_t key = k_spin_lock(&g_lock);
+        int64_t du = index == g_active ? g_applied[(size_t)axis] : g_offsets[index][(size_t)axis];
+        k_spin_unlock(&g_lock, key);
+        return du;
+    }
+
+    int64_t stored(size_t index, Stepper::Axis axis)
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_lock);
         int64_t du = g_offsets[index][(size_t)axis];
         k_spin_unlock(&g_lock, key);
         return du;
     }
 
-    const char *select(size_t index)
+    const char *setStored(size_t index, Stepper::Axis axis, int64_t du)
     {
         const char *reason = refusal(index, HomeInput::sensors());
         if (!reason) {
-            g_active = index;
+            k_spinlock_key_t key = k_spin_lock(&g_lock);
+            g_offsets[index][(size_t)axis] = du;
+            g_dirty = true;
+            k_spin_unlock(&g_lock, key);
         }
         return reason;
+    }
+
+    void flush()
+    {
+        int64_t copy[COUNT][AXES];
+        k_spinlock_key_t key = k_spin_lock(&g_lock);
+        bool dirty = g_dirty;
+        g_dirty = false;
+        memcpy(copy, g_offsets, sizeof(copy));
+        k_spin_unlock(&g_lock, key);
+        if (dirty && HomeInput::sensors()) {
+            PersistBlob::save(NVS_NS, NVS_KEY, copy, sizeof(copy));
+        }
+    }
+
+    const char *select(size_t index)
+    {
+        const char *reason = refusal(index, HomeInput::sensors());
+        if (!reason && index != g_active) {
+            k_spinlock_key_t key = k_spin_lock(&g_lock);
+            g_active = index;
+            memcpy(g_applied, g_offsets[index], sizeof(g_applied));
+            k_spin_unlock(&g_lock, key);
+        }
+        return reason;
+    }
+
+    void reset()
+    {
+        k_spinlock_key_t key = k_spin_lock(&g_lock);
+        g_active = 0;
+        memcpy(g_applied, g_offsets[0], sizeof(g_applied));
+        k_spin_unlock(&g_lock, key);
     }
 
     int64_t position(Stepper::Axis axis)
@@ -89,17 +127,18 @@ namespace Wcs
 
     const char *setPosition(size_t index, Stepper::Axis axis, int64_t workDu)
     {
-        bool sensors = HomeInput::sensors();
-        const char *reason = refusal(index, sensors);
+        const char *reason = refusal(index, HomeInput::sensors());
         if (reason) {
             return reason;
         }
         k_spinlock_key_t key = k_spin_lock(&g_lock);
-        g_offsets[index][(size_t)axis] = Machine::position(axis) - workDu;
-        k_spin_unlock(&g_lock, key);
-        if (sensors) {
-            save();
+        int64_t offset = Machine::position(axis) - workDu;
+        g_offsets[index][(size_t)axis] = offset;
+        if (index == g_active) {
+            g_applied[(size_t)axis] = offset;
         }
+        g_dirty = true;
+        k_spin_unlock(&g_lock, key);
         return nullptr;
     }
 }

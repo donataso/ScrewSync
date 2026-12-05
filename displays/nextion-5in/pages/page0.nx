@@ -171,4 +171,4 @@ on tmToast.timer:
   hideToast()
 
 on angle.up:
-  send("@M110")
+  send("spindle angle")

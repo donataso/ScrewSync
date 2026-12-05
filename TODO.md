@@ -17,7 +17,6 @@
   on the device and on the web client. Open: comment syntax, field types,
   named or positional binding, values of removed fields, pass number and
   skip pass.
-- Full ngc syntax: if/elseif/else, loops (while, do, repeat), subroutines.
 - DRO from glass scales, per axis: a present scale is the source of truth
   for position, otherwise motor steps. Needs a DRO panel; fixed stops in
   machine coordinates can be revisited then. Scale functions need their
@@ -25,6 +24,15 @@
 - add joystick support
 - Pin map: reset to board defaults from the display menu, with a
   confirmation.
-- G-code: G92.
 - Default pass count per entry in the thread library.
 - Stepper driver alarm input support.
+- Security: main firmware configuration and pendant OTA AP are
+  unprotected.
+- NGC. Never more lenient than LinuxCNC (branch 2.9, `src/emc/rs274ngc`);
+  stricter is allowed, case by case.
+  - G92: uses `#5210`–`#5219`. The parameters exist.
+  - G28/G30: use `#5161`–`#5169` and `#5181`–`#5189`. The parameters exist.
+  - G2/G3: refuse them while G17 is selected.
+  - G4, G7, G76, G95.
+  - Spindle speed and spindle-at-speed: M3–M5, S, G96, G97. Until then
+    `_rpm` and `_spindle_on` are 0, and `_spindle_at_speed` is 1.
