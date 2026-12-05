@@ -21,7 +21,6 @@
 #include "GcodeDialects.hpp"
 #include "GcodeParser.hpp"
 #include "Mode.hpp"
-#include "RunSettings.hpp"
 #include "Settings.hpp"
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -150,7 +149,7 @@ namespace
 
     int32_t startUnitScaleDu()
     {
-        return RunSettings::units() == RunSettings::Units::Inch ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM;
+        return Settings::inchUnits() ? Gcode::DU_PER_INCH : Gcode::DU_PER_MM;
     }
 
     const char *loadSaved(const char *id, GcodeStore::ProgramInfo &info)
@@ -179,12 +178,13 @@ namespace
             return fail("unknown dialect");
         }
         Gcode::Ast &ast = checkAst(isRoutine(dialectId) ? ROUTINE_ARENA : PROGRAM_ARENA);
-        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast, Settings::g_active.blockDelete, startUnitScaleDu());
+        GcodeMeta::ValidateResult v = GcodeMeta::validateProgram(text, len, *dialect, ast, Settings::g_active.blockDelete, startUnitScaleDu(),
+                                                                 Settings::g_active.diameterMode);
         if (!v.ok) {
             return fail(v.error, v.line);
         }
         if (ngcLoggingOn() && !isRoutine(dialectId) && !GcodeMeta::hasUnitCode(text, len)) {
-            LOG_WRN("no G20 or G21, using %s", RunSettings::unitsName());
+            LOG_WRN("no G20 or G21, using %s", Settings::unitsName());
         }
         if (isRoutine(dialectId)) {
             char label[Gcode::LABEL_MAX + 1];
@@ -424,7 +424,7 @@ namespace GcodeStore
         g_parsedBlockDelete = Settings::g_active.blockDelete;
         Gcode::Ast &ast = checkAst(PROGRAM_ARENA);
         GcodeMeta::ValidateResult v = GcodeMeta::validateProgram((const char *)g_activeBuf, g_active.size, *Gcode::find(g_active.dialect), ast,
-                                                                 g_parsedBlockDelete, startUnitScaleDu());
+                                                                 g_parsedBlockDelete, startUnitScaleDu(), Settings::g_active.diameterMode);
         g_active.error = v.ok ? nullptr : v.error;
         g_active.errorLine = v.ok ? 0 : v.line;
         g_active.steps = v.ok ? v.steps : 0;

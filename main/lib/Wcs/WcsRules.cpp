@@ -19,13 +19,10 @@
 
 namespace Wcs
 {
-    const char *refusal(size_t index, bool sensors)
+    const char *refusal(size_t index)
     {
         if (index >= COUNT) {
             return "no such work system";
-        }
-        if (index != 0 && !sensors) {
-            return "G54 only without home switches";
         }
         return nullptr;
     }

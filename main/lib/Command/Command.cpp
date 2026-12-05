@@ -205,7 +205,6 @@ namespace
         {"pins", "pins [reset]", "pin map in use (saved or board defaults) / saves the board defaults, applies after reboot",
          pins},
         {"pendant", "pendant blink <led> | ota", "blinks a pendant LED (1..n) for 2 s / starts the pendant firmware update", pendant},
-        {"units", "units [mm|inch]", "display units", units},
         {"ws", "ws list | kill <n>", "web UI WebSocket clients: numbered list / closes one", ws},
         {"o<name>", "o<name> call [<arg>]...", "runs a routine as a G-code job (args: [expressions])", nullptr},
         {"commands", "commands", "list the command set", commands},

@@ -69,14 +69,12 @@ namespace Gcode
 
     constexpr size_t WCS_COUNT = 6;
 
-    // Stored offsets of all systems, the applied offsets of the active one,
-    // and whether G55-G59 exist (home switches).
+    // Stored offsets of all systems and the applied offsets of the active one.
     struct WcsState
     {
         uint8_t active;
         int32_t offsetDu[WCS_COUNT][2];
         int32_t appliedDu[2];
-        bool sensors = true;
     };
 
     // The steps of one line: offsets of each system, mist on, select, G10 or a move, M2 reset, mist off and end.
@@ -135,7 +133,7 @@ namespace Gcode
     {
         virtual const char *id() const = 0;
         // Resets interp and the dialect's own state for a new program.
-        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu) = 0;
+        virtual void begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu, bool diameter) = 0;
         virtual const char *translate(Words &words) = 0;
         // A program of this dialect needs M2, M30 or a closing % to end.
         virtual bool endRequired() const

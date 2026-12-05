@@ -62,7 +62,7 @@ namespace
         snprintf(key, sizeof(key), "%cOn.val", letter);
         pushNum(key, a.enabled);
 
-        formatLength((double)a.posDu, text, sizeof(text));
+        formatLength((double)(!z && diameterMode() ? 2 * a.posDu : a.posDu), text, sizeof(text));
         snprintf(key, sizeof(key), "%cPos.txt", letter);
         pushText(key, "%s", text);
         snprintf(key, sizeof(key), "%cPos", letter);
@@ -279,7 +279,8 @@ namespace
             writeCommand("click modeSync,1");
         }
         pushMenu(current);
-        bool layoutChanged = pinsOpen() ? pushPins() : pushPanel(current, s.params);
+        bool layoutChanged = pinsOpen() ? pushPins() : networkOpen() ? pushNetwork()
+                                                                     : pushPanel(current, s.params);
         if (atomic_clear(&g_armRequested)) {
             g_runView.arm(current);
         }
@@ -340,39 +341,15 @@ namespace
     {
         bool sensors = HomeInput::sensors();
         bool changed = pushNum("homeState.val", sensors ? homeState(s) : HOME_NO_SENSORS);
-        if (sensors) {
-            pushText("wcsBtn.txt", "%s", s.wcs);
-            for (int i = 0; i < WCS_COUNT; i++) {
-                char key[KEY_MAX];
-                snprintf(key, sizeof(key), "wcs%d", i);
-                pushSelected(key, s.wcs[2] == '4' + i);
-            }
+        pushText("wcsBtn.txt", "%s", s.wcs);
+        for (int i = 0; i < WCS_COUNT; i++) {
+            char key[KEY_MAX];
+            snprintf(key, sizeof(key), "wcs%d", i);
+            pushSelected(key, s.wcs[2] == '4' + i);
         }
         if (changed) {
             writeCommand("click layoutSync,1");
         }
-    }
-
-    void pushWifi()
-    {
-        Wifi::Mode m = Wifi::mode();
-        pushSelected("wifiOn", Wifi::enabled());
-        pushSelected("wifiOff", !Wifi::enabled());
-        pushSelected("apOn", m == Wifi::Mode::AccessPoint);
-        pushSelected("apOff", m != Wifi::Mode::AccessPoint);
-        switch (m) {
-        case Wifi::Mode::Station:
-            pushText("wifiState.txt", "%s", Wifi::ssid());
-            break;
-        case Wifi::Mode::AccessPoint:
-            pushText("wifiState.txt", "AP %s", Wifi::apName());
-            break;
-        default:
-            pushText("wifiState.txt", "%s", Wifi::modeName());
-            break;
-        }
-        const char *ip = Wifi::ip();
-        pushText("wifiIp.txt", "%s", ip && *ip ? ip : "-");
     }
 }
 
@@ -394,6 +371,7 @@ namespace Display::Detail
         pushText("rpm.txt", "%d", (int)s.rpm);
         pushText("angle.txt", "%.1f\xC2\xB0", (double)s.angleDeg);
         pushNum("unitsInch.val", inchUnits());
+        pushNum("diaMode.val", diameterMode());
         pushSelected("unitMm", !inchUnits());
         pushSelected("unitIn", inchUnits());
         pushAxis('z', s.z);
@@ -401,10 +379,12 @@ namespace Display::Detail
         pushJogStep(s.jogStepDu);
         pushMode(s);
         pushPinsView();
+        pushNetworkView();
         pushJobError(s.error, s.running);
         pushEstop();
         pushHome(s);
-        pushWifi();
+        pushSelected("xRadius", !diameterMode());
+        pushSelected("xDiameter", diameterMode());
         pushText("versionValue.txt", "%s", FW_VERSION);
     }
 

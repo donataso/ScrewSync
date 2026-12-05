@@ -15,8 +15,8 @@ class Linuxcnc implements Dialect {
     return this.dialectId
   }
 
-  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number): void {
-    interp.begin(startZDu, startXDu, Motion.None, unitScaleDu)
+  begin(interp: Interpreter, startZDu: number, startXDu: number, unitScaleDu?: number, diameter?: boolean): void {
+    interp.begin(startZDu, startXDu, Motion.None, unitScaleDu, diameter)
   }
 
   translate(): string | null {

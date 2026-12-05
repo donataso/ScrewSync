@@ -40,7 +40,7 @@ board with one screen. Current target: nanoels H5 with a 5" Nextion. See
 
 ### Homing and work coordinates
 
-Home switches on Z and X, work systems G54–G59 with saved offsets, and
+Work systems G54–G59 with saved offsets. Home switches on Z and X give
 travel limits from the home position. A tailstock sensor can share the X
 home input. See [docs/hardware.md](docs/hardware.md).
 

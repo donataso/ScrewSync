@@ -1420,37 +1420,24 @@ pco2 = 59262
 txt = "TPI"
 
 [[component]]
-name = "netLabel"
+name = "xModeLabel"
 type = "text"
 vscope = 1
 x = 320
 y = 172
-w = 472
-h = 44
-bco = 2178
-pco = 59262
-txt = "Network"
-xcen = 0
-
-[[component]]
-name = "wifiLabel"
-type = "text"
-vscope = 1
-x = 320
-y = 220
 w = 152
 h = 44
 bco = 2178
 pco = 36019
-txt = "Wi-Fi"
+txt = "X as"
 xcen = 0
 
 [[component]]
-name = "wifiOn"
+name = "xRadius"
 type = "button"
 vscope = 1
 x = 480
-y = 220
+y = 172
 w = 152
 h = 44
 style = 0
@@ -1458,14 +1445,14 @@ bco = 7037
 bco2 = 12711
 pco = 59262
 pco2 = 59262
-txt = "On"
+txt = "Radius"
 
 [[component]]
-name = "wifiOff"
+name = "xDiameter"
 type = "button"
 vscope = 1
 x = 640
-y = 220
+y = 172
 w = 152
 h = 44
 style = 0
@@ -1473,111 +1460,14 @@ bco = 8485
 bco2 = 12711
 pco = 59262
 pco2 = 59262
-txt = "Off"
-
-[[component]]
-name = "apLabel"
-type = "text"
-vscope = 1
-x = 320
-y = 268
-w = 152
-h = 44
-bco = 2178
-pco = 36019
-txt = "Force AP"
-xcen = 0
-
-[[component]]
-name = "apOn"
-type = "button"
-vscope = 1
-x = 480
-y = 268
-w = 152
-h = 44
-style = 0
-bco = 8485
-bco2 = 12711
-pco = 59262
-pco2 = 59262
-txt = "On"
-
-[[component]]
-name = "apOff"
-type = "button"
-vscope = 1
-x = 640
-y = 268
-w = 152
-h = 44
-style = 0
-bco = 7037
-bco2 = 12711
-pco = 59262
-pco2 = 59262
-txt = "Off"
-
-[[component]]
-name = "stateLabel"
-type = "text"
-vscope = 1
-x = 320
-y = 316
-w = 152
-h = 44
-bco = 2178
-pco = 36019
-txt = "Status"
-xcen = 0
-
-[[component]]
-name = "wifiState"
-type = "text"
-vscope = 1
-x = 480
-y = 316
-w = 312
-h = 44
-bco = 2178
-pco = 59262
-txt = "connected"
-xcen = 0
-txt_maxl = 40
-
-[[component]]
-name = "ipLabel"
-type = "text"
-vscope = 1
-x = 320
-y = 364
-w = 152
-h = 44
-bco = 2178
-pco = 36019
-txt = "IP"
-xcen = 0
-
-[[component]]
-name = "wifiIp"
-type = "text"
-vscope = 1
-x = 480
-y = 364
-w = 312
-h = 44
-bco = 2178
-pco = 59262
-txt = "192.168.1.50"
-xcen = 0
-txt_maxl = 40
+txt = "Diameter"
 
 [[component]]
 name = "versionLabel"
 type = "text"
 vscope = 1
 x = 320
-y = 412
+y = 220
 w = 152
 h = 44
 bco = 2178
@@ -1590,7 +1480,7 @@ name = "versionValue"
 type = "text"
 vscope = 1
 x = 480
-y = 412
+y = 220
 w = 312
 h = 44
 bco = 2178
@@ -1787,7 +1677,7 @@ pco2 = 59262
 txt = "Settings"
 
 [[component]]
-name = "menuPins"
+name = "menuNetwork"
 type = "button"
 vscope = 1
 x = 560
@@ -1799,7 +1689,7 @@ bco = 10829
 bco2 = 15089
 pco = 59262
 pco2 = 59262
-txt = "Pins"
+txt = "Network"
 
 [[component]]
 name = "kpDismiss"
@@ -2514,6 +2404,14 @@ w = 2
 h = 2
 
 [[component]]
+name = "networkSync"
+type = "hotspot"
+x = 786
+y = 478
+w = 2
+h = 2
+
+[[component]]
 name = "toastHide"
 type = "hotspot"
 x = 792
@@ -2609,6 +2507,11 @@ txt_maxl = 4
 
 [[component]]
 name = "unitsInch"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "diaMode"
 type = "variable"
 vscope = 1
 

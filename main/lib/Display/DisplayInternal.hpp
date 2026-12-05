@@ -36,6 +36,7 @@ namespace Display::Detail
     void setToastShown();
 
     bool inchUnits();
+    bool diameterMode();
     const char *unitSuffix();
     // In the selected units.
     void formatLength(double du, char *out, size_t outMax);
@@ -52,6 +53,11 @@ namespace Display::Detail
     void setPinsOpen(bool open);
     bool pushPins();
     void pushPinsView();
+
+    bool networkOpen();
+    void setNetworkOpen(bool open);
+    bool pushNetwork();
+    void pushNetworkView();
 
     void pushMenu(Mode::Id current);
     // Returns whether any cell's type changed.

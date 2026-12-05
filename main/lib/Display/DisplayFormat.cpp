@@ -16,7 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "DisplayInternal.hpp"
-#include "RunSettings.hpp"
+#include "Settings.hpp"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,7 +26,12 @@ namespace Display::Detail
 {
     bool inchUnits()
     {
-        return RunSettings::units() == RunSettings::Units::Inch;
+        return Settings::inchUnits();
+    }
+
+    bool diameterMode()
+    {
+        return Settings::g_active.diameterMode;
     }
 
     const char *unitSuffix()

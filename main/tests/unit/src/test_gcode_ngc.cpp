@@ -1442,6 +1442,7 @@ namespace
         WcsState wcs = {};
         bool unknown = false;
         bool mist = false;
+        bool diameter = false;
 
         // On the live parameters, or on dry (no storage) in a dry run.
         const char *run(const char *text, Params *dry = nullptr, int32_t zDu = 0, int32_t xDu = 0)
@@ -1453,7 +1454,7 @@ namespace
                 return error;
             }
             Params *params = dry ? dry : &live;
-            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr, nullptr, nullptr, DU_PER_MM, mist}, ast, zDu, xDu, wcs);
+            program.begin({find("linuxcnc"), params, nullptr, nullptr, dry != nullptr, nullptr, nullptr, DU_PER_MM, mist, diameter}, ast, zDu, xDu, wcs);
             while (true) {
                 Program::Status status = program.next(sink, 1000);
                 unknown = program.unknown();
@@ -1613,6 +1614,30 @@ ZTEST(gcode_ngc, test_predefined_names)
     zassert_within(s.named("rpm"), 0.0, 1e-9);
     zassert_within(s.named("on"), 0.0, 1e-9);
     zassert_within(s.named("fo"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_diameter_mode_names_and_radius_values)
+{
+    static Session s;
+    s.live.clear();
+    s.diameter = true;
+    zassert_is_null(s.run("G0 X10\n#<d1> = #<_lathe_diameter_mode> #<r1> = #<_lathe_radius_mode> #<x> = #<_x>\n"
+                          "G8\n#<d2> = #<_lathe_diameter_mode> #<r2> = #<_lathe_radius_mode>\n"));
+    s.diameter = false;
+    zassert_within(s.named("d1"), 1.0, 1e-9);
+    zassert_within(s.named("r1"), 0.0, 1e-9);
+    zassert_within(s.named("x"), 5.0, 1e-9);
+    zassert_within(s.named("d2"), 0.0, 1e-9);
+    zassert_within(s.named("r2"), 1.0, 1e-9);
+}
+
+ZTEST(gcode_ngc, test_m2_keeps_diameter_mode)
+{
+    Interpreter interp;
+    Collect sink;
+    interp.begin(0, 0, Interpreter::Motion::None, DU_PER_MM, true);
+    zassert_is_null(interp.programEnd(1, sink));
+    zassert_true(interp.diameter());
 }
 
 ZTEST(gcode_ngc, test_predefined_motion_mode_codes)
@@ -1786,23 +1811,6 @@ ZTEST(gcode_ngc, test_selecting_a_system_sets_5220_and_a_write_selects_none)
     zassert_false(s.live.takePersistentDirty());
     zassert_is_null(s.run("G55\n"));
     zassert_true(s.live.takePersistentDirty());
-}
-
-ZTEST(gcode_ngc, test_a_refused_select_leaves_5220)
-{
-    static Session s;
-    s.live.clear();
-    s.wcs.sensors = false;
-    s.live.takePersistentDirty();
-    zassert_str_equal(s.run("G55\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("G10 L20 P2 X0\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("#5241 = 1\n"), "G54 only without home switches");
-    zassert_str_equal(s.run("G0 X1 G58\n"), "G54 only without home switches");
-    zassert_equal(s.sink.count, 0);
-    zassert_within(s.cell(5220), 0.0, 1e-9);
-    zassert_false(s.live.takePersistentDirty());
-    zassert_is_null(s.run("G54 G10 L20 P1 X0 #5221 = 1\n"));
-    s.wcs.sensors = true;
 }
 
 ZTEST(gcode_ngc, test_only_the_numbers_of_linuxcnc_are_persistent)

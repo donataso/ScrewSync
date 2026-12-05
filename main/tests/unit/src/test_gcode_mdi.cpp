@@ -240,6 +240,21 @@ ZTEST(gcode_mdi, test_ui_line_keeps_modals)
     zassert_equal(sink.steps[1].zDu, 6 * DU_PER_MM);
 }
 
+ZTEST(gcode_mdi, test_diameter_follows_the_setting_until_g7_or_g8)
+{
+    Mdi mdi = session();
+    Collect sink;
+    mdi.setStartDiameter(true);
+    zassert_is_null(mdi.line("G0 X10", false, 4, sink));
+    zassert_equal(sink.steps[0].xDu, 5 * DU_PER_MM);
+    zassert_is_null(mdi.line("G8 X10", false, 4, sink));
+    zassert_equal(sink.steps[1].xDu, 10 * DU_PER_MM);
+    zassert_is_null(mdi.line("X4", false, 4, sink));
+    zassert_equal(sink.steps[2].xDu, 4 * DU_PER_MM);
+    zassert_is_null(mdi.line("G0 X6", true, 4, sink));
+    zassert_equal(sink.steps[3].xDu, 3 * DU_PER_MM);
+}
+
 ZTEST(gcode_mdi, test_ui_line_starts_fresh)
 {
     Mdi mdi = session();
@@ -321,7 +336,7 @@ ZTEST(gcode_mdi, test_wcs_kept_by_ui_line)
 ZTEST(gcode_mdi, test_program_rejects_mdi_codes)
 {
     Interpreter interp;
-    find("linuxcnc")->begin(interp, 0, 0, DU_PER_MM);
+    find("linuxcnc")->begin(interp, 0, 0, DU_PER_MM, false);
     Collect sink;
     zassert_not_null(interpretLine(interp, "M110", sink));
 }

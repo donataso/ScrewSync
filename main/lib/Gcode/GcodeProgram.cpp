@@ -62,7 +62,7 @@ namespace Gcode
     void Program::begin(const Setup &setup, const Ast &ast, int32_t startZDu, int32_t startXDu, const WcsState &wcs)
     {
         setup_ = setup;
-        setup_.dialect->begin(interp_, startZDu, startXDu, setup_.unitScaleDu);
+        setup_.dialect->begin(interp_, startZDu, startXDu, setup_.unitScaleDu, setup_.diameter);
         interp_.setWcs(wcs);
         interp_.setMistOutput(setup.mistOutput);
         setup_.params->resetCalls();

@@ -20,7 +20,7 @@
 
 namespace Gcode
 {
-    void Lathecode::begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu)
+    void Lathecode::begin(Interpreter &interp, int32_t startZDu, int32_t startXDu, int32_t unitScaleDu, bool)
     {
         interp.begin(startZDu, startXDu, Interpreter::Motion::Feed, unitScaleDu);
         thread_ = false;
@@ -40,7 +40,7 @@ namespace Gcode
                 if (w.value == 32) {
                     thread_ = true;
                     w.value = 33;
-                } else if (w.value == 33) {
+                } else if (w.value == 33 || w.value == 7) {
                     return "unsupported command";
                 } else if (w.value == 0 || w.value == 1 || w.value == 80 || (w.value >= 38 && w.value < 39)) {
                     thread_ = false;

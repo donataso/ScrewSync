@@ -24,7 +24,7 @@ namespace Wcs
 {
     constexpr size_t COUNT = 6;
 
-    const char *refusal(size_t index, bool sensors);
+    const char *refusal(size_t index);
 }
 
 #endif

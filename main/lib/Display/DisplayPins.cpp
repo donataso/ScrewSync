@@ -69,6 +69,8 @@ namespace
         pushText(key, "%s", role.label);
         snprintf(key, sizeof(key), "c%u", (unsigned)slot);
         pushColor(key, "bco", active(role, levels) ? COLOR_START : COLOR_BUTTON);
+        pushColor(key, "bco2", COLOR_BUTTON_PRESSED);
+        pushColor(key, "borderc", COLOR_BUTTON);
         pushColor(key, "pco", COLOR_TEXT);
     }
 }
@@ -82,6 +84,9 @@ namespace Display::Detail
 
     void setPinsOpen(bool open)
     {
+        if (open) {
+            setNetworkOpen(false);
+        }
         if (open != RunSettings::pinsView()) {
             RunSettings::setPinsView(open);
             pushSoon();

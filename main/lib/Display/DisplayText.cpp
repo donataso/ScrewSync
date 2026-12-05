@@ -76,16 +76,26 @@ namespace Display::Detail
         return false;
     }
 
+    namespace
+    {
+        bool paramIs(const char *params, const char *condition)
+        {
+            const char *eq = strchr(condition, '=');
+            char name[16];
+            char v[16];
+            snprintf(name, sizeof(name), "%.*s", (int)(eq - condition), condition);
+            return paramValue(params, name, v, sizeof(v)) && !strcmp(v, eq + 1);
+        }
+    }
+
     bool cellShown(const Cell &c, const char *params)
     {
-        if (!c.when) {
-            return true;
-        }
-        const char *eq = strchr(c.when, '=');
-        char name[16];
-        char v[16];
-        snprintf(name, sizeof(name), "%.*s", (int)(eq - c.when), c.when);
-        return paramValue(params, name, v, sizeof(v)) && !strcmp(v, eq + 1);
+        return !c.when || paramIs(params, c.when);
+    }
+
+    bool cellOnX(const Cell &c, const char *params)
+    {
+        return c.diameter && (!*c.diameter || paramIs(params, c.diameter));
     }
 
     bool formatCellValue(const Cell &c, const char *raw, bool inch, char *out, size_t outMax)

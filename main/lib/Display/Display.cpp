@@ -138,6 +138,10 @@ namespace
             setPinsOpen(!strcmp(line + 8, "on"));
             return;
         }
+        if (!strncmp(line, "ui network ", 11)) {
+            setNetworkOpen(!strcmp(line + 11, "on"));
+            return;
+        }
         if (!strncmp(line, "ui keypad ", 10)) {
             g_keypadOpen = !strcmp(line + 10, "on");
             pushSoon();

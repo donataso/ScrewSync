@@ -449,6 +449,27 @@ export const MACHINE_CONFIG_SECTIONS: MachineConfigSection[] = [
     ],
   },
   {
+    title: "Units",
+    fields: [
+      {
+        key: "units",
+        label: "Units",
+        type: "select",
+        options: [
+          { value: 0, label: "mm" },
+          { value: 1, label: "inch" },
+        ],
+        help: "Units of the display and the web client, and of G-code before G20 or G21.",
+      },
+      {
+        key: "diameterMode",
+        label: "Diameter mode",
+        type: "checkbox",
+        help: "X readout and X depths of the modes as diameters, and G-code in G7 before G7 or G8.",
+      },
+    ],
+  },
+  {
     title: "NGC",
     fields: [
       {

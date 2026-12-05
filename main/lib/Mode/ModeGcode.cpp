@@ -168,7 +168,7 @@ namespace
         }
         static Gcode::Params params;
         params.clear();
-        g_program.begin({dialect, &params, &paramSource(), &g_routines, true, nullptr, nullptr, startUnitScaleDu()}, ast, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params, &paramSource(), &g_routines, true, nullptr, nullptr, startUnitScaleDu(), false, startDiameter()}, ast, zDu, xDu, wcsState());
         ScanSink sink;
         sink.xDu = xDu;
         for (uint32_t i = 0; i < PRESCAN_TICKS_MAX && !sink.refusal; i++) {
@@ -256,7 +256,7 @@ namespace
         g_job = {};
         g_job.spindleGated = g_call == nullptr;
         GcodeStore::resetRoutines();
-        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu(), Outputs::hasMist()}, *ast, zDu, xDu, wcsState());
+        g_program.begin({dialect, &params(), &paramSource(), &g_routines, false, &printSink(), &g_warnLog, startUnitScaleDu(), Outputs::hasMist(), startDiameter()}, *ast, zDu, xDu, wcsState());
         return nullptr;
     }
 

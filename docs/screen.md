@@ -33,8 +33,8 @@
 - Each page's load event sends `sendme`; the reply's page id tells the
   firmware to resync and push that page.
 - `ui ...` lines are display-local navigation (thread picker tab, `ui pins
-  on|off` for the Pins view, `ui run on|off` for the running view, `ui page
-  <n>` for a mode's cell page),
+  on|off` for the Pins view, `ui network on|off` for the Network view, `ui
+  run on|off` for the running view, `ui page <n>` for a mode's cell page),
   handled by the Display link, not the command dispatcher.
 - Liveness: firmware periodically pings the display (Nextion's `sendme`,
   which replies with the current page). No reply -> controlled stop of any
@@ -45,8 +45,8 @@
   It starts shown, so it covers boot until the first heartbeat.
 - Icons are from the Lucide set, drawn from SVG files in `pictures/icons`.
 - In estop a full-screen cover blocks the UI until the estop is cleared.
-- Homing and the work coordinate selector show only when the pin map has
-  home inputs. A coordinate system pick is sent as an MDI line.
+- Homing shows only when the pin map has home inputs. A coordinate system
+  pick is sent as an MDI line.
 
 ## Layout
 
@@ -54,10 +54,15 @@
 - Machine state, axes and jog are always visible; the rest of the screen
   is the current mode's page.
 - Numeric input: on-screen keypad.
-- Machine settings are web-only.
+- Machine settings are on the web, except units and radius or diameter,
+  which the display settings also set.
+- Pins and Network views use the mode panel cells. They stay open until
+  another mode, view or the settings is picked.
 - Pins view: the live state of the configured probe, home, e-stop and
   output pins. Information only. The firmware samples and pushes pin states
   only while it is open.
+- Network view: Wi-Fi and forced AP switches, and the status and IP
+  address as text cells with no click.
 
 ## Axes
 
@@ -65,7 +70,8 @@
   cranking; readout shown as stale (no scales) and kept until re-zeroed.
   Disabling an axis stops any mode using it; a mode can't start while one
   of its axes is disabled; that axis's jog buttons are inactive.
-- X shows plain position (no diameter mode).
+- X shows a diameter in diameter mode, else a radius. X cells of the modes
+  follow it; the keypad halves a typed diameter.
 
 ## Jog
 
@@ -90,7 +96,8 @@
 
 ## Units
 
-- Global mm/inch. TPI is a pitch entry option, not a global unit.
+- Global mm/inch, a machine setting. TPI is a pitch entry option, not a
+  global unit.
 
 ## Modes
 

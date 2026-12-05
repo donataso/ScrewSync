@@ -40,7 +40,7 @@ namespace ModeCells
         Angle,  // degrees
         Toggle, // two buttons, one value each
         Picker, // opens the thread picker page; no param; slot 15 only
-        Latch,  // on/off flag, one button lit while on; narrow slots only
+        Latch,  // on/off flag, one button lit while on
         Cycle,
         Button,
         Pair, // two Toggle or Latch cells, one button each; right may be nullptr
@@ -59,6 +59,8 @@ namespace ModeCells
         const char *when; // "name=value": shown only while that param has that value
         const Cell *left = nullptr; // Pair
         const Cell *right = nullptr;
+        // An X length, a diameter in diameter mode: "" always, else "name=value" as when.
+        const char *diameter = nullptr;
     };
 
     const char *label(Mode::Id id);

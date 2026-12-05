@@ -32,7 +32,7 @@ namespace
 {
     PanelPage g_panelPage;
 
-    static_assert(Mode::COUNT <= MENU_SLOTS, "mode menu too small");
+    static_assert(Mode::COUNT + 1 <= MENU_SLOTS, "mode menu too small");
 
     CellType valueType(Kind kind)
     {
@@ -55,6 +55,7 @@ namespace
         pushText(key, "%s", text);
         snprintf(key, sizeof(key), "c%u", (unsigned)slot);
         pushColor(key, "bco", color);
+        pushColor(key, "bco2", COLOR_BUTTON_PRESSED);
         pushColor(key, "borderc", color);
         snprintf(key, sizeof(key), "cCmd%u.txt", (unsigned)slot);
         pushText(key, "%s", command);
@@ -85,8 +86,14 @@ namespace
         return pushLatchCell(slot, text, index != 0 ? COLOR_SELECTED : COLOR_BUTTON, command);
     }
 
-    bool pushValue(size_t slot, Mode::Id id, const Cell &c, const char *raw)
+    bool pushValue(size_t slot, Mode::Id id, const Cell &c, const char *raw, const char *params)
     {
+        bool diameter = diameterMode() && cellOnX(c, params);
+        char doubled[24];
+        if (diameter) {
+            snprintf(doubled, sizeof(doubled), "%ld", 2 * strtol(raw, nullptr, 10));
+            raw = doubled;
+        }
         char text[32];
         bool set = formatCellValue(c, raw, inchUnits(), text, sizeof(text));
         bool probe = id == Mode::Id::Probe;
@@ -97,10 +104,11 @@ namespace
         snprintf(key, sizeof(key), "c%u", (unsigned)slot);
         pushColor(key, "pco", set || !required ? COLOR_TEXT : COLOR_NOT_SET);
         pushColor(key, "bco", COLOR_BUTTON);
+        pushColor(key, "bco2", COLOR_BUTTON_PRESSED);
         pushColor(key, "borderc", COLOR_BUTTON);
         snprintf(key, sizeof(key), "cCmd%u.txt", (unsigned)slot);
         pushText(key, "%s %s ", probe ? "settings set" : Mode::name(id), c.param);
-        return pushCellType(slot, valueType(c.kind));
+        return pushCellType(slot, diameter ? CellType::Diameter : valueType(c.kind));
     }
 
     // nullptr labels: arrows along the mode's axis.
@@ -213,7 +221,7 @@ namespace
         if (c.kind == Kind::Toggle) {
             return pushToggle(slot, mode, c, raw, params);
         }
-        return pushValue(slot, id, c, raw);
+        return pushValue(slot, id, c, raw, params);
     }
 }
 
@@ -260,6 +268,7 @@ namespace Display::Detail
         return changed;
     }
 
+    // The available modes, then Pins.
     void pushMenu(Mode::Id current)
     {
         char key[KEY_MAX];
@@ -268,23 +277,26 @@ namespace Display::Detail
             while (next < Mode::COUNT && Mode::unavailable((Mode::Id)next)) {
                 next++;
             }
-            bool used = next < Mode::COUNT;
+            bool isMode = next < Mode::COUNT;
+            bool isPins = next == Mode::COUNT;
             Mode::Id id = (Mode::Id)next;
+            const char *label = isMode ? ModeCells::label(id) : isPins ? "Pins"
+                                                                       : "";
+            const char *command = isMode ? Mode::name(id) : isPins ? "pins"
+                                                                   : "";
             snprintf(key, sizeof(key), "menu%u.txt", (unsigned)i);
-            pushText(key, "%s", used ? ModeCells::label(id) : "");
+            pushText(key, "%s", label);
             snprintf(key, sizeof(key), "menuCmd%u.txt", (unsigned)i);
-            pushText(key, "%s", used ? Mode::name(id) : "");
+            pushText(key, "%s", command);
             snprintf(key, sizeof(key), "menu%u", (unsigned)i);
-            bool selected = used && id == current;
-            bool probe = used && id == Mode::Id::Probe;
             int color = COLOR_BUTTON;
-            if (selected) {
+            if (isMode && id == current) {
                 color = COLOR_SELECTED;
-            } else if (probe) {
+            } else if (isPins || (isMode && id == Mode::Id::Probe)) {
                 color = COLOR_SETTINGS;
             }
             pushColor(key, "bco", color);
-            next += used;
+            next += next <= Mode::COUNT;
         }
     }
 }

@@ -134,7 +134,7 @@ User side: [pins.md](pins.md).
   refuses to enable an axis in `EStop`.
 - In `EStop`, `Command::apply()` refuses `start`, `jog`, MDI lines and
   `o<...>` calls. Everything else runs: status, settings, pins, Wi-Fi,
-  units, mode select and parameters, threads, G-code files, OTA.
+  mode select and parameters, threads, G-code files, OTA.
 - `Stepper::moveTo()` -- the one choke point every mover (`Jog`, modes, the
   G-code step runner) already goes through -- refuses any new target while
   `Flashing`/`EStop`, pinning it to the current position instead. This is

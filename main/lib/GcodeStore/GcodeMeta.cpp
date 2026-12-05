@@ -177,7 +177,7 @@ namespace GcodeMeta
         return allowEmpty || (out.dialectLen > 0 && out.nameLen > 0);
     }
 
-    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, bool blockDelete, int32_t unitScaleDu)
+    ValidateResult validateProgram(const char *text, size_t len, Gcode::Dialect &dialect, Gcode::Ast &ast, bool blockDelete, int32_t unitScaleDu, bool diameter)
     {
         ValidateResult r = {false, nullptr, 0, 0, false};
         if (len == 0) {
@@ -207,7 +207,7 @@ namespace GcodeMeta
         static Gcode::Params params;
         static Gcode::Program program;
         params.clear();
-        program.begin({&dialect, &params, nullptr, nullptr, true, nullptr, nullptr, unitScaleDu, true}, ast, 0, 0);
+        program.begin({&dialect, &params, nullptr, nullptr, true, nullptr, nullptr, unitScaleDu, true, diameter}, ast, 0, 0);
         CountingSink sink;
         bool known = true;
         for (uint32_t lines = 0;; lines++) {

@@ -58,12 +58,14 @@ Multi-pass modes show the pass number, and can skip a pass.
 - Programs are stored on the device and started from the display, which
   shows the preview, the tool position and step progress.
 - Linear moves, spindle-synchronized threading (G33; LatheCode G32),
-  G10 L20 position setting, work coordinate systems G54–G59 (with home
-  switches), G53, and M0/M1 pauses.
+  G10 L20 position setting, work coordinate systems G54–G59 with saved
+  offsets, G53, G7/G8 diameter and radius mode, and M0/M1 pauses.
+- Diameter mode setting: X readout and the X values of the modes as
+  diameters, as LinuxCNC G7.
 - MDI: G-code lines on the web client or the serial console, with modes
   kept between lines. G38 probe moves. Multiline paste, with a status per
   line.
-- LinuxCNC NGC: parameters (saved with home switches), expressions, subs
+- LinuxCNC NGC: saved parameters, expressions, subs
   with return values, conditions and loops, G38 results, settings as
   parameters, `PRINT` and `LOG` to the log. Run at execution time.
 - Mist output: `M7`/`M9` and a switch. Other spindle and coolant codes log
@@ -82,7 +84,6 @@ Multi-pass modes show the pass number, and can skip a pass.
 - Speeds, back-off, pull-off and home position are settings per axis.
 - Optional "require homing": no moves until the axes are homed.
 - A homed axis has travel limits from its home position.
-- With home switches, work systems G54–G59 and saved offsets.
 - See [homing.md](homing.md).
 
 ## Manual control

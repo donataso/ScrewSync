@@ -125,6 +125,7 @@ namespace
             return GROUP_CONTROL;
         case G97:
             return GROUP_SPINDLE_MODE;
+        case G7:
         case G8:
             return GROUP_DIAMETER_MODE;
         default:
@@ -222,7 +223,7 @@ namespace Gcode
 
     const char *Interpreter::setStoredOffset(size_t system, uint8_t axis, double value)
     {
-        const char *refusal = Wcs::refusal(system, wcs_.sensors);
+        const char *refusal = Wcs::refusal(system);
         int32_t du;
         if (refusal) {
             return refusal;
@@ -234,11 +235,12 @@ namespace Gcode
         return nullptr;
     }
 
-    void Interpreter::begin(int32_t startZDu, int32_t startXDu, Motion motion, int32_t unitScaleDu)
+    void Interpreter::begin(int32_t startZDu, int32_t startXDu, Motion motion, int32_t unitScaleDu, bool diameter)
     {
         motion_ = motion;
         absolute_ = true;
         unitScaleDu_ = unitScaleDu;
+        diameter_ = diameter;
         feedDuPerMin_ = 0;
         feedSet_ = false;
         plane_ = 170;
@@ -327,9 +329,6 @@ namespace Gcode
                 if (!exactTenths(w.value, code)) {
                     return "unsupported command";
                 }
-                if (code == G7) {
-                    return "G7 not supported, X is radius";
-                }
                 int group = gGroup(code);
                 if (group == NONE) {
                     return "unsupported command";
@@ -391,7 +390,9 @@ namespace Gcode
 
         const bool hasF = arg.at('F'), hasK = arg.at('K'), hasL = arg.at('L'), hasP = arg.at('P');
         const bool hasZ = arg.at('Z'), hasX = arg.at('X');
-        const double fVal = arg.of('F'), kVal = arg.of('K'), zVal = arg.of('Z'), xVal = arg.of('X'), lVal = arg.of('L'), pVal = arg.of('P');
+        const bool diameter = g[GROUP_DIAMETER_MODE] == NONE ? diameter_ : g[GROUP_DIAMETER_MODE] == G7;
+        const double fVal = arg.of('F'), kVal = arg.of('K'), zVal = arg.of('Z'), lVal = arg.of('L'), pVal = arg.of('P');
+        const double xVal = diameter ? arg.of('X') / 2 : arg.of('X');
         const int motionG = g[GROUP_MOTION];
         const bool hasG10 = g[GROUP_NONMODAL] == G10;
         const bool hasG53 = g[GROUP_NONMODAL] == G53;
@@ -503,6 +504,7 @@ namespace Gcode
         if (g[GROUP_UNITS] != NONE) {
             unitScaleDu_ = g[GROUP_UNITS] == G20 ? DU_PER_INCH : DU_PER_MM;
         }
+        diameter_ = diameter;
         if (g[GROUP_DISTANCE] != NONE) {
             absolute_ = g[GROUP_DISTANCE] == G90;
         }
@@ -530,7 +532,7 @@ namespace Gcode
         int selectWcs = g[GROUP_WCS] == NONE ? -1 : (g[GROUP_WCS] - G54) / 10;
 
         if (selectWcs >= 0) {
-            const char *refusal = Wcs::refusal((size_t)selectWcs, wcs_.sensors);
+            const char *refusal = Wcs::refusal((size_t)selectWcs);
             if (refusal) {
                 return refusal;
             }
@@ -558,7 +560,7 @@ namespace Gcode
 
         if (hasG10) {
             size_t system = pVal == 0 ? wcs_.active : (size_t)pVal - 1;
-            const char *refusal = Wcs::refusal(system, wcs_.sensors);
+            const char *refusal = Wcs::refusal(system);
             if (refusal) {
                 return refusal;
             }
