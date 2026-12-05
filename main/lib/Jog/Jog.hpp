@@ -34,6 +34,11 @@ namespace Jog
 
     // Hold button let go: decelerates now instead of running out the hold.
     void release(Stepper::Axis axis);
+
+    // Handwheels at a tenth of their travel per turn. Not saved.
+    constexpr double FINE_SCALE = 0.1;
+    bool fine();
+    void setFine(bool on);
 }
 
 #endif

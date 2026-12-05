@@ -1,4 +1,5 @@
 import type { CmdOutcome } from "./types"
+import type { PendantJson, PendantTypeJson } from "./pendant"
 import type { PinFunctionsJson, PinsJson, PinsUpdateJson } from "./pins"
 import type { ThreadTableJson } from "./threads"
 import { wsSend, wsNotifyFlashing, wsNotifyFlashed } from "./ws"
@@ -132,6 +133,20 @@ export async function fetchPinFunctions(): Promise<PinFunctionsJson> {
 
 export async function savePins(update: PinsUpdateJson): Promise<{ ok: boolean; message: string }> {
   const res = await fetch("/pins", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(update) })
+  const message = (await res.text().catch(() => "")).trim()
+  return { ok: res.ok, message }
+}
+
+export async function fetchPendant(): Promise<PendantJson> {
+  const res = await fetch("/pendant")
+  if (!res.ok) {
+    throw new Error((await res.text().catch(() => "")).trim() || `HTTP ${res.status}`)
+  }
+  return res.json()
+}
+
+export async function savePendant(type: PendantTypeJson): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch("/pendant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(type) })
   const message = (await res.text().catch(() => "")).trim()
   return { ok: res.ok, message }
 }

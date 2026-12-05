@@ -40,6 +40,13 @@ target_sources(app PRIVATE
     src/test_switch_debounce.cpp
     src/test_jog_step.cpp
     src/test_jog_button.cpp
+    src/test_pendant_link.cpp
+    src/test_pendant_session.cpp
+    src/test_pendant_map.cpp
+    src/test_pendant_button.cpp
+    src/test_pendant_layers.cpp
+    src/test_rapid_dial.cpp
+    src/test_quad_decoder.cpp
     ${FIRMWARE_DIR}/lib/Stepper/StepperRamp.cpp
     ${FIRMWARE_DIR}/lib/Stepper/StepperLimits.cpp
     ${FIRMWARE_DIR}/lib/Homing/HomingSeq.cpp
@@ -78,6 +85,12 @@ target_sources(app PRIVATE
     ${FIRMWARE_DIR}/lib/Backup/JsonSpan.cpp
     ${FIRMWARE_DIR}/lib/Pins/PinMap.cpp
     ${FIRMWARE_DIR}/lib/Pins/PinMapJson.cpp
+    ${FIRMWARE_DIR}/lib/PendantLink/PendantLink.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/PendantSession.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/PendantMap.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/PendantMapJson.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/PendantLayers.cpp
+    ${FIRMWARE_DIR}/lib/Pendant/RapidDial.cpp
 )
 
 target_include_directories(app PRIVATE
@@ -101,6 +114,9 @@ target_include_directories(app PRIVATE
     ${FIRMWARE_DIR}/lib/Nextion
     ${FIRMWARE_DIR}/lib/Settings
     ${FIRMWARE_DIR}/lib/Backup
+    ${FIRMWARE_DIR}/lib/PendantLink
+    ${FIRMWARE_DIR}/lib/Pendant
+    ${FIRMWARE_DIR}/lib/QuadDecoder
     ${FIRMWARE_DIR}/src
     ${CMAKE_BINARY_DIR}/include
 )

@@ -33,6 +33,7 @@ namespace
     constexpr double SECONDS_PER_MIN = 60.0;
     constexpr int32_t MAX_SPEED_STEPS = 1000000;
     constexpr int32_t MAX_ACCEL_STEPS = 100000000;
+    constexpr const char *PPR_FIELDS[] = {"handwheelPprZ", "handwheelPprX"};
 
     const Axis &axisOf(const Field &field, const Settings::Conf &conf)
     {
@@ -102,6 +103,7 @@ namespace Settings
         {"xMotorEnabled", FieldType::Bool, offsetof(Conf, xMotorEnabled), 0, 0},
         {"homingEnabled", FieldType::Bool, offsetof(Conf, homingEnabled), 0, 0},
         {"probeEnabled", FieldType::Bool, offsetof(Conf, probeEnabled), 0, 0},
+        {"pendantEnabled", FieldType::Bool, offsetof(Conf, pendantEnabled), 0, 0},
         {"ngcLogging", FieldType::Bool, offsetof(Conf, ngcLogging), 0, 0},
         {"blockDelete", FieldType::Bool, offsetof(Conf, blockDelete), 0, 0},
         {"screwPitchDuZ", FieldType::I32, offsetof(Conf, z.screwPitchDu), 1, 10000000},
@@ -165,6 +167,7 @@ namespace Settings
         JSON_OBJ_DESCR_PRIM(Settings::Conf, xMotorEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, homingEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, probeEnabled, JSON_TOK_TRUE),
+        JSON_OBJ_DESCR_PRIM(Settings::Conf, pendantEnabled, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, ngcLogging, JSON_TOK_TRUE),
         JSON_OBJ_DESCR_PRIM(Settings::Conf, blockDelete, JSON_TOK_TRUE),
 
@@ -364,22 +367,42 @@ namespace Settings
         return true;
     }
 
-    void formatAll(const Conf &conf, char *out, size_t outMax)
+    void writeAll(const Conf &conf, Write write, void *ctx)
     {
-        int n = snprintf(out, outMax, "{");
+        write("{", ctx);
         char val[32];
+        char item[96];
         bool first = true;
         for (const Field &f : FIELDS) {
-            if (n < 0 || (size_t)n >= outMax) {
-                break;
-            }
             formatField(f, conf, val, sizeof(val));
-            n += snprintf(out + n, outMax - (size_t)n, "%s\"%s\":%s", first ? "" : ",", f.name, val);
+            snprintf(item, sizeof(item), "%s\"%s\":%s", first ? "" : ",", f.name, val);
+            write(item, ctx);
             first = false;
         }
-        if (n >= 0 && (size_t)n < outMax) {
-            snprintf(out + n, outMax - (size_t)n, "}");
+        write("}", ctx);
+    }
+
+    void formatAll(const Conf &conf, char *out, size_t outMax)
+    {
+        struct Buf
+        {
+            char *out;
+            size_t max;
+            size_t len;
+        } buf = {out, outMax, 0};
+        if (outMax > 0) {
+            out[0] = '\0';
         }
+        writeAll(
+            conf,
+            [](const char *text, void *ctx) {
+                auto *b = static_cast<Buf *>(ctx);
+                if (b->len + 1 < b->max) {
+                    int n = snprintf(b->out + b->len, b->max - b->len, "%s", text);
+                    b->len = MIN(b->len + (size_t)n, b->max - 1);
+                }
+            },
+            &buf);
     }
 
     bool validate(const Conf &conf, char *out, size_t outMax)
@@ -463,5 +486,19 @@ namespace Settings
             return true;
         }
         return false;
+    }
+
+    void migrate(Conf &conf, int64_t mask, int32_t fromVersion)
+    {
+        if (fromVersion < 1) {
+            // Handwheel PPR was counts per turn, twice the pulses.
+            for (const char *name : PPR_FIELDS) {
+                const Field *f = findField(name);
+                if (mask & (int64_t)BIT64(f - FIELDS)) {
+                    auto *ppr = (float *)fieldPtr(*f, conf);
+                    *ppr = MAX(*ppr / 2, (float)f->min);
+                }
+            }
+        }
     }
 }

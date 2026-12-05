@@ -45,7 +45,8 @@ replies; see `docs/screen.md`.
   [gcode.md](gcode.md#comments-and-log)) and `blockDelete` (see
   [gcode.md](gcode.md#lines)). They are in the backup and readable as
   `#<_ngc_logging>` and `#<_block_delete>`.
-- Feature switches (bool): `xMotorEnabled`, `homingEnabled`, `probeEnabled`.
+- Feature switches (bool): `xMotorEnabled`, `homingEnabled`, `probeEnabled`,
+  `pendantEnabled` (see [pendant.md](pendant.md)).
   A capability is its switch on and its function wired. A change applies
   after a reboot. Saving settings removes the functions of a feature that
   is off from the saved pin map.
@@ -70,10 +71,13 @@ replies; see `docs/screen.md`.
   running while machine state is `flashing`.
 - While machine state is `estop`, `start`, `home`, `jog`, `spindle angle`, MDI
   lines and `o<...>` calls get `err busy: estop`. All other commands run.
-- `jog step [<deci-microns>|next]`: shows or sets the jog step. `next`
-  selects the next preset, then the custom step, then the first preset.
-- `jog z|x speed <du/min|0>`: sets the top speed of jogs on that axis. 0
-  clears it, and the rapid speed setting applies again.
+- `jog step [[custom] <deci-microns>|next]`: shows or sets the jog step.
+  `custom` sets the custom step and selects it, also on a preset value.
+  `next` selects the next preset, then the custom step, then the first
+  preset.
+- `jog speed <du/min|0>`: sets one top speed of jogs for both axes, capped
+  at each axis's rapid speed. 0 clears it. Handwheels do not use it.
+- `jog fine [on|off|toggle]`: handwheel travel x0.1. Not saved.
 - `estop` / `estop on` / `estop off`: `estop` alone replies
   `ok state=<name>`. `estop on` trips the EStop. `estop off` clears it. It
   does not enable the motors. While `flashing`, `estop on` gets
@@ -139,10 +143,15 @@ The language, its parameters and its comments are in [gcode.md](gcode.md).
   state, phase, pass and the last job error. `start [zero]` (`zero`: the routine
   `o<zero>` first, then the mode starts where it ends), `stop`, `skip` (next
   depth pass of a multi-pass mode).
-- `override [status] | + | - | reset`: feed override of the running job
+- `prepare`: opens the run view of the selected mode on the display, as
+  Prepare. Refused without a display or while running.
+- `back`: closes a shown message, else the run view, as a tap and Back on
+  the display. Refused without a display or with nothing to close.
+- `override [status] | + | - | reset [all]`: feed override of the running job
   or MDI move, percent of the set feed, clamped to `Mode::OVERRIDE_*_PCT`.
   Refused when nothing runs or in thread; back to 100 on each `start` and
-  when MDI starts from an empty queue.
+  when MDI starts from an empty queue. `reset all` also clears the jog
+  speed, and is not refused.
 - Parameters, one verb per mode: `<mode> [status]` lists `name=value ...`;
   `<mode> <param> <value>` sets one. Lengths/pitches in deci-microns,
   speeds in deci-microns per minute, tapers as half-angle degrees (+ =
@@ -201,15 +210,20 @@ The language, its parameters and its comments are in [gcode.md](gcode.md).
   and its function wired. `has_x_motor`: the X motor switch is on and an X
   motor is assigned. `has_endstops`: the homing switch is on and a home
   input is assigned. `has_probe`: the probe switch is on and a probe input
-  is assigned.
+  is assigned. Also `has_pendant` (see [pendant.md](pendant.md#protocol)).
 
 ## Backup (HTTP)
 
 - `GET /backup`: one JSON file, `{"settings":{...}, "run":{units,
   jogStepDu, mode, "modes":[{mode, params}]},
-  "threads":{...}, "pins":{...}}`. `settings` is the `settings` push's
+  "threads":{...}, "pins":{...}, "pendant":{...}, "configVersion":n}`.
+  `settings` is the `settings` push's
   fields, `threads` the `/threads` shape, `params` the `<mode> status`
-  line, `pins` the `GET /pins` shape.
+  line, `pins` the `GET /pins` shape, `pendant` the pendant maps (see
+  [pendant.md](pendant.md#protocol)).
+- `configVersion`: the settings format of the file. A file without it is
+  version 0. On restore, older settings are converted to the current
+  format, as the saved settings are at boot.
 - A `settings` section without a feature switch gets the default of a
   missing switch (see "Requests").
 - `POST /backup`: refused unless idle. Every section present is validated

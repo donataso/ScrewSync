@@ -236,6 +236,21 @@ ZTEST(pin_map, test_remove_features)
     zassert_is_null(check(), "%s", g_err);
 }
 
+ZTEST(pin_map, test_pendant_feature)
+{
+    zassert_equal(featuresOf(Fn::PendantTx), featureBit(Feature::Pendant));
+    zassert_equal(featuresOf(Fn::PendantRx), featureBit(Feature::Pendant));
+    zassert_false(wired(g_map, Feature::Pendant));
+    place(Fn::PendantTx, {6});
+    zassert_false(wired(g_map, Feature::Pendant));
+    place(Fn::PendantRx, {5});
+    zassert_true(wired(g_map, Feature::Pendant));
+    zassert_is_null(check(), "%s", g_err);
+    zassert_true(removeFeatures(g_map, featureBit(Feature::Pendant)));
+    zassert_equal(countOf(g_map, Fn::PendantTx) + countOf(g_map, Fn::PendantRx), 0);
+    zassert_true(wired(g_map, Feature::Probe));
+}
+
 ZTEST(pin_map, test_exclusive_and_multiple)
 {
     place(Fn::ZMotor, {38, 6, 5});
@@ -458,4 +473,25 @@ ZTEST(pin_map, test_mist_switch_and_output)
     zassert_is_null(check(), "%s", g_err);
     zassert_true(findFn("mistOut") == (int)Fn::MistOut);
     zassert_true(findFn("mist") == (int)Fn::Mist);
+}
+
+ZTEST(pin_map, test_functions_match_enum)
+{
+    for (size_t i = 0; i < FN_COUNT; i++) {
+        zassert_equal(findFn(FUNCTIONS[i].id), (int)i, "%s", FUNCTIONS[i].id);
+    }
+    zassert_str_equal(def(Fn::PrepareStart).id, "prepareStart");
+    zassert_str_equal(def(Fn::OverridesReset).id, "overridesReset");
+    zassert_str_equal(def(Fn::HandwheelFine).id, "handwheelFine");
+}
+
+ZTEST(pin_map, test_new_switch_actions)
+{
+    zassert_is_null(def(Fn::PrepareStart).action);
+    zassert_str_equal(def(Fn::OverridesReset).action, "override reset all");
+    zassert_str_equal(def(Fn::HandwheelFine).action, "jog fine toggle");
+    for (Fn fn : {Fn::PrepareStart, Fn::OverridesReset, Fn::HandwheelFine}) {
+        zassert_equal(def(fn).dir, Dir::In);
+        zassert_false(def(fn).exclusive);
+    }
 }

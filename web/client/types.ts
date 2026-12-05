@@ -71,8 +71,17 @@ export interface InputsPush {
   pins: Record<string, 0 | 1>
 }
 
+export interface PendantLivePush {
+  connected: boolean
+  /** Layer 2 is held. */
+  layer: boolean
+  encoders: number[]
+  held: boolean[]
+}
+
 export interface Capabilities {
   has_x_motor: boolean
   has_endstops: boolean
   has_probe: boolean
+  has_pendant: boolean
 }

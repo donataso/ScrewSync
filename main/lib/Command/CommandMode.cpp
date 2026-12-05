@@ -18,8 +18,10 @@
 #include "Command.hpp"
 #include "CommandInternal.hpp"
 #include "Console.hpp"
+#include "Display.hpp"
 #include "Encoder.hpp"
 #include "Mode.hpp"
+#include "Stepper.hpp"
 #include "ThreadStore.hpp"
 #include <zephyr/logging/log.h>
 
@@ -116,6 +118,16 @@ namespace Command::Detail
         reply(out, outMax, refusal, "ok %s started", Mode::name(Mode::current()));
     }
 
+    void prepare(const char *, char *out, size_t outMax)
+    {
+        reply(out, outMax, Display::prepare(), "ok %s prepared", Mode::name(Mode::current()));
+    }
+
+    void back(const char *, char *out, size_t outMax)
+    {
+        reply(out, outMax, Display::back(), "ok %s", "back");
+    }
+
     void stop(const char *, char *out, size_t outMax)
     {
         Mode::stop();
@@ -138,8 +150,12 @@ namespace Command::Detail
             refusal = Mode::setFeedOverride(pct - Mode::OVERRIDE_STEP_PCT);
         } else if (!strcmp(a, "reset")) {
             refusal = Mode::setFeedOverride(100);
+        } else if (!strcmp(a, "reset all")) {
+            // Feed only where a job takes it: no refusal while idle.
+            Stepper::setSpeedOverride(0);
+            Mode::setFeedOverride(100);
         } else if (*a && strcmp(a, "status") != 0) {
-            snprintf(out, outMax, "err override [status] | + | - | reset");
+            snprintf(out, outMax, "err override [status] | + | - | reset [all]");
             return;
         }
         if (refusal) {

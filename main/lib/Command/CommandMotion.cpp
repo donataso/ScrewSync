@@ -17,9 +17,7 @@
  */
 #include "CommandInternal.hpp"
 #include "Jog.hpp"
-#include "Motion.hpp"
 #include "RunSettings.hpp"
-#include <zephyr/sys/util.h>
 
 namespace
 {
@@ -28,16 +26,33 @@ namespace
     void jogStep(const char *v, char *out, size_t outMax)
     {
         long du;
-        if (!strcmp(v, "next")) {
+        bool custom = !strncmp(v, "custom ", 7);
+        if (custom) {
+            v = skipSpaces(v + 7);
+        }
+        if (!strcmp(v, "next") && !custom) {
             RunSettings::nextJogStep();
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
-        } else if (!*v) {
+        } else if (!*v && !custom) {
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
-        } else if (!Command::Detail::parseLong(v, du) || !RunSettings::setJogStepDu((int32_t)du)) {
-            snprintf(out, outMax, "err jog step <deci-microns> out of range");
+        } else if (!Command::Detail::parseLong(v, du) || !RunSettings::setJogStepDu((int32_t)du, true, custom)) {
+            snprintf(out, outMax, "err jog step [custom] <deci-microns> out of range");
         } else {
             snprintf(out, outMax, "ok step=%ld", du);
         }
+    }
+
+    void jogFine(const char *v, char *out, size_t outMax)
+    {
+        if (!strcmp(v, "on") || !strcmp(v, "off")) {
+            Jog::setFine(!strcmp(v, "on"));
+        } else if (!strcmp(v, "toggle")) {
+            Jog::setFine(!Jog::fine());
+        } else if (*v) {
+            snprintf(out, outMax, "err jog fine [on|off|toggle]");
+            return;
+        }
+        snprintf(out, outMax, "ok fine=%s", Jog::fine() ? "on" : "off");
     }
 
     void jogPress(Stepper::Axis axis, const char *axisTok, const char *rest, char *out, size_t outMax)
@@ -61,6 +76,17 @@ namespace
             snprintf(out, outMax, "ok %s %c%s", axisTok, rest[0], isHold ? " hold" : "");
         }
     }
+
+    void jogSpeed(const char *v, char *out, size_t outMax)
+    {
+        long du;
+        if (!Command::Detail::parseLong(v, du) || du < 0 || du > INT32_MAX) {
+            snprintf(out, outMax, "err jog speed <du/min|0>");
+            return;
+        }
+        Stepper::setSpeedOverride((int32_t)du);
+        snprintf(out, outMax, "ok speed=%ld", du);
+    }
 }
 
 namespace Command::Detail
@@ -72,30 +98,27 @@ namespace Command::Detail
             jogStep(skipSpaces(a + 4), out, outMax);
             return;
         }
+        if (!strncmp(a, "speed ", 6)) {
+            jogSpeed(skipSpaces(a + 6), out, outMax);
+            return;
+        }
+        if (!strncmp(a, "fine", 4) && (a[4] == '\0' || a[4] == ' ')) {
+            jogFine(skipSpaces(a + 4), out, outMax);
+            return;
+        }
         char axisTok[4];
         Stepper::Axis axis;
         const char *rest;
         if (!takeAxis(a, "jog",
-                      "jog step [<deci-microns>|next] | z|x +|- [hold|release] | "
-                      "speed <du/min|0> | status",
+                      "jog step [[custom] <deci-microns>|next] | speed <du/min|0> | fine [on|off|toggle] | z|x +|- [hold|release] | status",
                       axisTok, axis, rest, out, outMax)) {
             return;
         }
 
-        char *end;
         if (!*rest || !strcmp(rest, "status")) {
             snprintf(out, outMax, "ok axis=%s", axisTok);
         } else if (rest[0] == '+' || rest[0] == '-') {
             jogPress(axis, axisTok, rest, out, outMax);
-        } else if (!strncmp(rest, "speed ", 6)) {
-            long v = strtol(rest + 6, &end, 10);
-            if (end == rest + 6 || *end || v < 0) {
-                snprintf(out, outMax, "err jog %s speed <du/min|0>", axisTok);
-            } else {
-                int64_t steps = v == 0 ? 0 : MAX(Motion::duToSteps(axis, (double)v / 60.0), 1);
-                Stepper::setSpeedOverride(axis, (int32_t)MIN(steps, INT32_MAX));
-                snprintf(out, outMax, "ok %s speed=%ld", axisTok, v);
-            }
         } else {
             snprintf(out, outMax, "err jog '%s'", rest);
         }

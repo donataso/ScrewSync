@@ -19,5 +19,6 @@ All are optional.
 | Tailstock sensor                                                                    | shares the X home input                          | [homing.md](homing.md)   |
 | [817 optocoupler module](https://www.aliexpress.com/item/1005006377989607.html)     | easier sensor wiring, input for the tailstock    | [homing.md](homing.md)   |
 | Probe: contact plate or switch                                                      | touch off Z or X                                 | [probe.md](probe.md)     |
+| Pendant: ESP32-C3 Super Mini, handwheels, encoder, buttons                          | hand control away from the display               | [pendant.md](pendant.md) |
 
 Inputs and outputs go on any free connector pin. See [pins.md](pins.md).

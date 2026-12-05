@@ -33,6 +33,7 @@ namespace Display::Detail
 
     void pushSelected(const char *component, bool selected);
     void showToast(const char *msg);
+    void setToastShown();
 
     bool inchUnits();
     const char *unitSuffix();
@@ -57,6 +58,9 @@ namespace Display::Detail
     bool pushPanel(Mode::Id id, const char *params);
 
     void armRunView(bool armed);
+    // Closes an open or requested run view on the next push. False if none.
+    bool requestRunViewClose();
+    bool runViewOpen();
 
     void setPanelPage(size_t page);
     size_t panelPage();

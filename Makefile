@@ -15,7 +15,7 @@ TIDY_DB := $(CURDIR)/.build/tidy-db
 # Clang's own warnings are dropped, its errors are not. Needs a clang-tidy with the Xtensa target.
 TIDY_FILTER = awk '/^([^[:space:]].*: )?(error|warning): .*\[.*\]$$/ { keep = ($$0 !~ /clang-diagnostic/ || $$0 ~ /clang-diagnostic-error/); if (keep) found = 1 } keep { print } END { exit found }'
 tidy_run = python3 -c "import json,sys; print('\n'.join(sorted({e['file'] for e in json.load(open(sys.argv[1])) if e['file'].endswith('.cpp')})))" $(1)/compile_commands.json \
-	| xargs -P$(shell nproc) -I{} clang-tidy -p $(1) --quiet {} 2>/dev/null | $(TIDY_FILTER)
+	| xargs -P$(shell nproc) -I{} clang-tidy -p $(1) $(2) --quiet {} 2>/dev/null | $(TIDY_FILTER)
 
 include web.mk
 include $(wildcard boards/*/board.mk)
@@ -23,11 +23,12 @@ include displays/nextion.mk
 include $(wildcard displays/*/display.mk)
 include targets/template.mk
 include $(wildcard targets/*/target.mk)
+include pendant/Makefile
 
 test:
 	$(ZEPHYR_ENV) west build -b native_sim -d $(TEST_ZEPHYR_BUILD) $(TEST_ZEPHYR_APP) -t run
 
-CPP_SOURCES = $(shell find $(ZEPHYR_APP) $(CURDIR)/displays -name '*.cpp' -o -name '*.hpp')
+CPP_SOURCES += $(shell find $(ZEPHYR_APP) $(CURDIR)/displays -name '*.cpp' -o -name '*.hpp')
 MAX_LINE_LENGTH := 240
 
 format:
@@ -63,7 +64,7 @@ notice-check:
 	python3 scripts/notice.py check
 
 clean:
-	rm -rf $(addprefix $(CURDIR)/.build/,$(TARGETS)) $(TEST_ZEPHYR_BUILD)
+	rm -rf $(addprefix $(CURDIR)/.build/,$(TARGETS)) $(TEST_ZEPHYR_BUILD) $(CLEAN_DIRS)
 
 console:
 	python ./tools/console.py

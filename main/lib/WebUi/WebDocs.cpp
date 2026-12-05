@@ -23,6 +23,7 @@
 #include "Display.hpp"
 #include "LogRing.hpp"
 #include "Machine.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 #include "PinMapJson.hpp"
 #include "ThreadStore.hpp"
@@ -173,6 +174,7 @@ namespace
     const JsonDocument LOG_DOC = {LogRing::toJson, nullptr};
     const JsonDocument PINS_DOC = {Pins::toJson, Pins::fromJson};
     const JsonDocument PIN_FUNCTIONS_DOC = {PinMapJson::encodeFunctions, nullptr};
+    const JsonDocument PENDANT_DOC = {Pendant::toJson, Pendant::fromJson};
 }
 
 namespace WebRoutes
@@ -201,6 +203,13 @@ namespace WebRoutes
         .common = {.bitmask_of_supported_http_methods = BIT(HTTP_GET), .type = HTTP_RESOURCE_TYPE_DYNAMIC},
         .cb = handleJsonDoc,
         .user_data = (void *)&PIN_FUNCTIONS_DOC,
+    };
+
+    struct http_resource_detail_dynamic g_pendant = {
+        .common = {.bitmask_of_supported_http_methods = BIT(HTTP_GET) | BIT(HTTP_POST),
+                   .type = HTTP_RESOURCE_TYPE_DYNAMIC},
+        .cb = handleJsonDoc,
+        .user_data = (void *)&PENDANT_DOC,
     };
 
     struct http_resource_detail_dynamic g_capabilities = {

@@ -536,6 +536,7 @@ export const FEATURES = [
   { id: "xMotor", key: "xMotorEnabled", label: "X motor", help: "The X axis motor and the modes that need it." },
   { id: "homing", key: "homingEnabled", label: "Homing", help: "The home inputs and homing." },
   { id: "probe", key: "probeEnabled", label: "Probe", help: "The probe input and the probe." },
+  { id: "pendant", key: "pendantEnabled", label: "Pendant", help: "The pendant link." },
 ]
 
 export function disabledFeatures(raw: Record<string, string>): string[] {

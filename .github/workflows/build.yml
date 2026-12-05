@@ -68,14 +68,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.ZEPHYR_SDK_INSTALL_DIR }}
-          key: zephyr-sdk-${{ runner.os }}-${{ env.SDK_VERSION }}-xtensa-esp32s3
+          key: zephyr-sdk-${{ runner.os }}-${{ env.SDK_VERSION }}-xtensa-esp32s3-riscv64
 
       - name: Install Zephyr SDK
         if: steps.sdk.outputs.cache-hit != 'true'
         run: |
           . ~/zephyrproject/.venv/bin/activate
           cd ~/zephyrproject
-          west sdk install --version $SDK_VERSION --install-dir $ZEPHYR_SDK_INSTALL_DIR -t xtensa-espressif_esp32s3_zephyr-elf
+          west sdk install --version $SDK_VERSION --install-dir $ZEPHYR_SDK_INSTALL_DIR -t xtensa-espressif_esp32s3_zephyr-elf riscv64-zephyr-elf
 
       # Keeps the Nextion firmware that nxwright downloads.
       - name: Cache nxwright
@@ -92,10 +92,15 @@ jobs:
         run: |
           printf '%s\n' "$MCUBOOT_SIGNING_KEY" > "$RUNNER_TEMP/signing_key.pem"
           make nanoels-h5-nextion-5in-firmware SIGNING_KEY="$RUNNER_TEMP/signing_key.pem"
+          make pendant-build SIGNING_KEY="$RUNNER_TEMP/signing_key.pem"
           rm "$RUNNER_TEMP/signing_key.pem"
 
       # tidy reads the compile databases of the firmware and test builds.
       - run: make test tidy
+
+      # Same version as the local clang-format; other versions format differently.
+      - run: pipx install clang-format==21.1.8
+      - run: make pendant-lint
 
       # archive: false uploads one file per artifact, named after the file.
       - uses: actions/upload-artifact@v7

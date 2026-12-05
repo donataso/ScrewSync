@@ -45,6 +45,7 @@ namespace PinMap
         {"zHome", "Z home", "Homing", 1, {"SIG"}, Dir::In, false, true, false, false, false, true, nullptr, 0, 0},
         {"xHome", "X home", "Homing", 1, {"SIG"}, Dir::In, false, true, false, false, false, true, nullptr, 0, 0},
         SWITCH("startHere", "Start here", "start"),
+        SWITCH("prepareStart", "Prepare / start here", nullptr),
         SWITCH("stop", "Stop", "stop"),
         SWITCH("mist", "Mist", nullptr),
         SWITCH_IN("Homing", "home", "Home", "home"),
@@ -63,6 +64,7 @@ namespace PinMap
         FEED_SWITCH("feedReset", "Feed override reset", "override reset"),
         FEED_SWITCH("feedUp", "Feed +", "override +"),
         FEED_SWITCH("feedDown", "Feed -", "override -"),
+        FEED_SWITCH("overridesReset", "Reset overrides", "override reset all"),
         {"feedEncoder", "Feed override encoder", "Feed", 2, {"A", "B"}, Dir::In, false, true, true, true, true, false, nullptr, DIAL_ENCODER_FILTER_NS, 0},
         JOG_SWITCH("jogZPlus", "Jog Z+", nullptr),
         JOG_SWITCH("jogZMinus", "Jog Z-", nullptr),
@@ -70,6 +72,7 @@ namespace PinMap
         JOG_SWITCH("jogXMinus", "Jog X-", nullptr),
         JOG_SWITCH("jogStepNext", "Jog step cycle", "jog step next"),
         {"jogStepEncoder", "Jog step encoder", "Jog", 2, {"A", "B"}, Dir::In, false, true, true, true, true, false, nullptr, DIAL_ENCODER_FILTER_NS, 0},
+        JOG_SWITCH("handwheelFine", "Handwheel x0.1", "jog fine toggle"),
         MODE_SWITCH("modeGear", "Mode gear", "mode gear"),
         MODE_SWITCH("modeAsync", "Mode async", "mode async"),
         MODE_SWITCH("modeTurn", "Mode turn", "mode turn"),
@@ -82,6 +85,8 @@ namespace PinMap
         {"runningOut", "Running", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
         {"estopOut", "Estop", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
         {"mistOut", "Mist", "Outputs", 1, {"SIG"}, Dir::Out, false, false, false, false, false, false, nullptr, 0, 0},
+        {"pendantTx", "Pendant TX", "Pendant", 1, {"SIG"}, Dir::Out, false, true, false, false, false, false, nullptr, 0, 0},
+        {"pendantRx", "Pendant RX", "Pendant", 1, {"SIG"}, Dir::In, false, true, false, false, false, false, nullptr, 0, 0},
     };
 #undef FEED_SWITCH
 #undef ZERO_SWITCH
@@ -147,6 +152,7 @@ namespace PinMap
         constexpr uint8_t X = featureBit(Feature::XMotor);
         constexpr uint8_t HOME = featureBit(Feature::Homing);
         constexpr uint8_t PROBE = featureBit(Feature::Probe);
+        constexpr uint8_t PENDANT = featureBit(Feature::Pendant);
         switch (fn) {
         case Fn::XMotor:
         case Fn::XHandwheel:
@@ -168,6 +174,9 @@ namespace PinMap
         case Fn::Probe:
         case Fn::ModeProbe:
             return PROBE;
+        case Fn::PendantTx:
+        case Fn::PendantRx:
+            return PENDANT;
         default:
             return 0;
         }
@@ -175,13 +184,13 @@ namespace PinMap
 
     const char *featureId(Feature feature)
     {
-        static const char *const IDS[FEATURE_COUNT] = {"xMotor", "homing", "probe"};
+        static const char *const IDS[FEATURE_COUNT] = {"xMotor", "homing", "probe", "pendant"};
         return IDS[(size_t)feature];
     }
 
     const char *featureLabel(Feature feature)
     {
-        static const char *const LABELS[FEATURE_COUNT] = {"X motor", "homing", "probe"};
+        static const char *const LABELS[FEATURE_COUNT] = {"X motor", "homing", "probe", "pendant"};
         return LABELS[(size_t)feature];
     }
 
@@ -192,8 +201,10 @@ namespace PinMap
             return find(map, Fn::XMotor) != nullptr;
         case Feature::Homing:
             return find(map, Fn::ZHome) || find(map, Fn::XHome);
-        default:
+        case Feature::Probe:
             return find(map, Fn::Probe) != nullptr;
+        default:
+            return find(map, Fn::PendantTx) && find(map, Fn::PendantRx);
         }
     }
 
@@ -267,7 +278,7 @@ namespace PinMap
             for (size_t i = 0; i < map.count; i++) {
                 const Assignment &a = map.list[i];
                 const FnDef &d = def(a.fn);
-                bool plainInput = d.dir == Dir::In && !d.hwEncoder && !d.swEncoder;
+                bool plainInput = d.dir == Dir::In && !d.hwEncoder && !d.swEncoder && a.fn != Fn::PendantRx;
                 for (size_t s = 0; s < d.signalCount; s++) {
                     int gpio = gpioOf(board, a, s);
                     if (gpio >= 0 && gpio <= (int)MAX_GPIO) {

@@ -1,5 +1,5 @@
 import { parseProbe, type ProbeResult } from "./probe"
-import type { Capabilities, CmdOutcome, InputsPush, ScanResult, StatusPush, WifiPush } from "./types"
+import type { Capabilities, CmdOutcome, InputsPush, PendantLivePush, ScanResult, StatusPush, WifiPush } from "./types"
 
 interface StatusMsg extends StatusPush {
   type: "status"
@@ -36,6 +36,7 @@ type Listener = {
   onCapabilities?: (c: Capabilities) => void
   onScan?: (s: ScanResult) => void
   onInputs?: (s: InputsPush) => void
+  onPendant?: (s: PendantLivePush) => void
   onWifi?: (s: WifiPush) => void
   onProbe?: (r: ProbeResult) => void
   // A G-code (PRINT, ...) line.
@@ -140,6 +141,11 @@ l.onCapabilities?.(capabilities as unknown as Capabilities)
       for (const l of listeners) {
 l.onInputs?.(inputs as unknown as InputsPush)
 }
+    } else if (msg.type === "pendant") {
+      const { type, ...live } = msg
+      for (const l of listeners) {
+l.onPendant?.(live as unknown as PendantLivePush)
+}
     } else if (msg.type === "scan") {
       const { type, ...scan } = msg
       for (const l of listeners) {
@@ -206,6 +212,10 @@ function sendRaw(line: string, id?: number) {
 
 export function wsInputs(on: boolean) {
   sendRaw(on ? "inputs on" : "inputs off")
+}
+
+export function wsPendant(on: boolean) {
+  sendRaw(on ? "pendant on" : "pendant off")
 }
 
 export function wsConnect() {

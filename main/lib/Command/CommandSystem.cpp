@@ -23,6 +23,7 @@
 #include "DisplayImage.hpp"
 #endif
 #include "Ota.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 #include <zephyr/drivers/hwinfo.h>
 #include <zephyr/kernel.h>
@@ -36,6 +37,19 @@
 #include "RunSettings.hpp"
 #include "Settings.hpp"
 #include "WsCommand.hpp"
+
+namespace Command
+{
+    bool isSettingsQuery(const char *line)
+    {
+        const char *a = Detail::skipSpaces(line);
+        if (strncmp(a, "settings", 8) != 0 || (a[8] != '\0' && a[8] != ' ')) {
+            return false;
+        }
+        a = Detail::skipSpaces(a + 8);
+        return !*a || !strcmp(a, "get");
+    }
+}
 
 namespace Command::Detail
 {
@@ -174,6 +188,23 @@ namespace Command::Detail
         } else {
             snprintf(out, outMax, "err pins [reset]");
         }
+    }
+
+    void pendant(const char *args, char *out, size_t outMax)
+    {
+        const char *a = skipSpaces(args);
+        if (!strcmp(a, "ota")) {
+            if (!refuseUnlessIdle(out, outMax)) {
+                reply(out, outMax, Pendant::enterOta(), "%s", "ok pendant ota");
+            }
+            return;
+        }
+        long led = 0;
+        if (strncmp(a, "blink ", 6) != 0 || !parseLong(a + 6, led) || led < 1) {
+            snprintf(out, outMax, "err pendant blink <led 1..n> | ota");
+            return;
+        }
+        reply(out, outMax, Pendant::blink((size_t)(led - 1)), "ok pendant blink %s", a + 6);
     }
 
     void units(const char *args, char *out, size_t outMax)

@@ -34,6 +34,7 @@ namespace WsMessages
     int scan(char *out, size_t outMax);
     int capabilities(char *out, size_t outMax, bool withType);
     int inputs(char *out, size_t outMax);
+    int pendantLive(char *out, size_t outMax);
     int typed(char *out, size_t outMax, const char *type, const char *msg, int32_t id = NO_ID);
 
     // {"type":"cmd","line":...[,"id":n]}: line points into json. False if malformed.

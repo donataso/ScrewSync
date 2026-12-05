@@ -16,7 +16,6 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "Ota.hpp"
-#include "Machine.hpp"
 #include <string.h>
 #include <zephyr/dfu/flash_img.h>
 #include <zephyr/dfu/mcuboot.h>
@@ -37,10 +36,92 @@ namespace
     bool g_active = false;
     bool g_confirmed = true; // becomes false in begin() if this boot is still in test mode
     uint32_t g_bootMs = 0;
+    bool (*g_flashingHook)(bool) = nullptr;
+    uint16_t g_requiredTlvType = 0;
+    const char *g_requiredTlvValue = nullptr;
+
+    constexpr uint32_t IMAGE_MAGIC = 0x96f3b83d;
+    constexpr uint16_t PROTECTED_TLV_MAGIC = 0x6908;
+
+    bool readAt(const struct flash_area *fa, off_t off, void *buf, size_t len)
+    {
+        return flash_area_read(fa, off, buf, len) == 0;
+    }
+
+    bool hasProtectedTlv(const struct flash_area *fa, uint16_t type, const char *value)
+    {
+        off_t start = (off_t)boot_get_image_start_offset(fa->fa_id);
+        uint8_t hdr[16];
+        if (!readAt(fa, start, hdr, sizeof(hdr))) {
+            return false;
+        }
+        uint32_t magic;
+        uint16_t hdrSize;
+        uint32_t imgSize;
+        memcpy(&magic, &hdr[0], 4);
+        memcpy(&hdrSize, &hdr[8], 2);
+        memcpy(&imgSize, &hdr[12], 4);
+        if (magic != IMAGE_MAGIC) {
+            return false;
+        }
+        off_t info = start + hdrSize + (off_t)imgSize;
+        uint16_t tlvInfo[2];
+        if (!readAt(fa, info, tlvInfo, sizeof(tlvInfo)) || tlvInfo[0] != PROTECTED_TLV_MAGIC) {
+            return false;
+        }
+        size_t valueLen = strlen(value);
+        off_t end = info + tlvInfo[1];
+        for (off_t pos = info + (off_t)sizeof(tlvInfo); pos + 4 <= end;) {
+            uint16_t entry[2];
+            if (!readAt(fa, pos, entry, sizeof(entry))) {
+                return false;
+            }
+            if (entry[0] == type && entry[1] == valueLen) {
+                char found[64];
+                return valueLen <= sizeof(found) && readAt(fa, pos + 4, found, valueLen) &&
+                       memcmp(found, value, valueLen) == 0;
+            }
+            pos += 4 + entry[1];
+        }
+        return false;
+    }
+
+    bool productMatches()
+    {
+        if (!g_requiredTlvValue) {
+            return true;
+        }
+        const struct flash_area *fa;
+        if (flash_area_open(flash_img_get_upload_slot(), &fa) != 0) {
+            return false;
+        }
+        bool ok = hasProtectedTlv(fa, g_requiredTlvType, g_requiredTlvValue);
+        flash_area_close(fa);
+        if (!ok) {
+            LOG_ERR("ota: image is not a %s image", g_requiredTlvValue);
+        }
+        return ok;
+    }
+
+    bool setFlashing(bool flashing)
+    {
+        return !g_flashingHook || g_flashingHook(flashing);
+    }
 }
 
 namespace Ota
 {
+    void setFlashingHook(bool (*hook)(bool flashing))
+    {
+        g_flashingHook = hook;
+    }
+
+    void requireTlv(uint16_t type, const char *value)
+    {
+        g_requiredTlvType = type;
+        g_requiredTlvValue = value;
+    }
+
     void begin()
     {
         g_confirmed = boot_is_img_confirmed();
@@ -54,11 +135,9 @@ namespace Ota
     bool writeChunk(const uint8_t *data, size_t len)
     {
         if (!g_active) {
-            // Entering Flashing while the machine is Running trips EStop
-            // instead (see Machine::setFlashing) -- this is the per-chunk
-            // recheck's backstop in case spinning/sync starts in the same
-            // tick the caller's own safety check already passed.
-            if (!Machine::setFlashing(true)) {
+            // The hook is the per-chunk recheck's backstop in case the
+            // machine starts in the same tick the caller's own check passed.
+            if (!setFlashing(true)) {
                 return false;
             }
             // Erases the whole secondary slot up front, in one shot, instead of
@@ -66,11 +145,11 @@ namespace Ota
             // same end result (a clean slot to write into), much less time spent
             // erasing overall on this chip.
             if (boot_erase_img_bank(flash_img_get_upload_slot()) != 0) {
-                Machine::setFlashing(false);
+                setFlashing(false);
                 return false;
             }
             if (flash_img_init(&g_ctx) != 0) {
-                Machine::setFlashing(false);
+                setFlashing(false);
                 return false;
             }
             g_active = true;
@@ -85,7 +164,7 @@ namespace Ota
         }
         bool ok = flash_img_buffered_write(&g_ctx, nullptr, 0, true) == 0;
         g_active = false;
-        Machine::setFlashing(false);
+        setFlashing(false);
         if (!ok) {
             return false;
         }
@@ -111,13 +190,16 @@ namespace Ota
             }
         }
 
+        if (!productMatches()) {
+            return false;
+        }
         return boot_request_upgrade(0) == 0; // test mode -- confirmed only after selfTestTick()
     }
 
     void abort()
     {
         g_active = false;
-        Machine::setFlashing(false);
+        setFlashing(false);
     }
 
     bool isConfirmed()

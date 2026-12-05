@@ -22,9 +22,35 @@
 
 namespace Jog
 {
+    // Handwheel counts per encoder pulse.
+    constexpr int COUNTS_PER_PULSE = 2;
+
     // Whole steps for a count change; the fraction stays in remainder.
-    int64_t jogSteps(int64_t countDelta, int32_t motorSteps, float handwheelPpr, int32_t travelDu,
+    int64_t jogSteps(int64_t countDelta, int32_t motorSteps, float handwheelPpr, double travelDu,
                      int32_t screwPitchDu, double &remainder);
+
+    // Longest time one handwheel move is spread over.
+    constexpr uint32_t SMOOTH_MAX_MS = 150;
+
+    // Spreads each handwheel move over the time since the previous one, so a slow turn moves evenly.
+    class Smoother
+    {
+    public:
+        void add(int64_t steps, uint32_t nowMs);
+        // Steps due by nowMs.
+        int64_t take(uint32_t nowMs);
+        int64_t pending() const
+        {
+            return pendingSteps;
+        }
+
+    private:
+        int64_t pendingSteps = 0;
+        double stepsPerMs = 0;
+        double carry = 0;
+        uint32_t lastAddMs = 0;
+        uint32_t lastTakeMs = 0;
+    };
 }
 
 #endif

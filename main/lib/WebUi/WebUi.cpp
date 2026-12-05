@@ -18,6 +18,7 @@
 #include "WebUi.hpp"
 #include <zephyr/kernel.h>
 #include <zephyr/net/http/server.h>
+#include "Machine.hpp"
 #include "Ota.hpp"
 #include "StaticAssets.hpp"
 #include "WebRoutes.hpp"
@@ -41,6 +42,7 @@ HTTP_RESOURCE_DEFINE(PREVIEW_RESOURCE, WEB_UI_HTTP_SERVICE, "/display-preview", 
 HTTP_RESOURCE_DEFINE(THREADS_RESOURCE, WEB_UI_HTTP_SERVICE, "/threads", &WebRoutes::g_threads);
 HTTP_RESOURCE_DEFINE(PINS_RESOURCE, WEB_UI_HTTP_SERVICE, "/pins", &WebRoutes::g_pins);
 HTTP_RESOURCE_DEFINE(PIN_FUNCTIONS_RESOURCE, WEB_UI_HTTP_SERVICE, "/pins/functions", &WebRoutes::g_pinFunctions);
+HTTP_RESOURCE_DEFINE(PENDANT_RESOURCE, WEB_UI_HTTP_SERVICE, "/pendant", &WebRoutes::g_pendant);
 HTTP_RESOURCE_DEFINE(CAPABILITIES_RESOURCE, WEB_UI_HTTP_SERVICE, "/capabilities", &WebRoutes::g_capabilities);
 HTTP_RESOURCE_DEFINE(BACKUP_RESOURCE, WEB_UI_HTTP_SERVICE, "/backup", &WebRoutes::g_backup);
 HTTP_RESOURCE_DEFINE(LOG_RESOURCE, WEB_UI_HTTP_SERVICE, "/log", &WebRoutes::g_logRing);
@@ -57,6 +59,7 @@ namespace WebUi
 {
     void begin()
     {
+        Ota::setFlashingHook(Machine::setFlashing);
         Ota::begin();
         WsCommand::begin();
         http_server_start();

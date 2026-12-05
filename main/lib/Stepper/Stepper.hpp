@@ -69,7 +69,7 @@ namespace Stepper
     void moveBy(Axis axis, int64_t deltaSteps);
 
     // Handwheel: like moveBy, but the target stays within lagUs of travel
-    // at the rapid speed. A fast axis whose target is reached or reversed
+    // at the axis rapid speed, without the speed override. A fast axis whose target is reached or reversed
     // slows at the deceleration rate and stops there; steps sent while it
     // slows are dropped.
     void followBy(Axis axis, int64_t deltaSteps, uint32_t lagUs);
@@ -94,11 +94,11 @@ namespace Stepper
     int64_t motorPosition(Axis axis);
     bool isMoving(Axis axis);
 
-    // Runtime max-speed override for moveTo() (e.g. a touchscreen jog-speed
-    // slider): 0 clears it, falling back to Settings::active.{z,x}'s
-    // configured speedRapidSteps. Not persisted -- deliberately separate
-    // from that configured default rather than overwriting it.
-    void setSpeedOverride(Axis axis, int32_t speedStepsPerSec);
+    // Runtime max-speed override for moveTo(), one for all axes, each capped at its
+    // configured rapid. 0 clears it. Not persisted.
+    void setSpeedOverride(int32_t speedDuPerMin);
+    // 0 = none.
+    int32_t speedOverride();
 }
 
 #endif

@@ -19,6 +19,7 @@
 #include "SettingsFields.hpp"
 #include "PersistBlob.hpp"
 #include "Events.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 
 #include <stdio.h>
@@ -36,6 +37,8 @@ namespace
 
     int64_t g_loadedMask = 0;
 
+    constexpr const char *VERSION_KEY = "configVersion";
+
     struct Switch
     {
         const char *name;
@@ -46,6 +49,7 @@ namespace
         {"xMotorEnabled", &Settings::Conf::xMotorEnabled},
         {"homingEnabled", &Settings::Conf::homingEnabled},
         {"probeEnabled", &Settings::Conf::probeEnabled},
+        {"pendantEnabled", &Settings::Conf::pendantEnabled},
     };
 
     size_t switchIndex(size_t n)
@@ -55,7 +59,9 @@ namespace
 
     bool switchDefault(size_t n, const Settings::Wired &wired)
     {
-        return n == 0 || (n == 1 ? wired.homing : wired.probe);
+        const bool defaults[] = {true, wired.homing, wired.probe, wired.pendant};
+        static_assert(ARRAY_SIZE(defaults) == ARRAY_SIZE(SWITCHES), "one default per switch");
+        return defaults[n];
     }
 
     bool loadKey(const char *key, const Field &f)
@@ -130,8 +136,26 @@ namespace
     {
         Settings::deriveSteps(g_active);
         Pins::clearDisabledFeatures();
+        Pendant::clearDisabledFeatures();
         Events::SettingsChanged msg = {};
         Events::publish(&SETTINGS_CHAN, &msg);
+    }
+
+    void migrateStored()
+    {
+        int32_t version = 0;
+        PersistBlob::load(NVS_NS, VERSION_KEY, &version, sizeof(version));
+        if (version >= Settings::CONFIG_VERSION) {
+            return;
+        }
+        Settings::Conf before = g_active;
+        Settings::migrate(g_active, g_loadedMask, version);
+        for (const Field &f : Settings::FIELDS) {
+            if (memcmp(Settings::fieldPtr(f, before), Settings::fieldPtr(f, g_active), Settings::fieldSize(f)) != 0) {
+                saveField(f);
+            }
+        }
+        PersistBlob::save(NVS_NS, VERSION_KEY, &Settings::CONFIG_VERSION, sizeof(Settings::CONFIG_VERSION));
     }
 }
 
@@ -147,6 +171,7 @@ namespace Settings
                 g_loadedMask |= (int64_t)BIT64(i);
             }
         }
+        migrateStored();
         deriveSteps(g_active);
     }
 
@@ -202,6 +227,11 @@ namespace Settings
     void formatAll(char *out, size_t outMax)
     {
         formatAll(g_active, out, outMax);
+    }
+
+    void writeAll(void (*write)(const char *text, void *ctx), void *ctx)
+    {
+        writeAll(g_active, write, ctx);
     }
 
     bool replace(const Conf &conf)

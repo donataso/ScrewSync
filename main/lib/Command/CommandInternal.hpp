@@ -67,6 +67,7 @@ namespace Command::Detail
     void info(const char *args, char *out, size_t outMax);
     void display(const char *args, char *out, size_t outMax);
     void pins(const char *args, char *out, size_t outMax);
+    void pendant(const char *args, char *out, size_t outMax);
     void units(const char *args, char *out, size_t outMax);
     void ws(const char *args, char *out, size_t outMax);
 
@@ -74,6 +75,8 @@ namespace Command::Detail
 
     void mode(const char *args, char *out, size_t outMax);
     void start(const char *args, char *out, size_t outMax);
+    void prepare(const char *args, char *out, size_t outMax);
+    void back(const char *args, char *out, size_t outMax);
     void stop(const char *args, char *out, size_t outMax);
     void skip(const char *args, char *out, size_t outMax);
     void override(const char *args, char *out, size_t outMax);

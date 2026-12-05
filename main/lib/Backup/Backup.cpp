@@ -21,6 +21,7 @@
 #include "JsonSpan.hpp"
 #include "Motion.hpp"
 #include "Mode.hpp"
+#include "Pendant.hpp"
 #include "Pins.hpp"
 #include "RunSettings.hpp"
 #include "Settings.hpp"
@@ -61,6 +62,7 @@ namespace
         Settings::Conf settings;
         RunJson run;
         ThreadStore::JsonTable threads;
+        int32_t configVersion;
     };
 
     // Raw storage: Conf's member initializers would make Doc a static constructor in PSRAM.
@@ -69,6 +71,7 @@ namespace
     ThreadTable::Table g_table EXT_RAM_BSS;
     char g_params[Mode::COUNT][PARAMS_MAX] EXT_RAM_BSS;
     PinMap::Map g_pins EXT_RAM_BSS;
+    PendantMap::Store g_pendant;
 
     const struct json_obj_descr MODE_DESCR[] = {
         JSON_OBJ_DESCR_PRIM(ModeJson, mode, JSON_TOK_STRING),
@@ -86,6 +89,7 @@ namespace
         JSON_OBJ_DESCR_OBJECT(Doc, settings, Settings::CONF_JSON_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, run, RUN_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, threads, ThreadStore::JSON_TABLE_DESCR),
+        JSON_OBJ_DESCR_PRIM(Doc, configVersion, JSON_TOK_NUMBER),
     };
 
     // Zephyr's obj_parse truncates a nested object's field mask to int, so
@@ -93,7 +97,26 @@ namespace
     const struct json_obj_descr PARSE_DESCR[] = {
         JSON_OBJ_DESCR_OBJECT(Doc, run, RUN_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, threads, ThreadStore::JSON_TABLE_DESCR),
+        JSON_OBJ_DESCR_PRIM(Doc, configVersion, JSON_TOK_NUMBER),
     };
+
+    // Replaces the closing brace of out with ,"key":<doc>}. -1 if it does not fit.
+    int appendDoc(char *out, size_t outMax, size_t len, const char *key, int (*toJson)(char *, size_t))
+    {
+        int keyLen = snprintf(out + len - 1, outMax - len + 1, ",\"%s\":", key);
+        if (keyLen < 0 || len - 1 + (size_t)keyLen + 2 >= outMax) {
+            return -1;
+        }
+        len += (size_t)keyLen - 1;
+        int docLen = toJson(out + len, outMax - len - 1);
+        if (docLen < 0) {
+            return -1;
+        }
+        len += (size_t)docLen;
+        out[len++] = '}';
+        out[len] = '\0';
+        return (int)len;
+    }
 
     void currentRun(RunJson &run)
     {
@@ -148,6 +171,7 @@ namespace Backup
     int toJson(char *out, size_t outMax)
     {
         g_doc.settings = Settings::g_active;
+        g_doc.configVersion = Settings::CONFIG_VERSION;
         currentRun(g_doc.run);
         for (size_t i = 0; i < Mode::COUNT; i++) {
             if (Mode::describe((Mode::Id)i, g_params[i], PARAMS_MAX)) {
@@ -160,22 +184,9 @@ namespace Backup
         if (rc != 0) {
             return -1;
         }
-        // Spliced in: the pins document is encoded by PinMapJson.
-        static const char PINS_KEY[] = ",\"pins\":";
-        size_t len = strlen(out) - 1;
-        if (len + sizeof(PINS_KEY) + 1 >= outMax) {
-            return -1;
-        }
-        memcpy(out + len, PINS_KEY, sizeof(PINS_KEY));
-        len += sizeof(PINS_KEY) - 1;
-        int pinsLen = Pins::toJson(out + len, outMax - len - 1);
-        if (pinsLen < 0) {
-            return -1;
-        }
-        len += (size_t)pinsLen;
-        out[len++] = '}';
-        out[len] = '\0';
-        return (int)len;
+        // Spliced in: these documents have their own encoders.
+        int len = appendDoc(out, outMax, strlen(out), "pins", Pins::toJson);
+        return len < 0 ? -1 : appendDoc(out, outMax, (size_t)len, "pendant", Pendant::backupJson);
     }
 
     const char *fromJson(char *json, size_t len)
@@ -186,9 +197,13 @@ namespace Backup
         g_doc.settings = Settings::g_active;
         currentRun(g_doc.run);
         memset(&g_doc.threads, 0, sizeof(g_doc.threads));
+        g_doc.configVersion = 0;
         char *pinsJson;
         size_t pinsLen;
         bool hasPins = JsonSpan::findObject(json, len, "pins", pinsJson, pinsLen);
+        char *pendantJson;
+        size_t pendantLen;
+        bool hasPendant = JsonSpan::findObject(json, len, "pendant", pendantJson, pendantLen);
         char *settingsJson;
         size_t settingsLen;
         bool hasSettings = JsonSpan::findObject(json, len, "settings", settingsJson, settingsLen);
@@ -200,11 +215,14 @@ namespace Backup
             }
         }
         int64_t mask = json_obj_parse(json, len, PARSE_DESCR, ARRAY_SIZE(PARSE_DESCR), &g_doc);
-        if (mask < 0 || (mask == 0 && !hasSettings && !hasPins)) {
+        if (mask < 0 || (mask == 0 && !hasSettings && !hasPins && !hasPendant)) {
             return "bad json";
         }
         bool hasRun = mask & BIT(0);
         bool hasThreads = mask & BIT(1);
+        if (hasSettings) {
+            Settings::migrate(g_doc.settings, settingsMask, g_doc.configVersion);
+        }
 
         static char reason[64];
         if (hasSettings && !Settings::validate(g_doc.settings, reason, sizeof(reason))) {
@@ -230,10 +248,18 @@ namespace Backup
                 return reason;
             }
         }
+        if (hasPendant) {
+            refusal = Pendant::parseBackup(pendantJson, pendantLen, g_pendant);
+            if (refusal) {
+                snprintf(reason, sizeof(reason), "pendant: %s", refusal);
+                return reason;
+            }
+        }
 
         if (hasSettings) {
             Settings::Wired wired = hasPins ? Settings::Wired{PinMap::wired(g_pins, PinMap::Feature::Homing),
-                                                              PinMap::wired(g_pins, PinMap::Feature::Probe)}
+                                                              PinMap::wired(g_pins, PinMap::Feature::Probe),
+                                                              PinMap::wired(g_pins, PinMap::Feature::Pendant)}
                                             : Pins::savedWired();
             Settings::applyFeatureDefaults(g_doc.settings, settingsMask, wired);
         }
@@ -243,6 +269,13 @@ namespace Backup
             refusal = Pins::saveIfChanged(g_pins);
             if (refusal) {
                 snprintf(reason, sizeof(reason), "pins: %s", refusal);
+                return reason;
+            }
+        }
+        if (hasPendant) {
+            refusal = Pendant::restore(g_pendant);
+            if (refusal) {
+                snprintf(reason, sizeof(reason), "pendant: %s", refusal);
                 return reason;
             }
         }

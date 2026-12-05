@@ -25,6 +25,7 @@
 #include "Display.hpp"
 #include "Switches.hpp"
 #include "Outputs.hpp"
+#include "Pendant.hpp"
 
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF); // Wifi declares against this module
 
@@ -51,6 +52,7 @@ int main(void)
     Machine::applyBootState();
     Jog::begin();
     Switches::begin();
+    Pendant::begin();
     Rpm::begin();
     Display::begin();
     Wifi::begin();
