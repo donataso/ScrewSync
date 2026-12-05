@@ -105,7 +105,7 @@ namespace
                 int32_t dupr = spindleSign() * signedDu(*levelPitchDu(j), j.reverse);
                 j.link = {j.main, dupr, j.starts, 0, start};
                 int64_t startOffset = (int64_t)j.cursor.startIndex * countsPerRev() / j.starts;
-                j.entry.begin(helixPhase(j.link, j.mainStart) + spindleSign() * startOffset, spindleSign());
+                j.entry.begin(helixPhase(j.link, j.mainStart, spindlePos) + spindleSign() * startOffset, spindleSign());
                 j.plunged = false;
             }
             bool onHelix = j.entry.joined(j.link, spindlePos);

@@ -37,6 +37,23 @@ namespace Sync
     // The first count on phase at or ahead of spindlePos; direction is +-1.
     int64_t nextOnPhase(int64_t spindlePos, int64_t phase, int64_t countsPerRev, int direction);
 
+    // The count on phase closest to spindlePos.
+    int64_t nearestOnPhase(int64_t spindlePos, int64_t phase, int64_t countsPerRev);
+    // True if the axis is within half a step of the helix at spindlePos;
+    // at is the count on phase it lies on.
+    bool onHelix(int64_t spindlePos, int64_t phase, int64_t countsPerRev, double stepsPerCount, int64_t &at);
+
+    // One axis's helix. A forgotten one is set through the next start.
+    struct Helix
+    {
+        int64_t originCount;
+        int64_t refAxisPos;
+        bool forgotten = true;
+
+        void set(int64_t count, int64_t axisPos);
+        int64_t phase(int64_t axisPos, double stepsPerCount, int64_t spindlePos);
+    };
+
     // The first count on phase after from, up to and including to.
     bool crossedPhase(int64_t from, int64_t to, int64_t phase, int64_t countsPerRev, int64_t &at);
 

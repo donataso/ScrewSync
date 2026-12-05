@@ -197,8 +197,9 @@ User side: [pins.md](pins.md).
   a fixed share of the axis acceleration and is planned again each tick
   until it starts, so it follows the spindle speed.
 - Thread mode, G-code threading (G33) and Gear share one helix per pitch: through the
-  axis position at the last angle zeroing (axis 0 until then) at
-  spindle angle 0, offset per start. Passes and reruns land in the same
+  axis position at the last angle zeroing at spindle angle 0, offset per
+  start. Boot and any homed-state change forget the helix; the next start
+  sets it through its start position at the current spindle count. Passes and reruns land in the same
   groove; Gear and G33 ramp onto it the same way.
 - A target the travel clamp cuts short, or a disabled axis, ends the job
   with an error.

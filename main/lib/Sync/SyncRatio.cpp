@@ -53,6 +53,33 @@ namespace Sync
         return spindlePos + direction * ahead;
     }
 
+    int64_t nearestOnPhase(int64_t spindlePos, int64_t phase, int64_t countsPerRev)
+    {
+        int64_t ahead = mod(phase - spindlePos, countsPerRev);
+        return spindlePos + (ahead > countsPerRev / 2 ? ahead - countsPerRev : ahead);
+    }
+
+    bool onHelix(int64_t spindlePos, int64_t phase, int64_t countsPerRev, double stepsPerCount, int64_t &at)
+    {
+        at = nearestOnPhase(spindlePos, phase, countsPerRev);
+        return fabs((double)(at - spindlePos) * stepsPerCount) <= 0.5;
+    }
+
+    void Helix::set(int64_t count, int64_t axisPos)
+    {
+        originCount = count;
+        refAxisPos = axisPos;
+        forgotten = false;
+    }
+
+    int64_t Helix::phase(int64_t axisPos, double stepsPerCount, int64_t spindlePos)
+    {
+        if (forgotten) {
+            set(spindlePos, axisPos);
+        }
+        return helixPhase(originCount, axisPos - refAxisPos, stepsPerCount);
+    }
+
     bool crossedPhase(int64_t from, int64_t to, int64_t phase, int64_t countsPerRev, int64_t &at)
     {
         if (to > from) {

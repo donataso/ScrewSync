@@ -275,7 +275,7 @@ namespace Mode::Detail
         if (s.kind == Gcode::StepKind::Thread) {
             int32_t dupr = (mainTo > mainFrom ? -1 : 1) * abs(s.feed);
             thread = {mainAxis, dupr, 1, 0, mainFrom};
-            threadEntry.begin(helixPhase(thread, mainFrom), spindleSign());
+            threadEntry.begin(helixPhase(thread, mainFrom, spindlePos), spindleSign());
         } else if (s.kind == Gcode::StepKind::Feed) {
             vectorDu = sqrt(dz * dz + dx * dx);
         }

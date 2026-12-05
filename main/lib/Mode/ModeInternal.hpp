@@ -180,8 +180,9 @@ namespace Mode::Detail
 
     // Threads share one helix: through axis 0 at spindle angle 0, so reruns
     // and later passes land in the same groove.
-    // A spindle count where link puts refAxisPos on that helix.
-    int64_t helixPhase(const Sync::Link &link, int64_t refAxisPos);
+    // A spindle count where link puts refAxisPos on that helix. A forgotten
+    // helix is set through refAxisPos at spindlePos.
+    int64_t helixPhase(const Sync::Link &link, int64_t refAxisPos, int64_t spindlePos);
 
     // Share of the axis acceleration the start ramp uses.
     constexpr int32_t RAMP_ACCEL_PCT = 100;
