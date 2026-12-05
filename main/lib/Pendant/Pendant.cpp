@@ -61,7 +61,7 @@ static_assert(PendantLink::MAX_BUTTONS * PendantLayers::COUNT <= Switches::MAX_P
 namespace
 {
     constexpr int32_t TICK_MS = 5;
-    constexpr int THREAD_PRIORITY = 6;
+    constexpr int THREAD_PRIORITY = 4;
     constexpr const char *NVS_NS = "pendant";
     constexpr const char *NVS_KEY = "map";
     constexpr int64_t BLINK_MS = 2000;
@@ -103,22 +103,36 @@ namespace
     Pendant::Live g_live;
     void (*g_onLiveChange)() = nullptr;
 
+    // Link diagnostics while no pendant is known.
+    constexpr int64_t RX_REPORT_MS = 10000;
+    atomic_t g_rxBytes = ATOMIC_INIT(0);
+    uint32_t g_badFrames = 0;
+    uint32_t g_badHellos = 0;
+    int64_t g_lastRxReportMs = 0;
+    bool g_reportedSilent = false;
+
     void onIrq(const struct device *dev, void *)
     {
         uint8_t buf[32];
         uart_irq_update(dev);
         while (uart_irq_rx_ready(dev) > 0) {
             int n = uart_fifo_read(dev, buf, sizeof(buf));
+            atomic_add(&g_rxBytes, n);
             for (int i = 0; i < n; i++) {
                 k_msgq_put(&g_rx, &buf[i], K_NO_WAIT);
             }
         }
     }
 
+    bool g_txFullWarned = false;
+
+    // Never blocks: a frame that does not fit the TX FIFO is cut, and the pendant drops it on its CRC.
     void write(const uint8_t *wire, size_t len)
     {
-        for (size_t i = 0; i < len; i++) {
-            uart_poll_out(UART, wire[i]);
+        int sent = uart_fifo_fill(UART, wire, (int)len);
+        if (sent < (int)len && !g_txFullWarned) {
+            g_txFullWarned = true;
+            LOG_WRN("pendant TX FIFO full, %d of %u bytes sent", sent, (unsigned)len);
         }
     }
 
@@ -271,6 +285,9 @@ namespace
             }
             break;
         case PendantSession::HelloResult::Bad:
+            if (g_badHellos++ == 0) {
+                LOG_WRN("pendant hello rejected, %u bytes", (unsigned)g_parser.payloadLen);
+            }
             break;
         }
     }
@@ -316,7 +333,11 @@ namespace
     {
         uint8_t b;
         while (k_msgq_get(&g_rx, &b, K_NO_WAIT) == 0) {
-            if (g_parser.feed(b) != PendantLink::FrameParser::Event::Frame) {
+            PendantLink::FrameParser::Event event = g_parser.feed(b);
+            if (event == PendantLink::FrameParser::Event::Bad) {
+                g_badFrames++;
+            }
+            if (event != PendantLink::FrameParser::Event::Frame) {
                 continue;
             }
             if (g_parser.msg == PendantLink::Msg::Hello) {
@@ -340,6 +361,24 @@ namespace
         if (nowMs < untilMs) {
             g_outputs.leds[led] = (untilMs - nowMs) / BLINK_HALF_PERIOD_MS % 2 == 0;
         }
+    }
+
+    void reportRx(int64_t nowMs)
+    {
+        if (nowMs - g_lastRxReportMs < RX_REPORT_MS) {
+            return;
+        }
+        g_lastRxReportMs = nowMs;
+        auto bytes = (uint32_t)atomic_set(&g_rxBytes, 0);
+        if (bytes > 0) {
+            LOG_WRN("pendant not connected: %u bytes, %u bad frames, %u bad hellos received", bytes, g_badFrames,
+                    g_badHellos);
+        } else if (!g_reportedSilent) {
+            g_reportedSilent = true;
+            LOG_INF("pendant not connected: no bytes received");
+        }
+        g_badFrames = 0;
+        g_badHellos = 0;
     }
 
     void loop(void *, void *, void *)
@@ -368,6 +407,7 @@ namespace
             }
             if (g_session.whoAreYouDue(nowMs)) {
                 write(wire, PendantLink::encodeWhoAreYou(wire, sizeof(wire)));
+                reportRx(nowMs);
             }
             updateLeds(nowMs);
             if (g_session.outputsDue(g_outputs, nowMs)) {

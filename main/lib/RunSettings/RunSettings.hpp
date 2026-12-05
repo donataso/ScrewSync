@@ -51,8 +51,10 @@ namespace RunSettings
     int32_t jogStepDu();
     int32_t customJogStepDu(); // 0 = none
     bool jogStepValid(int32_t du);
-    // False if out of range. A step that is not a preset is also the custom step.
-    bool setJogStepDu(int32_t du, bool persist = true);
+    // True when the custom step is selected, also with a preset value.
+    bool jogStepCustom();
+    // False if out of range. custom, or a step that is not a preset, selects it as the custom step.
+    bool setJogStepDu(int32_t du, bool persist = true, bool custom = false);
     // Saves a step set with persist false.
     void persistJogStep();
     // The next preset, or the custom step after the last preset.

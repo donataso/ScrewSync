@@ -29,8 +29,14 @@ namespace Jog
     const int32_t *stepPresets(bool inch);
     bool isStepPreset(int32_t du, bool inch);
 
+    struct Step
+    {
+        int32_t du;
+        bool custom;
+    };
+
     // The presets, then custom (0 = none), then the first preset again.
-    int32_t nextStep(int32_t current, int32_t custom, bool inch);
+    Step nextStep(Step current, int32_t custom, bool inch);
 
     // Adds detents × multiplier display increments (0.001 mm or 0.0001 in), clamped.
     int32_t dialStep(int32_t du, int32_t detents, int32_t multiplier, bool inch);

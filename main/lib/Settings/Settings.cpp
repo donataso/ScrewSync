@@ -37,6 +37,9 @@ namespace
 
     int64_t g_loadedMask = 0;
 
+    constexpr const char *VERSION_KEY = "configVersion";
+    constexpr const char *PPR_FIELDS[] = {"handwheelPprZ", "handwheelPprX"};
+
     struct Switch
     {
         const char *name;
@@ -138,6 +141,23 @@ namespace
         Events::SettingsChanged msg = {};
         Events::publish(&SETTINGS_CHAN, &msg);
     }
+
+    void migrateStored()
+    {
+        int32_t version = 0;
+        PersistBlob::load(NVS_NS, VERSION_KEY, &version, sizeof(version));
+        if (version >= Settings::CONFIG_VERSION) {
+            return;
+        }
+        Settings::Conf before = g_active;
+        Settings::migrate(g_active, g_loadedMask, version);
+        for (const Field &f : Settings::FIELDS) {
+            if (memcmp(Settings::fieldPtr(f, before), Settings::fieldPtr(f, g_active), Settings::fieldSize(f)) != 0) {
+                saveField(f);
+            }
+        }
+        PersistBlob::save(NVS_NS, VERSION_KEY, &Settings::CONFIG_VERSION, sizeof(Settings::CONFIG_VERSION));
+    }
 }
 
 namespace Settings
@@ -152,6 +172,7 @@ namespace Settings
                 g_loadedMask |= (int64_t)BIT64(i);
             }
         }
+        migrateStored();
         deriveSteps(g_active);
     }
 
@@ -204,9 +225,28 @@ namespace Settings
         return ok;
     }
 
+    void migrate(Conf &conf, int64_t mask, int32_t fromVersion)
+    {
+        if (fromVersion < 1) {
+            // Handwheel PPR was counts per turn, twice the pulses.
+            for (const char *name : PPR_FIELDS) {
+                const Field *f = findField(name);
+                if (mask & (int64_t)BIT64(f - FIELDS)) {
+                    auto *ppr = (float *)fieldPtr(*f, conf);
+                    *ppr = MAX(*ppr / 2, (float)f->min);
+                }
+            }
+        }
+    }
+
     void formatAll(char *out, size_t outMax)
     {
         formatAll(g_active, out, outMax);
+    }
+
+    void writeAll(void (*write)(const char *text, void *ctx), void *ctx)
+    {
+        writeAll(g_active, write, ctx);
     }
 
     bool replace(const Conf &conf)

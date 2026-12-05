@@ -22,6 +22,9 @@
 
 namespace Jog
 {
+    // Handwheel counts per encoder pulse.
+    constexpr int COUNTS_PER_PULSE = 2;
+
     // Whole steps for a count change; the fraction stays in remainder.
     int64_t jogSteps(int64_t countDelta, int32_t motorSteps, float handwheelPpr, int32_t travelDu,
                      int32_t screwPitchDu, double &remainder);

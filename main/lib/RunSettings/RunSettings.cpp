@@ -33,6 +33,7 @@ namespace
     RunSettings::Units g_units = RunSettings::Units::Mm;
     int32_t g_jogStepDu = DEFAULT_JOG_STEP_DU;
     int32_t g_customJogStepDu = 0;
+    bool g_jogStepCustom = false;
     Mode::Id g_mode = Mode::Id::Gear;
     bool g_pinsView = false;
 
@@ -80,6 +81,11 @@ namespace RunSettings
         loadValue("jogCustom", g_customJogStepDu);
         if (!jogStepValid(g_customJogStepDu)) {
             g_customJogStepDu = 0;
+        }
+        g_jogStepCustom = !Jog::isStepPreset(g_jogStepDu, g_units == Units::Inch);
+        loadValue("jogCustomSel", g_jogStepCustom);
+        if (g_jogStepCustom && g_customJogStepDu == 0) {
+            g_customJogStepDu = g_jogStepDu;
         }
         loadValue("mode", g_mode);
         if ((size_t)g_mode >= Mode::COUNT) {
@@ -135,14 +141,20 @@ namespace RunSettings
         return du > 0 && du <= Jog::MAX_STEP_DU;
     }
 
-    bool setJogStepDu(int32_t du, bool persist)
+    bool jogStepCustom()
+    {
+        return read(g_jogStepCustom);
+    }
+
+    bool setJogStepDu(int32_t du, bool persist, bool custom)
     {
         if (!jogStepValid(du)) {
             return false;
         }
-        bool custom = !Jog::isStepPreset(du, units() == Units::Inch);
+        custom = custom || !Jog::isStepPreset(du, units() == Units::Inch);
         k_mutex_lock(&g_lock, K_FOREVER);
         g_jogStepDu = du;
+        g_jogStepCustom = custom;
         if (custom) {
             g_customJogStepDu = du;
         }
@@ -157,13 +169,17 @@ namespace RunSettings
     {
         int32_t du = read(g_jogStepDu);
         int32_t custom = read(g_customJogStepDu);
+        bool selected = read(g_jogStepCustom);
         PersistBlob::save(NVS_NS, "jogStep", &du, sizeof(du));
         PersistBlob::save(NVS_NS, "jogCustom", &custom, sizeof(custom));
+        PersistBlob::save(NVS_NS, "jogCustomSel", &selected, sizeof(selected));
     }
 
     void nextJogStep()
     {
-        setJogStepDu(Jog::nextStep(jogStepDu(), read(g_customJogStepDu), units() == Units::Inch));
+        Jog::Step next =
+            Jog::nextStep({jogStepDu(), jogStepCustom()}, read(g_customJogStepDu), units() == Units::Inch);
+        setJogStepDu(next.du, true, next.custom);
     }
 
     Mode::Id mode()

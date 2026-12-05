@@ -144,6 +144,11 @@ static void onPrint(const struct zbus_channel *chan)
 ZBUS_LISTENER_DEFINE(CONSOLE_PRINT_LIS, onPrint);
 ZBUS_CHAN_ADD_OBS(PRINT_CHAN, CONSOLE_PRINT_LIS, 3);
 
+static void printText(const char *text, void *)
+{
+    printf("%s", text);
+}
+
 void consolePoll()
 {
     static const struct device *dev = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
@@ -191,6 +196,12 @@ void consolePoll()
             continue;
         }
 #endif
+        if (Command::isSettingsQuery(buf)) {
+            printf("ok ");
+            Settings::writeAll(printText, nullptr);
+            printf("\n");
+            continue;
+        }
         Command::apply(buf, out, sizeof(out));
         printf("%s\n", out);
     }

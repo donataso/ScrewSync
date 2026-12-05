@@ -235,8 +235,9 @@ namespace
         bool txInvert = tx->options[0].invert;
         gpio_pin_configure(txSpec.port, txSpec.pin, txInvert ? GPIO_OUTPUT_LOW : GPIO_OUTPUT_HIGH);
         esp_rom_gpio_connect_out_signal(gpioOf(g_board, *tx, 0), U2TXD_OUT_IDX, txInvert, false);
-        gpio_pin_configure_dt(&rxSpec, GPIO_INPUT);
-        esp_rom_gpio_connect_in_signal(gpioOf(g_board, *rx, 0), U2RXD_IN_IDX, rx->options[0].invert);
+        bool rxInvert = rx->options[0].invert;
+        gpio_pin_configure_dt(&rxSpec, GPIO_INPUT | (rxInvert ? GPIO_PULL_DOWN : GPIO_PULL_UP));
+        esp_rom_gpio_connect_in_signal(gpioOf(g_board, *rx, 0), U2RXD_IN_IDX, rxInvert);
     }
 
     void routePcnt()

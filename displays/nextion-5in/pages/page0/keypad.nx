@@ -225,7 +225,7 @@ function applyKeypad():
         break
       case TARGET_STEP:
         if (du > 0) {
-          send("jog step " + du)
+          send("jog step custom " + du)
         }
         break
     }

@@ -292,15 +292,6 @@ namespace
         return !*args || !strcmp(args, "status");
     }
 
-    bool isSettingsQuery(const char *line)
-    {
-        const char *args = strstr(line, "settings") + strlen("settings");
-        while (*args == ' ') {
-            args++;
-        }
-        return !*args || !strcmp(args, "get");
-    }
-
     int currentSock(int slot)
     {
         k_mutex_lock(&g_clientsLock, K_FOREVER);
@@ -412,7 +403,7 @@ namespace
                 sendTo(sock, json, WsMessages::typed(json, JSON_REPLY_BUF, verb, text, id));
                 return;
             }
-            if (!strcmp(verb, "settings") && isSettingsQuery(line)) {
+            if (Command::isSettingsQuery(line)) {
                 sendTo(sock, bigJson, WsMessages::settings(bigJson, JSON_BIG_BUF, id));
                 return;
             }
@@ -575,7 +566,7 @@ namespace WsCommand
         for (int i = 0; i < WS_MAX_CLIENTS; i++) {
             k_sem_init(&g_wsReady[i], 0, 1);
             k_thread_create(&g_wsThreads[i], g_wsStacks[i], WS_STACK_SIZE, wsWorker,
-                            (void *)(intptr_t)i, nullptr, nullptr, K_PRIO_PREEMPT(8), 0, K_NO_WAIT); // NOLINT(performance-no-int-to-ptr): Zephyr thread argument
+                            (void *)(intptr_t)i, nullptr, nullptr, K_PRIO_PREEMPT(13), 0, K_NO_WAIT); // NOLINT(performance-no-int-to-ptr): Zephyr thread argument
         }
     }
 

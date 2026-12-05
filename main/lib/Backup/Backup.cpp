@@ -62,6 +62,7 @@ namespace
         Settings::Conf settings;
         RunJson run;
         ThreadStore::JsonTable threads;
+        int32_t configVersion;
     };
 
     // Raw storage: Conf's member initializers would make Doc a static constructor in PSRAM.
@@ -88,6 +89,7 @@ namespace
         JSON_OBJ_DESCR_OBJECT(Doc, settings, Settings::CONF_JSON_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, run, RUN_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, threads, ThreadStore::JSON_TABLE_DESCR),
+        JSON_OBJ_DESCR_PRIM(Doc, configVersion, JSON_TOK_NUMBER),
     };
 
     // Zephyr's obj_parse truncates a nested object's field mask to int, so
@@ -95,6 +97,7 @@ namespace
     const struct json_obj_descr PARSE_DESCR[] = {
         JSON_OBJ_DESCR_OBJECT(Doc, run, RUN_DESCR),
         JSON_OBJ_DESCR_OBJECT(Doc, threads, ThreadStore::JSON_TABLE_DESCR),
+        JSON_OBJ_DESCR_PRIM(Doc, configVersion, JSON_TOK_NUMBER),
     };
 
     // Replaces the closing brace of out with ,"key":<doc>}. -1 if it does not fit.
@@ -168,6 +171,7 @@ namespace Backup
     int toJson(char *out, size_t outMax)
     {
         g_doc.settings = Settings::g_active;
+        g_doc.configVersion = Settings::CONFIG_VERSION;
         currentRun(g_doc.run);
         for (size_t i = 0; i < Mode::COUNT; i++) {
             if (Mode::describe((Mode::Id)i, g_params[i], PARAMS_MAX)) {
@@ -193,6 +197,7 @@ namespace Backup
         g_doc.settings = Settings::g_active;
         currentRun(g_doc.run);
         memset(&g_doc.threads, 0, sizeof(g_doc.threads));
+        g_doc.configVersion = 0;
         char *pinsJson;
         size_t pinsLen;
         bool hasPins = JsonSpan::findObject(json, len, "pins", pinsJson, pinsLen);
@@ -215,6 +220,9 @@ namespace Backup
         }
         bool hasRun = mask & BIT(0);
         bool hasThreads = mask & BIT(1);
+        if (hasSettings) {
+            Settings::migrate(g_doc.settings, settingsMask, g_doc.configVersion);
+        }
 
         static char reason[64];
         if (hasSettings && !Settings::validate(g_doc.settings, reason, sizeof(reason))) {

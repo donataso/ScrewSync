@@ -38,6 +38,19 @@
 #include "Settings.hpp"
 #include "WsCommand.hpp"
 
+namespace Command
+{
+    bool isSettingsQuery(const char *line)
+    {
+        const char *a = Detail::skipSpaces(line);
+        if (strncmp(a, "settings", 8) != 0 || (a[8] != '\0' && a[8] != ' ')) {
+            return false;
+        }
+        a = Detail::skipSpaces(a + 8);
+        return !*a || !strcmp(a, "get");
+    }
+}
+
 namespace Command::Detail
 {
     void settings(const char *args, char *out, size_t outMax)

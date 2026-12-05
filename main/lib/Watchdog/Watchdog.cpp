@@ -29,8 +29,18 @@ namespace
     constexpr int64_t FEED_INTERVAL_MS = CONFIG_TASK_WDT_MIN_TIMEOUT / 10;
 
     const char *g_names[CONFIG_TASK_WDT_CHANNELS];
+    const struct k_thread *g_threads[CONFIG_TASK_WDT_CHANNELS];
     int64_t g_lastFeed[CONFIG_TASK_WDT_CHANNELS];
     volatile bool g_tripped = false;
+
+    // "*" = running when the watchdog fired, "!" = the stalled thread. Entry addresses resolve with addr2line.
+    void logThread(const struct k_thread *thread, void *stalled)
+    {
+        char state[32];
+        LOG_ERR("  %c%c entry %p prio %d %s", thread == k_current_get() ? '*' : ' ', thread == stalled ? '!' : ' ',
+                (void *)thread->entry.pEntry, thread->base.prio,
+                k_thread_state_str(const_cast<k_tid_t>(thread), state, sizeof(state)));
+    }
 
     // Timer ISR. Feeding stops for good, so the hardware watchdog resets the chip.
     void onExpired(int channel, void *)
@@ -39,6 +49,7 @@ namespace
         Stepper::setEnabled(Stepper::Axis::Z, false);
         Stepper::setEnabled(Stepper::Axis::X, false);
         LOG_ERR("watchdog: %s stalled", g_names[channel]);
+        k_thread_foreach(logThread, const_cast<struct k_thread *>(g_threads[channel]));
     }
 }
 
@@ -65,6 +76,7 @@ namespace Watchdog
             return -1;
         }
         g_names[channel] = name;
+        g_threads[channel] = k_current_get();
         g_lastFeed[channel] = k_uptime_get();
         return channel;
     }

@@ -25,6 +25,8 @@ namespace Command
     constexpr size_t MAX_REPLY_LEN = 768;
 
     void apply(const char *line, char *out, size_t outMax);
+    // "settings" or "settings get": the reply can be longer than MAX_REPLY_LEN.
+    bool isSettingsQuery(const char *line);
 }
 
 #endif

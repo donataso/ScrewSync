@@ -20,7 +20,7 @@
 
 using Jog::jogSteps;
 
-// 800 motor steps/rev, 600 handwheel pulses/rev, 40000 du screw pitch.
+// 800 motor steps/rev, 600 handwheel pulses (1200 counts)/rev, 40000 du screw pitch.
 
 ZTEST_SUITE(jog_ratio, NULL, NULL, NULL, NULL, NULL);
 
@@ -34,32 +34,32 @@ ZTEST(jog_ratio, test_no_count_change_no_steps)
 ZTEST(jog_ratio, test_travel_equal_to_pitch_moves_one_motor_revolution)
 {
     double remainder = 0;
-    zassert_equal(jogSteps(600, 800, 600.0f, 40000, 40000, remainder), 800);
+    zassert_equal(jogSteps(1200, 800, 600.0f, 40000, 40000, remainder), 800);
 }
 
 ZTEST(jog_ratio, test_negative_turn_moves_back)
 {
     double remainder = 0;
-    zassert_equal(jogSteps(-600, 800, 600.0f, 40000, 40000, remainder), -800);
+    zassert_equal(jogSteps(-1200, 800, 600.0f, 40000, 40000, remainder), -800);
 }
 
 ZTEST(jog_ratio, test_larger_travel_scales_up)
 {
     double remainder = 0;
-    zassert_equal(jogSteps(600, 800, 600.0f, 400000, 40000, remainder), 8000);
+    zassert_equal(jogSteps(1200, 800, 600.0f, 400000, 40000, remainder), 8000);
 }
 
 ZTEST(jog_ratio, test_smaller_travel_scales_down)
 {
     double remainder = 0;
-    zassert_equal(jogSteps(600, 800, 600.0f, 4000, 40000, remainder), 80);
+    zassert_equal(jogSteps(1200, 800, 600.0f, 4000, 40000, remainder), 80);
 }
 
 ZTEST(jog_ratio, test_single_counts_with_small_travel_add_up)
 {
     double remainder = 0;
     int64_t total = 0;
-    for (int i = 0; i < 600; i++) {
+    for (int i = 0; i < 1200; i++) {
         total += jogSteps(1, 800, 600.0f, 4000, 40000, remainder);
     }
     zassert_within(total, 80, 1, "got %lld", (long long)total);

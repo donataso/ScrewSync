@@ -366,22 +366,42 @@ namespace Settings
         return true;
     }
 
-    void formatAll(const Conf &conf, char *out, size_t outMax)
+    void writeAll(const Conf &conf, Write write, void *ctx)
     {
-        int n = snprintf(out, outMax, "{");
+        write("{", ctx);
         char val[32];
+        char item[96];
         bool first = true;
         for (const Field &f : FIELDS) {
-            if (n < 0 || (size_t)n >= outMax) {
-                break;
-            }
             formatField(f, conf, val, sizeof(val));
-            n += snprintf(out + n, outMax - (size_t)n, "%s\"%s\":%s", first ? "" : ",", f.name, val);
+            snprintf(item, sizeof(item), "%s\"%s\":%s", first ? "" : ",", f.name, val);
+            write(item, ctx);
             first = false;
         }
-        if (n >= 0 && (size_t)n < outMax) {
-            snprintf(out + n, outMax - (size_t)n, "}");
+        write("}", ctx);
+    }
+
+    void formatAll(const Conf &conf, char *out, size_t outMax)
+    {
+        struct Buf
+        {
+            char *out;
+            size_t max;
+            size_t len;
+        } buf = {out, outMax, 0};
+        if (outMax > 0) {
+            out[0] = '\0';
         }
+        writeAll(
+            conf,
+            [](const char *text, void *ctx) {
+                auto *b = static_cast<Buf *>(ctx);
+                if (b->len + 1 < b->max) {
+                    int n = snprintf(b->out + b->len, b->max - b->len, "%s", text);
+                    b->len = MIN(b->len + (size_t)n, b->max - 1);
+                }
+            },
+            &buf);
     }
 
     bool validate(const Conf &conf, char *out, size_t outMax)

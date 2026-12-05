@@ -101,13 +101,19 @@ namespace Settings
         bool pendant;
     };
 
+    // Stored settings and backups older than this are converted on load.
+    constexpr int32_t CONFIG_VERSION = 1;
+
     void load();
+    // Converts the fields of conf in mask (FIELDS indices) from fromVersion to CONFIG_VERSION.
+    void migrate(Conf &conf, int64_t mask, int32_t fromVersion);
     void applyLoadedFeatureDefaults(const Wired &wired);
     void applyFeatureDefaults(Conf &conf, int64_t mask, const Wired &wired);
     void resetFeatures(Conf &conf, const Wired &wired);
     bool save();
     bool setByName(const char *name, const char *value, char *out, size_t outMax);
     void formatAll(char *out, size_t outMax);
+    void writeAll(void (*write)(const char *text, void *ctx), void *ctx);
     bool setAllFromJson(const char *json, size_t len, char *out, size_t outMax);
     // False with the reason in out if any field is out of range.
     bool validate(const Conf &conf, char *out, size_t outMax);

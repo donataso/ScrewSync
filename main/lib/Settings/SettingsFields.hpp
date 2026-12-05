@@ -54,7 +54,10 @@ namespace Settings
     size_t fieldSize(const Field &field);
     // Parses value into the field of conf; false with the reason in out.
     bool parseField(const Field &field, const char *value, Conf &conf, char *out, size_t outMax);
-    // A JSON object of every field.
+    using Write = void (*)(const char *text, void *ctx);
+    // A JSON object of every field, in pieces.
+    void writeAll(const Conf &conf, Write write, void *ctx);
+    // writeAll into out, cut at outMax.
     void formatAll(const Conf &conf, char *out, size_t outMax);
     // The field as a G-code parameter: "_" + snake case, with "Du",
     // "DuPerMin" and "DuPerSec2" dropped (length: the value is in du).

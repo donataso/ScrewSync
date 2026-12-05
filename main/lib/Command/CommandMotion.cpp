@@ -26,13 +26,17 @@ namespace
     void jogStep(const char *v, char *out, size_t outMax)
     {
         long du;
-        if (!strcmp(v, "next")) {
+        bool custom = !strncmp(v, "custom ", 7);
+        if (custom) {
+            v = skipSpaces(v + 7);
+        }
+        if (!strcmp(v, "next") && !custom) {
             RunSettings::nextJogStep();
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
-        } else if (!*v) {
+        } else if (!*v && !custom) {
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
-        } else if (!Command::Detail::parseLong(v, du) || !RunSettings::setJogStepDu((int32_t)du)) {
-            snprintf(out, outMax, "err jog step <deci-microns> out of range");
+        } else if (!Command::Detail::parseLong(v, du) || !RunSettings::setJogStepDu((int32_t)du, true, custom)) {
+            snprintf(out, outMax, "err jog step [custom] <deci-microns> out of range");
         } else {
             snprintf(out, outMax, "ok step=%ld", du);
         }

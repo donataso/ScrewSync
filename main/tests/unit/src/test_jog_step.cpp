@@ -25,22 +25,34 @@ ZTEST_SUITE(jog_step, nullptr, nullptr, nullptr, nullptr, nullptr);
 ZTEST(jog_step, test_cycle_presets_then_custom)
 {
     const int32_t *p = stepPresets(false);
-    zassert_equal(nextStep(p[0], 123, false), p[1]);
-    zassert_equal(nextStep(p[1], 123, false), p[2]);
-    zassert_equal(nextStep(p[2], 123, false), 123);
-    zassert_equal(nextStep(123, 123, false), p[0]);
+    zassert_equal(nextStep({p[0], false}, 123, false).du, p[1]);
+    zassert_equal(nextStep({p[1], false}, 123, false).du, p[2]);
+    Step custom = nextStep({p[2], false}, 123, false);
+    zassert_equal(custom.du, 123);
+    zassert_true(custom.custom);
+    Step first = nextStep({123, true}, 123, false);
+    zassert_equal(first.du, p[0]);
+    zassert_false(first.custom);
 }
 
 ZTEST(jog_step, test_cycle_skips_missing_custom)
 {
     const int32_t *p = stepPresets(true);
-    zassert_equal(nextStep(p[2], 0, true), p[0]);
-    zassert_equal(nextStep(p[2], p[1], true), p[0]);
+    zassert_equal(nextStep({p[2], false}, 0, true).du, p[0]);
+}
+
+ZTEST(jog_step, test_custom_equal_to_a_preset_stays_custom)
+{
+    const int32_t *p = stepPresets(true);
+    Step custom = nextStep({p[2], false}, p[1], true);
+    zassert_equal(custom.du, p[1]);
+    zassert_true(custom.custom);
+    zassert_equal(nextStep({p[1], true}, p[1], true).du, p[0]);
 }
 
 ZTEST(jog_step, test_cycle_from_other_units)
 {
-    zassert_equal(nextStep(stepPresets(false)[1], 0, true), stepPresets(true)[0]);
+    zassert_equal(nextStep({stepPresets(false)[1], false}, 0, true).du, stepPresets(true)[0]);
 }
 
 ZTEST(jog_step, test_dial_mm)

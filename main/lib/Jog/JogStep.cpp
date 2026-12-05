@@ -52,19 +52,20 @@ namespace Jog
         return false;
     }
 
-    int32_t nextStep(int32_t current, int32_t custom, bool inch)
+    Step nextStep(Step current, int32_t custom, bool inch)
     {
         const int32_t *presets = stepPresets(inch);
-        for (size_t i = 0; i + 1 < STEP_PRESET_COUNT; i++) {
-            if (presets[i] == current) {
-                return presets[i + 1];
+        if (!current.custom) {
+            for (size_t i = 0; i + 1 < STEP_PRESET_COUNT; i++) {
+                if (presets[i] == current.du) {
+                    return {presets[i + 1], false};
+                }
+            }
+            if (current.du == presets[STEP_PRESET_COUNT - 1] && custom > 0) {
+                return {custom, true};
             }
         }
-        bool onLastPreset = current == presets[STEP_PRESET_COUNT - 1];
-        if (onLastPreset && custom > 0 && !isStepPreset(custom, inch)) {
-            return custom;
-        }
-        return presets[0];
+        return {presets[0], false};
     }
 
     int32_t dialStep(int32_t du, int32_t detents, int32_t multiplier, bool inch)

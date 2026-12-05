@@ -90,12 +90,11 @@ namespace
     void pushJogStep(int32_t stepDu)
     {
         const int32_t *presets = Jog::stepPresets(inchUnits());
-        bool custom = true;
+        bool custom = RunSettings::jogStepCustom();
         char key[KEY_MAX];
         char label[24];
         for (size_t i = 0; i < Jog::STEP_PRESET_COUNT; i++) {
-            bool selected = presets[i] == stepDu;
-            custom = custom && !selected;
+            bool selected = !custom && presets[i] == stepDu;
             snprintf(key, sizeof(key), "step%u", (unsigned)i);
             pushSelected(key, selected);
             formatLength(presets[i], label, sizeof(label));

@@ -55,7 +55,7 @@ namespace JogStepDial
         g_lastMoveMs = nowMs;
         bool inch = RunSettings::units() == RunSettings::Units::Inch;
         int32_t du = Jog::dialStep(RunSettings::jogStepDu(), (int32_t)delta, Jog::dialMultiplier(msPerDetent), inch);
-        RunSettings::setJogStepDu(du, false);
+        RunSettings::setJogStepDu(du, false, RunSettings::jogStepCustom());
         g_dirty = true;
     }
 }
