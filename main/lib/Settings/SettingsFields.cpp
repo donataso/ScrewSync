@@ -33,6 +33,7 @@ namespace
     constexpr double SECONDS_PER_MIN = 60.0;
     constexpr int32_t MAX_SPEED_STEPS = 1000000;
     constexpr int32_t MAX_ACCEL_STEPS = 100000000;
+    constexpr const char *PPR_FIELDS[] = {"handwheelPprZ", "handwheelPprX"};
 
     const Axis &axisOf(const Field &field, const Settings::Conf &conf)
     {
@@ -485,5 +486,19 @@ namespace Settings
             return true;
         }
         return false;
+    }
+
+    void migrate(Conf &conf, int64_t mask, int32_t fromVersion)
+    {
+        if (fromVersion < 1) {
+            // Handwheel PPR was counts per turn, twice the pulses.
+            for (const char *name : PPR_FIELDS) {
+                const Field *f = findField(name);
+                if (mask & (int64_t)BIT64(f - FIELDS)) {
+                    auto *ppr = (float *)fieldPtr(*f, conf);
+                    *ppr = MAX(*ppr / 2, (float)f->min);
+                }
+            }
+        }
     }
 }

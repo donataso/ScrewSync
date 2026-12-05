@@ -425,3 +425,56 @@ ZTEST(settings_fields, test_ngc_switches)
     zassert_false(parsed.ngcLogging);
     zassert_false(parsed.blockDelete);
 }
+
+namespace
+{
+    int64_t bitOf(const char *name)
+    {
+        return (int64_t)BIT64(findField(name) - FIELDS);
+    }
+}
+
+ZTEST(settings_fields, test_migrate_halves_handwheel_ppr_from_version_0)
+{
+    g_conf.z.handwheelPpr = 200;
+    g_conf.x.handwheelPpr = 400;
+    migrate(g_conf, bitOf("handwheelPprZ") | bitOf("handwheelPprX"), 0);
+    zassert_equal(g_conf.z.handwheelPpr, 100.0f);
+    zassert_equal(g_conf.x.handwheelPpr, 200.0f);
+}
+
+ZTEST(settings_fields, test_migrate_skips_fields_not_loaded)
+{
+    g_conf.z.handwheelPpr = 200;
+    g_conf.x.handwheelPpr = 400;
+    migrate(g_conf, bitOf("handwheelPprZ"), 0);
+    zassert_equal(g_conf.z.handwheelPpr, 100.0f);
+    zassert_equal(g_conf.x.handwheelPpr, 400.0f);
+}
+
+ZTEST(settings_fields, test_migrate_keeps_ppr_at_minimum)
+{
+    g_conf.z.handwheelPpr = 1;
+    migrate(g_conf, bitOf("handwheelPprZ"), 0);
+    zassert_equal(g_conf.z.handwheelPpr, (float)findField("handwheelPprZ")->min);
+}
+
+ZTEST(settings_fields, test_migrate_current_version_changes_nothing)
+{
+    g_conf.z.handwheelPpr = 200;
+    g_conf.x.handwheelPpr = 400;
+    migrate(g_conf, -1, CONFIG_VERSION);
+    zassert_equal(g_conf.z.handwheelPpr, 200.0f);
+    zassert_equal(g_conf.x.handwheelPpr, 400.0f);
+}
+
+ZTEST(settings_fields, test_migrate_backup_settings)
+{
+    char json[] = "{\"handwheelPprZ\":200,\"handwheelPprX\":300}";
+    int64_t mask = parseJson(json, strlen(json), g_conf);
+    zassert_true(mask > 0);
+    migrate(g_conf, mask, 0);
+    zassert_equal(g_conf.z.handwheelPpr, 100.0f);
+    zassert_equal(g_conf.x.handwheelPpr, 150.0f);
+    zassert_true(validate(g_conf, g_reason, sizeof(g_reason)), "%s", g_reason);
+}

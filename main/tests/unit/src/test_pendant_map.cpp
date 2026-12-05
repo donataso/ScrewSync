@@ -445,3 +445,89 @@ ZTEST(pendant_map, test_json_layer2)
     zassert_equal(find(back, 2)->buttons[0], LAYER2);
     zassert_equal(find(back, 2)->buttons2[1], Fn::Home);
 }
+
+ZTEST(pendant_map, test_unused_ids)
+{
+    zassert_str_equal(fnId(UNUSED), UNUSED_ID);
+    zassert_equal(findButtonFn(UNUSED_ID), (int)UNUSED);
+    zassert_str_equal(encoderTargetId(EncoderTarget::Unused), UNUSED_ID);
+    zassert_equal(findEncoderTarget(UNUSED_ID), (int)EncoderTarget::Unused);
+    zassert_true(layer2ButtonAllowed(UNUSED));
+    zassert_false(baseButtonAllowed(UNUSED));
+    zassert_false(buttonAllowed(UNUSED));
+    zassert_false(ledAllowed(UNUSED));
+}
+
+ZTEST(pendant_map, test_unused_layer2_does_nothing)
+{
+    TypeMap m = typeMap(1);
+    m.encoders[0] = {EncoderTarget::ZHandwheel, false, EncoderTarget::Unused};
+    m.buttons[1] = Fn::Stop;
+    m.buttons2[1] = UNUSED;
+    zassert_equal(m.encoderTarget(0, false), EncoderTarget::ZHandwheel);
+    zassert_equal(m.encoderTarget(0, true), EncoderTarget::None);
+    zassert_equal(m.buttonFn(1, false), Fn::Stop);
+    zassert_equal(m.buttonFn(1, true), NONE);
+    zassert_true(m.feeds(EncoderTarget::ZHandwheel));
+}
+
+ZTEST(pendant_map, test_stored_unused)
+{
+    Store store;
+    TypeMap a = typeMap(4);
+    a.encoders[0] = {EncoderTarget::XHandwheel, false, EncoderTarget::Unused};
+    a.buttons[1] = Fn::Stop;
+    a.buttons2[1] = UNUSED;
+    put(store, a);
+    toStored(store, g_stored);
+    Store back;
+    g_warnings = 0;
+    zassert_true(fromStored(g_stored, back, countWarning));
+    zassert_equal(g_warnings, 0);
+    const TypeMap *m = find(back, 4);
+    zassert_equal(m->encoders[0].target2, EncoderTarget::Unused);
+    zassert_equal(m->buttons2[1], UNUSED);
+
+    strcpy(g_stored.types[0].encoders[1].target, UNUSED_ID);
+    strcpy(g_stored.types[0].buttons[2], UNUSED_ID);
+    zassert_true(fromStored(g_stored, back, countWarning));
+    zassert_equal(find(back, 4)->encoders[1].target, EncoderTarget::None);
+    zassert_equal(find(back, 4)->buttons[2], NONE);
+    zassert_equal(g_warnings, 1);
+}
+
+ZTEST(pendant_map, test_json_unused)
+{
+    TypeMap m;
+    zassert_is_null(decodeText("{\"typeId\":2,\"encoders\":[{\"target\":\"zHandwheel\",\"target2\":\"unused\"}],"
+                               "\"buttons\":[\"stop\"],\"buttons2\":[\"unused\"]}",
+                               m),
+                    "%s", g_err);
+    zassert_equal(m.encoders[0].target2, EncoderTarget::Unused);
+    zassert_equal(m.buttons2[0], UNUSED);
+    zassert_not_null(decodeText("{\"typeId\":2,\"encoders\":[{\"target\":\"unused\"}]}", m));
+    zassert_not_null(decodeText("{\"typeId\":2,\"buttons\":[\"unused\"]}", m));
+
+    Store store;
+    TypeMap a = typeMap(2);
+    a.encoders[0] = {EncoderTarget::ZHandwheel, false, EncoderTarget::Unused};
+    a.buttons[0] = Fn::Stop;
+    a.buttons2[0] = UNUSED;
+    put(store, a);
+    PendantMapJson::Connected pendant = {false, 0, 0, 0, 0, false};
+    zassert_true(PendantMapJson::encode(store, pendant, g_json, sizeof(g_json)) > 0);
+    zassert_not_null(strstr(g_json, "\"target2\":\"unused\""));
+    zassert_not_null(strstr(g_json, "\"buttons2\":[\"unused\"]"));
+    zassert_is_null(strstr(g_json, "{\"id\":\"unused\""));
+}
+
+ZTEST(pendant_map, test_new_switch_targets)
+{
+    zassert_true(buttonAllowed(Fn::PrepareStart));
+    zassert_true(buttonAllowed(Fn::OverridesReset));
+    zassert_true(buttonAllowed(Fn::HandwheelFine));
+    zassert_true(layer2ButtonAllowed(Fn::PrepareStart));
+    zassert_true(ledAllowed(Fn::HandwheelFine));
+    zassert_false(ledAllowed(Fn::PrepareStart));
+    zassert_false(ledAllowed(Fn::OverridesReset));
+}

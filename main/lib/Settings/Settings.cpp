@@ -38,7 +38,6 @@ namespace
     int64_t g_loadedMask = 0;
 
     constexpr const char *VERSION_KEY = "configVersion";
-    constexpr const char *PPR_FIELDS[] = {"handwheelPprZ", "handwheelPprX"};
 
     struct Switch
     {
@@ -223,20 +222,6 @@ namespace Settings
         bool ok = saveField(*f);
         applyChanged();
         return ok;
-    }
-
-    void migrate(Conf &conf, int64_t mask, int32_t fromVersion)
-    {
-        if (fromVersion < 1) {
-            // Handwheel PPR was counts per turn, twice the pulses.
-            for (const char *name : PPR_FIELDS) {
-                const Field *f = findField(name);
-                if (mask & (int64_t)BIT64(f - FIELDS)) {
-                    auto *ppr = (float *)fieldPtr(*f, conf);
-                    *ppr = MAX(*ppr / 2, (float)f->min);
-                }
-            }
-        }
     }
 
     void formatAll(char *out, size_t outMax)

@@ -217,7 +217,7 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
     <Select className={TARGET_WIDTH} value={value} disabled={!editable} onChange={(ev) => onChange(ev.target.value)}>
       <option value="">{emptyLabel}</option>
       {layer2 && <option value={UNUSED_ID}>Not used</option>}
-      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, value === UNUSED_ID ? "" : value).map((id) => (
+      {targetOptions(loaded.doc.encoderTargets, loaded.disabled, value).map((id) => (
         <option key={id} value={id}>
           {ENCODER_TARGET_LABELS[id] ?? fnLabel(id)}
         </option>
@@ -263,7 +263,7 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                     <FnSelect
                       className={TARGET_WIDTH}
                       value={id}
-                      options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, id === LAYER2_ID ? "" : id)}
+                      options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, id)}
                       fns={loaded.fns}
                       layerChoice
                       disabled={!editable}
@@ -273,11 +273,7 @@ function PendantEditor({ loaded, live, reload }: { loaded: Loaded; live: Live; r
                       <FnSelect
                         className={TARGET_WIDTH}
                         value={map.buttons2[i]}
-                        options={targetOptions(
-                          buttonTargets(loaded.doc),
-                          loaded.disabled,
-                          map.buttons2[i] === UNUSED_ID ? "" : map.buttons2[i],
-                        )}
+                        options={targetOptions(buttonTargets(loaded.doc), loaded.disabled, map.buttons2[i])}
                         fns={loaded.fns}
                         emptyLabel="Same as base"
                         unusedChoice

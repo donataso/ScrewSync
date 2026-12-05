@@ -84,7 +84,8 @@ export function withBaseButton(map: PendantTypeJson, i: number, id: string): Pen
 /** Target ids without a disabled feature; current stays listed so the select shows it. */
 export function targetOptions(targets: PendantTargetJson[], disabled: string[], current: string): string[] {
   const ids = targets.filter((t) => !t.features?.some((f) => disabled.includes(f))).map((t) => t.id)
-  return current && !ids.includes(current) ? [...ids, current] : ids
+  const fixedChoice = current === LAYER2_ID || current === UNUSED_ID
+  return current && !fixedChoice && !ids.includes(current) ? [...ids, current] : ids
 }
 
 /** Indexes whose count differs between two live pushes. */
