@@ -17,4 +17,5 @@ a web client.
 - [docs/homing.md](docs/homing.md) — homing cycle, sensors and wiring
 - [docs/probe.md](docs/probe.md) — probe hardware, settings and cycle
 - [docs/calibration.md](docs/calibration.md) — calibration checks in the web client
+- [docs/pendant.md](docs/pendant.md) — pendant wiring, map, firmware update, protocol
 - [pendant/README.md](pendant/README.md) — pendant firmware, board, build and flash

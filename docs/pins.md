@@ -62,6 +62,14 @@ Each encoder has a filter, in µs:
 - A switch sends the same command as the display, with the same refusal
   rules. A refused command shows as a toast on the display.
 - "Start here" starts the job at once, without Prepare.
+- "Prepare / start here" acts as the display's start button: Prepare
+  first, then start. It does nothing while a job runs.
+- "Stop" stops a running job. While no job runs, it first closes a shown
+  message, then the run view, as a tap and Back on the display. With
+  nothing to close, it sends `stop`.
+- "Reset overrides" sets the feed override to 100% and clears the jog
+  speed.
+- "Handwheel x0.1" toggles fine handwheel travel. It is not saved.
 - "Go to zero" moves Z to 0, then X to 0 (the routine `o<zero>`).
 - "G54" to "G59" select the work coordinate system. Systems G55 to G59
   need home inputs.

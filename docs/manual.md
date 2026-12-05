@@ -59,7 +59,12 @@ How to operate ScrewSync. For wiring and flashing, see
 ## Axes and jog
 
 - The handwheels move the axes too. The travel for one handwheel turn is
-  a setting for each axis.
+  a setting for each axis. Handwheel x0.1 makes the travel finer.
+- Slow handwheel turns move the axis smoothly, not in steps.
+- Handwheels do not use the jog speed. They are capped at the axis rapid
+  speed.
+- An optional pendant adds handwheels, an encoder and buttons. See
+  [pendant.md](pendant.md).
 - Physical jog buttons, a step cycle button and a step encoder can be
   added. See [pins.md](pins.md#jog).
 - Turn an axis off to de-energize its motor and crank by hand. The

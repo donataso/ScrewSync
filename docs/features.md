@@ -88,7 +88,9 @@ Multi-pass modes show the pass number, and can skip a pass.
 ## Manual control
 
 - Jog: tap for one step, hold to move continuously with acceleration.
-- Handwheels on both axes.
+- Handwheels on both axes, smooth at slow turns, with a x0.1 toggle.
+- Optional pendant: handwheels, an encoder and buttons over a UART cable,
+  with a second button layer. See [pendant.md](pendant.md).
 - Separate acceleration and deceleration per axis. Friction helps the motor
   stop, so an axis can stop faster than it starts.
 - Per-axis enable/disable, de-energizing the motor for manual cranking.

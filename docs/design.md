@@ -78,6 +78,24 @@ User side: [pins.md](pins.md).
 - The firmware (`PinMap::validate`) and the web client (`validate`,
   `nameIssues` in `web/client/pins.ts`) must check the same rules.
 
+## Settings format
+
+- `Settings::CONFIG_VERSION` is the format of the settings. NVS keeps it
+  as `configVersion`, and the backup has it at the top level. A missing
+  version is 0.
+- `Settings::migrate` converts older settings to the current format, at
+  boot and on restore before validation.
+
+## Threads and watchdog
+
+- WiFi must never block anything: it is mostly a config interface. All
+  network threads (WiFi, HTTP server, WebSocket workers) run below the
+  machine threads. The priorities are in `main/prj.conf` and the thread
+  definitions.
+- Each machine thread feeds its own watchdog channel. On a stall, the log
+  names the thread and dumps all threads (entry, priority, state, running,
+  stalled), then the board resets.
+
 ## Smoke tests
 
 - `tests/smoke/`, run on real hardware with `<t>-smoke` (automatic) and
