@@ -75,7 +75,7 @@ jobs:
         run: |
           . ~/zephyrproject/.venv/bin/activate
           cd ~/zephyrproject
-          west sdk install --version $SDK_VERSION --install-dir $ZEPHYR_SDK_INSTALL_DIR -t xtensa-espressif_esp32s3_zephyr-elf -t riscv64-zephyr-elf
+          west sdk install --version $SDK_VERSION --install-dir $ZEPHYR_SDK_INSTALL_DIR -t xtensa-espressif_esp32s3_zephyr-elf riscv64-zephyr-elf
 
       # Keeps the Nextion firmware that nxwright downloads.
       - name: Cache nxwright
