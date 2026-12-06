@@ -41,6 +41,9 @@ namespace Mode::Detail
     int32_t peckPasses(int32_t depthDu, int32_t peckDu);
     int64_t peckDepthDu(int32_t pass, int32_t passes, int32_t peckDu, int32_t depthDu);
 
+    // target held between a and b, in either order.
+    int64_t clampToSpan(int64_t target, int64_t a, int64_t b);
+
     // Quarter ellipse of half-axes a (along Z) and b (along X), from angle 0
     // to a quarter turn. Point as du offsets from the corner, x <= 0 = into
     // the stock.

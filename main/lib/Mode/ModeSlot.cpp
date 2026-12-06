@@ -42,7 +42,7 @@ namespace
     Slot g_params = {0, false, 0, 0, 5, false};
 
     const Param PARAMS[] = {
-        {"speed", Kind::Du, offsetof(Slot, speedDuPerMin), 0, MAX_SPEED_DU_PER_MIN, true, true},
+        {"speed", Kind::Du, offsetof(Slot, speedDuPerMin), 0, MAX_SPEED_DU_PER_MIN, false, true},
         {"dir", Kind::Flag, offsetof(Slot, reverse), 0, 0, false, false, "-|+"},
         {"length", Kind::Du, offsetof(Slot, lengthDu), 0, MAX_LENGTH_DU, false, true},
         {"depth", Kind::Du, offsetof(Slot, depthDu), 0, MAX_LENGTH_DU, false, true},

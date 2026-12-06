@@ -174,8 +174,11 @@ User side: [pins.md](pins.md).
   runner scans a program or routine call before the first move and checks
   each move again before it starts. `Status` reports an unavailable axis as
   not enabled.
-- A running mode owns the axes it drives. Any jog on an owned axis
-  (handwheel, display button, `jog` command) stops the mode, then moves.
+- A running mode owns the axes it drives. While `Mode::busy()` (a mode
+  runs or is paused, MDI or homing), `Jog` refuses jogs and drops handwheel
+  counts on both axes, `Mode::setParam` refuses every param but a live one
+  of the running mode, `power`, `jog step`, `jog fine` and `jog speed` are
+  refused, and the step and rapid dials are ignored.
 - MDI lines run on the G-code step runner when no mode runs, and own both
   axes while they move.
 - Positions are in du. `Machine::position()` is the machine coordinate,

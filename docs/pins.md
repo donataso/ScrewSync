@@ -86,7 +86,7 @@ Each encoder has a filter, in µs:
 
 ## Feed override encoder
 
-- Each pulse changes the feed override of the running job by 1%.
+- Each pulse changes the feed override of the running job by one step.
 - Turns while no job with a feed override runs are ignored, with no toast.
 
 ## Jog

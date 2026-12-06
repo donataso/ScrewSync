@@ -105,6 +105,8 @@ function layoutPanel(shown: number):
   vis ovrMinus,v
   vis ovr,v
   vis ovrPlus,v
+  v = chrome && runDirOn.val ? 1 : 0
+  vis runDir,v
   var armed = chrome && runView.val == RUN_ARMED ? 1 : 0
   v = chrome && !armed && !canSkip.val && !(gcodeOn.val && gcodePaused.val) && !(probeOn.val && !running.val) ? 1 : 0
   vis startStop,v
@@ -143,15 +145,17 @@ function refreshPanel():
 function openCell(cmd: text, kind: number, slot: number):
   if (kind == KIND_LATCH) {
     send(cmd)
-  } else if (kind != KIND_PIN && kind != KIND_INFO) {
+  } else if (kind != KIND_PIN && kind != KIND_INFO && !locked.val) {
     kpCmd.txt = cmd
     openKeypad(KEYPAD_LEFT, TARGET_CELL, kind, slot)
   }
 
 // A toggle cell's command holds both choices, "a|b".
 function sendChoice(cmds: text, index: number):
-  spstr cmds,choice.txt,"|",index
-  send(choice.txt)
+  if (!locked.val) {
+    spstr cmds,choice.txt,"|",index
+    send(choice.txt)
+  }
 
 // Clicked by the firmware after a cell kind or canSkip changes.
 on layoutSync.down:
@@ -254,22 +258,22 @@ on gcodeStop.up:
   send("stop")
 
 on probeUp.up:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     send("o<probe> call [1] [-1]")
   }
 
 on probeDown.up:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     send("o<probe> call [1] [1]")
   }
 
 on probeLeft.up:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     send("o<probe> call [0] [-1]")
   }
 
 on probeRight.up:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     send("o<probe> call [0] [1]")
   }
 
@@ -286,6 +290,11 @@ on ovr.up:
 on ovrPlus.up:
   if (running.val) {
     send("override +")
+  }
+
+on runDir.up:
+  if (runDirOn.val) {
+    send(runDirCmd.txt)
   }
 
 on c0.up:

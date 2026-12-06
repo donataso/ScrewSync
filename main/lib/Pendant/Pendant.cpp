@@ -18,6 +18,7 @@
 #include "Pendant.hpp"
 #include "Handwheel.hpp"
 #include "Jog.hpp"
+#include "Mode.hpp"
 #include "Motion.hpp"
 #include "Outputs.hpp"
 #include "PendantLayers.hpp"
@@ -225,6 +226,9 @@ namespace
 
     void turnRapid(int32_t edges, int64_t nowMs)
     {
+        if (Mode::busy()) {
+            return;
+        }
         int32_t before = Stepper::speedOverride();
         int32_t speed = g_rapid.turn(edges, (uint32_t)nowMs, before, rapidMaxDuPerMin());
         if (speed != before) {

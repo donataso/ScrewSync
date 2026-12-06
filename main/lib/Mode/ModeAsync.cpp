@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "ModeInternal.hpp"
+#include "ModeMath.hpp"
 #include "Settings.hpp"
 #include "StepperRamp.hpp"
 #include <stddef.h>
@@ -41,15 +42,21 @@ namespace
     Async g_params = {0, false, Stepper::Axis::Z, 0};
 
     const Param PARAMS[] = {
-        {"speed", Kind::Du, offsetof(Async, speedDuPerMin), 0, MAX_SPEED_DU_PER_MIN, true, true},
-        {"dir", Kind::Flag, offsetof(Async, reverse), 0, 0, false, false, "-|+"},
+        {"speed", Kind::Du, offsetof(Async, speedDuPerMin), 0, MAX_SPEED_DU_PER_MIN, false, true},
+        {"dir", Kind::Flag, offsetof(Async, reverse), 0, 0, true, false, "-|+"},
         {"axis", Kind::Axis, offsetof(Async, axis), 0, 0, false},
         {"stop-after", Kind::Du, offsetof(Async, stopAfterDu), 0, MAX_LENGTH_DU, false},
     };
 
     int g_direction;
     bool g_hasEnd;
+    int64_t g_startSteps;
     int64_t g_endSteps;
+
+    int direction()
+    {
+        return feedDirection(signedDu(g_params.speedDuPerMin, g_params.reverse));
+    }
 
     const char *startMode(int64_t)
     {
@@ -60,10 +67,11 @@ namespace
         if (refusal) {
             return refusal;
         }
-        g_direction = feedDirection(signedDu(g_params.speedDuPerMin, g_params.reverse));
+        g_direction = direction();
         g_hasEnd = g_params.stopAfterDu > 0;
+        g_startSteps = Stepper::position(g_params.axis);
         if (g_hasEnd) {
-            g_endSteps = Stepper::position(g_params.axis) + g_direction * duToSteps(g_params.axis, g_params.stopAfterDu);
+            g_endSteps = g_startSteps + g_direction * duToSteps(g_params.axis, g_params.stopAfterDu);
         }
         return nullptr;
     }
@@ -80,18 +88,24 @@ namespace
         int64_t target = Stepper::position(axis) + g_direction * Stepper::runAheadDistance(speed, cfg.accelerationSteps,
                                                                                            cfg.decelerationSteps, speed,
                                                                                            HORIZON_US);
-        if (g_hasEnd && (g_direction > 0 ? target > g_endSteps : target < g_endSteps)) {
-            target = g_endSteps;
+        if (g_hasEnd) {
+            target = clampToSpan(target, g_startSteps, g_endSteps);
         }
         Stepper::moveTo(axis, target, speed);
         if (g_hasEnd && Stepper::arrived(axis) && Stepper::position(axis) == g_endSteps) {
             finish();
         }
     }
+
+    const char *onLiveChange(const void *)
+    {
+        g_direction = direction();
+        return nullptr;
+    }
 }
 
 namespace Mode::Detail
 {
     const Ops ASYNC = {false, &g_params, sizeof(g_params), PARAMS, ARRAY_SIZE(PARAMS), startMode, tickMode,
-                       nullptr, nullptr, nullptr, nullptr};
+                       onLiveChange, nullptr, nullptr, nullptr};
 }

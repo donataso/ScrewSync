@@ -47,6 +47,7 @@ namespace Status
         const char *state; // Machine::stateName()
         const char *mode;
         bool running;
+        bool busy; // a job, MDI or homing runs
         bool ready;
         const char *units;
         int32_t jogStepDu;

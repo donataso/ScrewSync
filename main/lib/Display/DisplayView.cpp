@@ -32,6 +32,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
+#include <initializer_list>
 
 using namespace Display::Detail;
 using namespace Display::Theme;
@@ -41,6 +42,11 @@ LOG_MODULE_DECLARE(display);
 
 namespace
 {
+    constexpr int LOCK_NONE = 0;
+    constexpr int LOCK_JOB = 1;
+    // MDI or homing: the display takes only estop.
+    constexpr int LOCK_ALL = 2;
+
     uint32_t g_lastPushMs = 0;
     RunView g_runView;
     // Set by Display::prepare, taken by the push.
@@ -51,7 +57,7 @@ namespace
     atomic_t g_previewLoaded = ATOMIC_INIT(0);
     Display::PreviewMapping g_previewMapping;
 
-    void pushAxis(char letter, const Status::Axis &a)
+    void pushAxis(char letter, const Status::Axis &a, bool locked)
     {
         bool z = letter == 'z';
         int on = z ? COLOR_Z : COLOR_X;
@@ -68,29 +74,32 @@ namespace
         snprintf(key, sizeof(key), "%cPos", letter);
         pushColor(key, "pco", a.enabled ? COLOR_TEXT : COLOR_DIM);
 
+        bool usable = a.enabled && !locked;
         snprintf(key, sizeof(key), "%cZero", letter);
-        pushColor(key, "bco", a.enabled ? COLOR_ZERO : COLOR_AXIS_OFF);
-        pushColor(key, "bco2", a.enabled ? COLOR_ZERO_PRESSED : COLOR_AXIS_OFF);
-        pushColor(key, "pco", a.enabled ? COLOR_TEXT : COLOR_DIM);
+        pushColor(key, "bco", usable ? COLOR_ZERO : COLOR_AXIS_OFF);
+        pushColor(key, "bco2", usable ? COLOR_ZERO_PRESSED : COLOR_AXIS_OFF);
+        pushColor(key, "pco", usable ? COLOR_TEXT : COLOR_DIM);
 
-        static const char *const SUFFIXES[] = {"Enable", "Minus", "Plus"};
+        static const char *const JOG[] = {"Minus", "Plus"};
         static const char *const PROBE_Z[] = {"probeLeft", "probeRight"};
         static const char *const PROBE_X[] = {"probeUp", "probeDown"};
-        auto pushAxisButton = [&](const char *name) {
-            pushColor(name, "bco", a.enabled ? on : COLOR_AXIS_OFF);
-            pushColor(name, "bco2", a.enabled ? onPressed : COLOR_AXIS_OFF);
-            pushColor(name, "pco", a.enabled ? COLOR_TEXT : COLOR_DIM);
+        auto pushAxisButton = [&](const char *name, bool active, bool dim) {
+            pushColor(name, "bco", active ? on : COLOR_AXIS_OFF);
+            pushColor(name, "bco2", active ? onPressed : COLOR_AXIS_OFF);
+            pushColor(name, "pco", dim ? COLOR_DIM : COLOR_TEXT);
         };
-        for (const char *suffix : SUFFIXES) {
+        snprintf(key, sizeof(key), "%cEnable", letter);
+        pushAxisButton(key, a.enabled, !a.enabled || locked);
+        for (const char *suffix : JOG) {
             snprintf(key, sizeof(key), "%c%s", letter, suffix);
-            pushAxisButton(key);
+            pushAxisButton(key, usable, !usable);
         }
         for (const char *name : z ? PROBE_Z : PROBE_X) {
-            pushAxisButton(name);
+            pushAxisButton(name, usable, !usable);
         }
     }
 
-    void pushJogStep(int32_t stepDu)
+    void pushJogStep(int32_t stepDu, bool locked)
     {
         const int32_t *presets = Jog::stepPresets(inchUnits());
         bool custom = RunSettings::jogStepCustom();
@@ -100,6 +109,7 @@ namespace
             bool selected = !custom && presets[i] == stepDu;
             snprintf(key, sizeof(key), "step%u", (unsigned)i);
             pushSelected(key, selected);
+            pushColor(key, "pco", locked ? COLOR_DIM : COLOR_TEXT);
             formatLength(presets[i], label, sizeof(label));
             trimZeros(label);
             snprintf(key, sizeof(key), "step%u.txt", (unsigned)i);
@@ -108,6 +118,7 @@ namespace
             pushNum(key, presets[i]);
         }
         pushSelected("stepCustom", custom);
+        pushColor("stepCustom", "pco", locked ? COLOR_DIM : COLOR_TEXT);
         formatLength(stepDu, label, sizeof(label));
         trimZeros(label);
         pushText("stepCustom.txt", "%s", custom ? label : "...");
@@ -278,9 +289,9 @@ namespace
         if (pushText("modeName.txt", "%s", label)) {
             writeCommand("click modeSync,1");
         }
-        pushMenu(current);
+        pushMenu(current, s.busy);
         bool layoutChanged = pinsOpen() ? pushPins() : networkOpen() ? pushNetwork()
-                                                                     : pushPanel(current, s.params);
+                                                                     : pushPanel(current, s.params, s.busy);
         if (atomic_clear(&g_armRequested)) {
             g_runView.arm(current);
         }
@@ -290,6 +301,7 @@ namespace
         RunState view = g_runView.update(current, s.running);
         layoutChanged |= pushRun(current, s.running, s.homing, s.ready, s.job, view);
         layoutChanged |= pushOverride(current, s.running, s.feedOverridePct, view);
+        layoutChanged |= pushRunDir(current, s.params, view == RunState::Running && !Mode::gcodeRunning());
         layoutChanged |= pushLeadIn(view, s.rpm);
         layoutChanged |= pushNum("picOn.val", current == Mode::Id::Gcode && atomic_get(&g_previewLoaded));
         layoutChanged |= pushGcode(current, s);
@@ -325,12 +337,16 @@ namespace
     constexpr int HOME_ALL = 1;
     constexpr int HOME_BUSY = 2;
     constexpr int HOME_NO_SENSORS = 3;
+    constexpr int HOME_LOCKED = 4;
     constexpr int WCS_COUNT = 6;
 
     int homeState(const Status::Snapshot &s)
     {
         if (s.homing) {
             return HOME_BUSY;
+        }
+        if (s.busy) {
+            return HOME_LOCKED;
         }
         bool zHomed = !HomeInput::present(Stepper::Axis::Z) || s.z.homed;
         bool xHomed = !HomeInput::present(Stepper::Axis::X) || s.x.homed;
@@ -342,6 +358,7 @@ namespace
         bool sensors = HomeInput::sensors();
         bool changed = pushNum("homeState.val", sensors ? homeState(s) : HOME_NO_SENSORS);
         pushText("wcsBtn.txt", "%s", s.wcs);
+        pushColor("wcsBtn", "pco", s.busy ? COLOR_DIM : COLOR_TEXT);
         for (int i = 0; i < WCS_COUNT; i++) {
             char key[KEY_MAX];
             snprintf(key, sizeof(key), "wcs%d", i);
@@ -372,11 +389,18 @@ namespace Display::Detail
         pushText("angle.txt", "%.1f\xC2\xB0", (double)s.angleDeg);
         pushNum("unitsInch.val", inchUnits());
         pushNum("diaMode.val", diameterMode());
+        int lock = s.busy ? LOCK_ALL : LOCK_NONE;
+        if (pushNum("locked.val", s.running ? LOCK_JOB : lock)) {
+            writeCommand("click lockSync,1");
+        }
         pushSelected("unitMm", !inchUnits());
         pushSelected("unitIn", inchUnits());
-        pushAxis('z', s.z);
-        pushAxis('x', s.x);
-        pushJogStep(s.jogStepDu);
+        for (const char *name : {"unitMm", "unitIn", "xRadius", "xDiameter"}) {
+            pushColor(name, "pco", s.busy ? COLOR_DIM : COLOR_TEXT);
+        }
+        pushAxis('z', s.z, s.busy);
+        pushAxis('x', s.x, s.busy);
+        pushJogStep(s.jogStepDu, s.busy);
         pushMode(s);
         pushPinsView();
         pushNetworkView();

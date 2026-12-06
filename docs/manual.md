@@ -74,8 +74,8 @@ How to operate ScrewSync. For wiring and flashing, see
 - At power-on, the Boot state setting sets the motors (see [Estop](#estop)).
   The motor on/off state is not saved.
 - `power on|off [z|x]` turns the motors on or off, both without an axis.
-- A jog on an axis that a running job drives stops the job, then moves the
-  axis. This applies to every mode and to the handwheels.
+- While a job, MDI or homing runs, jog and the handwheels are refused on
+  all axes (see [Control lock](#control-lock)).
 
 ## Estop
 
@@ -142,12 +142,34 @@ How to operate ScrewSync. For wiring and flashing, see
   rapids. Thread has no override. Each start resets it to 100%.
 - Stop ends the job with a controlled stop.
 
+### Control lock
+
+- While a job runs or is paused (`M0`/`M1`), you can use: Stop, estop, the
+  feed override, the direction in Gear and Async, skip, mist, and the
+  actions that only show data. Start only continues a pause.
+- All other actions are refused with a message: jog and the handwheels
+  on all axes, from all sources, jog step, fine and speed, motor power,
+  mode values, mode change, settings, zero, homing, G-code and MDI. The
+  step and rapid dials are ignored.
+- While MDI or homing runs, the same actions are refused. The display
+  takes only estop.
+- The display shows the buttons of refused actions dimmed. They do
+  nothing. The web client disables the MDI input, motor power, Home and
+  the work coordinate system.
+
 ## Modes
 
 - **Gear**: the axis follows the spindle at the set feed per revolution.
   Optional taper (Z only) and stop after a length.
 - **Async**: the axis feeds per minute, independent of the spindle.
   Optional stop after a length.
+- Gear and Async: the direction button of the running view reverses the
+  feed while the job runs. Gear with a taper has no reverse. With a stop
+  length, the axis moves only between its start position and the stop
+  point: a reverse runs back only to the start. Without a stop length, the
+  axis runs until you stop or reverse it.
+- Gear has no phase guard on a reverse: the axis links to the spindle
+  again at once. A reverse does not keep the thread phase.
 - **Turn**: axis Z turns (depth on X), axis X faces (depth on Z). Internal
   reverses the depth direction. Finish is an allowance: the passes cut
   the depth less the finish, then one finish pass cuts to the full depth

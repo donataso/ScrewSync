@@ -48,7 +48,7 @@ namespace
     Part g_params = {0, 0, 0, false, false};
 
     const Param PARAMS[] = {
-        {"pitch", Kind::Du, offsetof(Part, pitchDu), 0, MAX_PITCH_DU, true, true},
+        {"pitch", Kind::Du, offsetof(Part, pitchDu), 0, MAX_PITCH_DU, false, true},
         {"depth", Kind::Du, offsetof(Part, depthDu), 0, MAX_LENGTH_DU, false, true},
         {"peck", Kind::Du, offsetof(Part, peckDu), 0, MAX_LENGTH_DU, false},
         {"internal", Kind::Flag, offsetof(Part, internal), 0, 0, false},

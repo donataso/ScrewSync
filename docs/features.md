@@ -13,8 +13,8 @@
 ## Modes
 
 - **Gear**: feed per spindle rev (presets or TPI entry), direction, Z or X,
-  optional taper, optional stop after a length.
-- **Async**: feed per minute, independent of spindle rotation.
+  optional taper, optional stop after a length. Live reverse.
+- **Async**: feed per minute, independent of spindle rotation. Live reverse.
 - **Turn**: turning (Z) or facing (X), multi-pass, external/internal.
   Optional finish pass with its own feed, and a spring pass.
 - **Thread**: see below.
@@ -101,7 +101,8 @@ Multi-pass modes show the pass number, and can skip a pass.
 
 - Spindle direction check: Turn, Thread, Part and Ellipse stop if the
   spindle turns the wrong way.
-- Any jog on an axis a running job drives stops the job.
+- Controls lock while a job runs or is paused: jog, handwheels, mode
+  values, mode change, settings, zero, G-code and MDI are refused.
 - A job off zero starts only on a choice: go to start, or start here.
 - Boot state setting: start in estop, with estop off, or with estop off and
   motors on. Estop stops all motion and turns the motors off, with no

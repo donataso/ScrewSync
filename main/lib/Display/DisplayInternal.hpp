@@ -59,9 +59,12 @@ namespace Display::Detail
     bool pushNetwork();
     void pushNetworkView();
 
-    void pushMenu(Mode::Id current);
+    // locked: a job runs, so mode picks and value cells are inactive.
+    void pushMenu(Mode::Id current, bool locked);
     // Returns whether any cell's type changed.
-    bool pushPanel(Mode::Id id, const char *params);
+    bool pushPanel(Mode::Id id, const char *params, bool locked);
+    // Gear and Async direction button of the running view; returns whether it toggled.
+    bool pushRunDir(Mode::Id id, const char *params, bool running);
 
     void armRunView(bool armed);
     // Closes an open or requested run view on the next push. False if none.

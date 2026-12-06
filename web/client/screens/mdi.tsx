@@ -42,6 +42,7 @@ export function MdiScreen() {
   const logEnd = useRef<HTMLDivElement>(null)
   const queue = useMemo(() => new MdiQueue(sendCommand, setLog), [])
   const homed = !!state && state.z.homed && (!capabilities?.has_x_motor || state.x.homed)
+  const locked = !!state && (state.running || state.homing)
 
   useEffect(() => {
     logEnd.current?.scrollIntoView({ block: "nearest" })
@@ -123,18 +124,18 @@ export function MdiScreen() {
           ) : (
             <Button onClick={() => queue.sendNow("estop on")}>EStop off</Button>
           )}
-          <Button variant={state.z.enabled ? "primary" : "secondary"} onClick={() => queue.sendNow(`power ${state.z.enabled ? "off" : "on"} z`)}>
+          <Button variant={state.z.enabled ? "primary" : "secondary"} disabled={locked} onClick={() => queue.sendNow(`power ${state.z.enabled ? "off" : "on"} z`)}>
             Z motor {state.z.enabled ? "on" : "off"}
           </Button>
           {capabilities?.has_x_motor && (
-            <Button variant={state.x.enabled ? "primary" : "secondary"} onClick={() => queue.sendNow(`power ${state.x.enabled ? "off" : "on"} x`)}>
+            <Button variant={state.x.enabled ? "primary" : "secondary"} disabled={locked} onClick={() => queue.sendNow(`power ${state.x.enabled ? "off" : "on"} x`)}>
               X motor {state.x.enabled ? "on" : "off"}
             </Button>
           )}
           {capabilities?.has_endstops && (
             <Button
               variant={homed ? "primary" : "secondary"}
-              disabled={state.homing}
+              disabled={locked}
               onClick={() => queue.enqueue([homed ? "unhome" : "home"])}
             >
               {state.homing ? "Homing" : homed ? "Homed" : "Not homed"}
@@ -143,6 +144,7 @@ export function MdiScreen() {
           <Select
             className="ml-auto"
             aria-label="Work coordinate system"
+            disabled={locked}
             value={state.wcs ?? "G54"}
             onChange={(e) => {
               queue.enqueue([e.target.value])
@@ -168,14 +170,15 @@ export function MdiScreen() {
       <div className="mt-2 flex gap-2">
         <TextInput
           autoFocus
-          className="w-full font-mono"
+          className="w-full font-mono disabled:opacity-50"
+          disabled={!!state?.running}
           value={input}
           onChange={(e) => {
             setInput(e.target.value)
           }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          placeholder="G-code (LinuxCNC) or a command, e.g. G91 G0 Z-1"
+          placeholder={state?.running ? "Locked while a job runs" : "G-code (LinuxCNC) or a command, e.g. G91 G0 Z-1"}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"

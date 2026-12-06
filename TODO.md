@@ -36,26 +36,5 @@
   - G4, G7, G76, G95.
   - Spindle speed and spindle-at-speed: M3–M5, S, G96, G97. Until then
     `_rpm` and `_spindle_on` are 0, and `_spindle_at_speed` is 1.
-- Lock controls while an operation runs or is paused (`M0`/`M1`).
-  - Allowed: Stop, E-stop, feed overrides, `dir` in Gear, skip step,
-    coolant/mist (also from a mapped button), read-only actions (page
-    navigation, DRO, status, logs), Start to resume a pause.
-  - Refused, with a message: jog and handwheel on every axis, from every
-    source (display, web, serial, pendant); all other mode parameters,
-    pitch included; mode change; settings; zero; G-code and MDI start.
-  - Firmware refuses the command, so every source gets the same rule.
-  - Display: buttons for refused actions are disabled while locked.
-  - Web: the MDI input is disabled while locked.
 - Display MDI window with an on-screen keypad that has all characters
   useful in G-code.
-- Live reverse in Gear and Async.
-  - `dir` becomes live in Async too.
-  - Running view: direction button for Gear and Async, hidden when taper
-    is set.
-  - With stop-after set, a live reverse runs only back to the start
-    position of the operation (not zero after Start here), so the axis
-    moves between start and end. Without stop-after, it runs until stopped
-    or reversed.
-  - Gear has no phase guard on reverse: a reverse re-links to the spindle
-    at once and does not keep the thread phase. Document this in the
-    manual.

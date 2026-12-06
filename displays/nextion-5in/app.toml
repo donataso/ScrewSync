@@ -15,6 +15,7 @@ pictures = [
     "icons/home_all",
     "icons/home_busy",
     "icons/estop_big",
+    "icons/home_off",
 ]
 fonts = [
     "NotoSans24",

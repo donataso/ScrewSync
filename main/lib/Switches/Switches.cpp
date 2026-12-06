@@ -200,14 +200,14 @@ namespace
         t.button = {false, false, held, 0, 0};
     }
 
-    // One percent per pulse. Turns while no job takes a feed override are dropped.
+    // Turns while no job takes a feed override are dropped.
     void feedDial()
     {
         int64_t count = Handwheel::feedOverride();
         int64_t delta = count - g_feedCount;
         g_feedCount = count;
         if (delta != 0) {
-            Mode::setFeedOverride(Mode::feedOverride() + (int32_t)delta);
+            Mode::setFeedOverride(Mode::feedOverride() + (int32_t)delta * Mode::OVERRIDE_DIAL_STEP_PCT);
         }
     }
 

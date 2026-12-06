@@ -45,6 +45,7 @@ namespace Status
         s.x = axisStatus(Stepper::Axis::X);
         s.mode = Mode::name(Mode::current());
         s.running = Mode::running();
+        s.busy = Mode::busy();
         s.ready = Mode::ready();
         s.units = Settings::unitsName();
         s.jogStepDu = RunSettings::jogStepDu();
