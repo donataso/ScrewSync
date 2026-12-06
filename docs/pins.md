@@ -63,7 +63,8 @@ Each encoder has a filter, in µs:
   rules. A refused command shows as a toast on the display.
 - "Start here" starts the job at once, without Prepare.
 - "Prepare / start here" acts as the display's start button: Prepare
-  first, then start. It does nothing while a job runs.
+  first, then start. On the MDI page, it acts as SEND. It does nothing
+  while a job runs.
 - "Stop" stops a running job. While no job runs, it first closes a shown
   message, then the run view, as a tap and Back on the display. With
   nothing to close, it sends `stop`.

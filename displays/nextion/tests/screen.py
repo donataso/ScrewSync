@@ -5,8 +5,8 @@ from nxwright.testing import SourceFolderRunner
 SCREEN = SourceFolderRunner(Path(__file__).resolve().parent.parent / "5in")
 
 
-def run(events, values, text=None):
-    return SCREEN.run("page0", [tuple(e.split(".")) for e in events], {"tmJog.en": 0, **values}, text=text,
+def run(events, values, text=None, page="page0"):
+    return SCREEN.run(page, [tuple(e.split(".")) for e in events], {"tmJog.en": 0, **values}, text=text,
                       blank_fields=True)
 
 

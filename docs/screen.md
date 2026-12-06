@@ -42,8 +42,9 @@
   firmware to resync and push that page.
 - `ui ...` lines are display-local navigation (thread picker tab, `ui pins
   on|off` for the Pins view, `ui network on|off` for the Network view, `ui
-  run on|off` for the running view, `ui page <n>` for a mode's cell page),
-  handled by the Display link, not the command dispatcher.
+  run on|off` for the running view, `ui page <n>` for a mode's cell page,
+  `ui mdi ...` for the MDI page), handled by the Display link, not the
+  command dispatcher.
 - Liveness: firmware periodically pings the display (Nextion's `sendme`,
   which replies with the current page). No reply -> controlled stop of any
   running operation or jog (not EStop).
@@ -71,6 +72,24 @@
   only while it is open.
 - Network view: Wi-Fi and forced AP switches, and the status and IP
   address as text cells with no click.
+
+## MDI page
+
+- Own page, opened from the mode menu. A mode pick in its menu goes back to
+  page0. The mode stays as it was.
+- Left: the Z and X position rows (enable buttons only), then the log of the
+  sent lines with their result: running with step progress, ok, stop, err.
+- Right: the input line, SEND, and a keypad of the G-code letters, digits and
+  signs, with delete, clear and history keys.
+- `ui mdi send <line>` runs the line as an MDI line, as the web client does,
+  and logs it. The firmware keeps the log and the history, so both follow the
+  reply and the `mdiDone` count, not the screen. They are lost at reboot.
+- `ui mdi up <text>` and `ui mdi down <text>` step the history, as in the
+  web client. The firmware writes the recalled line to the input. `<text>`
+  is the line now, kept as the draft.
+- A line that is not G-code gives an `err` toast, as on every page.
+- While a job, MDI or homing runs, SEND becomes STOP and sends `stop`.
+  Everything else but estop is inactive.
 
 ## Axes
 

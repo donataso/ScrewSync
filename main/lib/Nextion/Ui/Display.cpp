@@ -129,6 +129,7 @@ namespace
     void handleCommandLine(const uint8_t *data, size_t len)
     {
         char line[CMD_LINE_MAX];
+        char reply[Command::MAX_REPLY_LEN];
         memcpy(line, data, len);
         line[len] = '\0';
         if (!strncmp(line, "ui threads ", 11)) {
@@ -160,16 +161,15 @@ namespace
             setPanelPage((size_t)atoi(line + 8));
             return;
         }
+        if (!strncmp(line, "ui mdi ", 7)) {
+            mdiCommand(line + 7, reply, sizeof(reply));
+            return;
+        }
         if (!strncmp(line, "ui ", 3)) {
             return;
         }
 
-        char reply[Command::MAX_REPLY_LEN];
-        Command::apply(line, reply, sizeof(reply));
-        if (!strncmp(reply, "err", 3)) {
-            LOG_WRN("'%s' -> %s", line, reply);
-            Events::publishRefusal(reply);
-        }
+        runLine(line, reply, sizeof(reply));
     }
 
     // The picker's attributes reset on a page change, page0's are global.
@@ -178,10 +178,18 @@ namespace
         if (shown == page()) {
             return;
         }
+        bool mdiChange = shown == PAGE_MDI || page() == PAGE_MDI;
         setPage(shown);
         forgetPage(PAGE_THREADS);
+        if (mdiChange) {
+            // The MDI page shares component names with page0.
+            resync();
+        }
         if (shown == PAGE_THREADS) {
             openPicker();
+        }
+        if (shown == PAGE_MDI) {
+            mdiPageShown();
         }
         pushSoon();
         g_pageChangeMs = g_lastPongMs;
@@ -292,6 +300,15 @@ ZBUS_CHAN_ADD_OBS(RUNNING_CHAN, DISPLAY_RUNNING_LIS, 3);
 
 namespace Display::Detail
 {
+    void runLine(const char *line, char *reply, size_t replyMax)
+    {
+        Command::apply(line, reply, replyMax);
+        if (!strncmp(reply, "err", 3)) {
+            LOG_WRN("'%s' -> %s", line, reply);
+            Events::publishRefusal(reply);
+        }
+    }
+
     bool keypadOpen()
     {
         return g_keypadOpen;

@@ -1,0 +1,145 @@
+[[component]]
+name = "leftBg"
+type = "text"
+vscope = 1
+x = 0
+y = 72
+w = 312
+h = 408
+bco = 4324
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "zEnable"
+type = "button"
+vscope = 1
+x = 8
+y = 80
+w = 64
+h = 64
+style = 0
+bco = "%COLOR_Z%"
+bco2 = "%COLOR_Z_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "Z"
+font = 1
+
+[[component]]
+name = "zPosBg"
+type = "text"
+vscope = 1
+x = 80
+y = 80
+w = 172
+h = 64
+style = 1
+borderc = "%COLOR_BUTTON%"
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "zPos"
+type = "text"
+vscope = 1
+x = 82
+y = 82
+w = 162
+h = 60
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = "0.000"
+font = 4
+xcen = 2
+txt_maxl = 12
+
+[[component]]
+name = "zZero"
+type = "button"
+vscope = 1
+x = 260
+y = 80
+w = 44
+h = 64
+style = 0
+bco = "%COLOR_ZERO%"
+bco2 = "%COLOR_ZERO_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "→0"
+font = 3
+
+[[component]]
+name = "xEnable"
+type = "button"
+vscope = 1
+x = 8
+y = 152
+w = 64
+h = 64
+style = 0
+bco = "%COLOR_X%"
+bco2 = "%COLOR_X_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "X"
+font = 1
+
+[[component]]
+name = "xPosBg"
+type = "text"
+vscope = 1
+x = 80
+y = 152
+w = 172
+h = 64
+style = 1
+borderc = "%COLOR_BUTTON%"
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "xPos"
+type = "text"
+vscope = 1
+x = 82
+y = 154
+w = 162
+h = 60
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = "0.000"
+font = 4
+xcen = 2
+txt_maxl = 12
+
+[[component]]
+name = "xZero"
+type = "button"
+vscope = 1
+x = 260
+y = 152
+w = 44
+h = 64
+style = 0
+bco = "%COLOR_ZERO%"
+bco2 = "%COLOR_ZERO_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "→0"
+font = 3
+
+[[component]]
+name = "zOn"
+type = "variable"
+vscope = 1
+val = 1
+
+[[component]]
+name = "xOn"
+type = "variable"
+vscope = 1
+val = 1

@@ -143,6 +143,23 @@ function pickMode(name: text):
     ref 0
   }
 
+function openMdi():
+  if (!locked.val) {
+    setMenu(0)
+    if (settingsOpen) {
+      setSettings(0)
+    }
+    if (pinsOpen) {
+      send("ui pins off")
+      pinsOpen = 0
+    }
+    if (networkOpen) {
+      send("ui network off")
+      networkOpen = 0
+    }
+    page mdi
+  }
+
 function syncView():
   if (pinsOpen || networkOpen) {
     if (settingsOpen) {

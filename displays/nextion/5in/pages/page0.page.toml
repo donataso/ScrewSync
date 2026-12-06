@@ -11,138 +11,7 @@ bco = "%COLOR_PAGE%"
 include = "lib/header.components.toml"
 
 [[component]]
-name = "leftBg"
-type = "text"
-vscope = 1
-x = 0
-y = 72
-w = 312
-h = 408
-bco = 4324
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "zEnable"
-type = "button"
-vscope = 1
-x = 8
-y = 80
-w = 64
-h = 64
-style = 0
-bco = "%COLOR_Z%"
-bco2 = "%COLOR_Z_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Z"
-font = 1
-
-[[component]]
-name = "zPosBg"
-type = "text"
-vscope = 1
-x = 80
-y = 80
-w = 172
-h = 64
-style = 1
-borderc = "%COLOR_BUTTON%"
-bco = "%COLOR_BUTTON%"
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "zPos"
-type = "text"
-vscope = 1
-x = 82
-y = 82
-w = 162
-h = 60
-bco = "%COLOR_BUTTON%"
-pco = "%COLOR_TEXT%"
-txt = "0.000"
-font = 4
-xcen = 2
-txt_maxl = 12
-
-[[component]]
-name = "zZero"
-type = "button"
-vscope = 1
-x = 260
-y = 80
-w = 44
-h = 64
-style = 0
-bco = "%COLOR_ZERO%"
-bco2 = "%COLOR_ZERO_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "→0"
-font = 3
-
-[[component]]
-name = "xEnable"
-type = "button"
-vscope = 1
-x = 8
-y = 152
-w = 64
-h = 64
-style = 0
-bco = "%COLOR_X%"
-bco2 = "%COLOR_X_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "X"
-font = 1
-
-[[component]]
-name = "xPosBg"
-type = "text"
-vscope = 1
-x = 80
-y = 152
-w = 172
-h = 64
-style = 1
-borderc = "%COLOR_BUTTON%"
-bco = "%COLOR_BUTTON%"
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "xPos"
-type = "text"
-vscope = 1
-x = 82
-y = 154
-w = 162
-h = 60
-bco = "%COLOR_BUTTON%"
-pco = "%COLOR_TEXT%"
-txt = "0.000"
-font = 4
-xcen = 2
-txt_maxl = 12
-
-[[component]]
-name = "xZero"
-type = "button"
-vscope = 1
-x = 260
-y = 152
-w = 44
-h = 64
-style = 0
-bco = "%COLOR_ZERO%"
-bco2 = "%COLOR_ZERO_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "→0"
-font = 3
+include = "lib/axes.components.toml"
 
 [[component]]
 name = "step0"
@@ -1711,107 +1580,7 @@ pco2 = "%COLOR_TEXT%"
 txt = "."
 
 [[component]]
-name = "zeroShade"
-type = "text"
-vscope = 1
-x = 0
-y = 0
-w = 800
-h = 480
-bco = 0
-pco = 65535
-txt = ""
-aph = 48
-
-[[component]]
-name = "zeroDismiss"
-type = "hotspot"
-x = 0
-y = 0
-w = 800
-h = 480
-
-[[component]]
-name = "zeroPanel"
-type = "text"
-vscope = 1
-x = 120
-y = 296
-w = 560
-h = 176
-style = 1
-borderc = 33808
-borderw = 3
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "zeroAsk"
-type = "text"
-vscope = 1
-x = 123
-y = 308
-w = 554
-h = 64
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = "Go to zero first?"
-font = 6
-xcen = 1
-ycen = 1
-txt_maxl = 24
-
-[[component]]
-name = "zeroYes"
-type = "button"
-vscope = 1
-x = 136
-y = 384
-w = 168
-h = 64
-style = 0
-bco = "%COLOR_START%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Go to zero"
-font = 6
-txt_maxl = 12
-
-[[component]]
-name = "zeroNo"
-type = "button"
-vscope = 1
-x = 316
-y = 384
-w = 168
-h = 64
-style = 0
-bco = "%COLOR_SETTINGS%"
-bco2 = 15089
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Start here"
-font = 6
-txt_maxl = 12
-
-[[component]]
-name = "zeroCancel"
-type = "button"
-vscope = 1
-x = 496
-y = 384
-w = 168
-h = 64
-style = 0
-bco = "%COLOR_ZERO%"
-bco2 = "%COLOR_ZERO_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Cancel"
-font = 6
-txt_maxl = 12
+include = "lib/zero.components.toml"
 
 [[component]]
 include = "lib/header_wcs.components.toml"
@@ -1825,179 +1594,13 @@ w = 800
 h = 480
 
 [[component]]
-name = "lockSync"
-type = "hotspot"
-x = 780
-y = 478
-w = 2
-h = 2
-
-[[component]]
 include = "lib/header_estop.components.toml"
 
 [[component]]
-name = "estopShade"
-type = "text"
-vscope = 1
-x = 0
-y = 0
-w = 800
-h = 480
-bco = "%COLOR_PAGE%"
-pco = 65535
-txt = ""
-
-[[component]]
-name = "estopImg"
-type = "picture"
-vscope = 1
-x = 260
-y = 60
-w = 280
-h = 280
-pic = "icons/estop_big"
-
-[[component]]
-name = "estopMsg"
-type = "text"
-vscope = 1
-x = 0
-y = 380
-w = 800
-h = 88
-bco = "%COLOR_PAGE%"
-pco = 65535
-txt = "Tap to disarm estop"
-font = 2
-xcen = 1
-ycen = 2
-isbr = 1
-txt_maxl = 60
-
-[[component]]
-name = "estopTouch"
-type = "hotspot"
-x = 0
-y = 0
-w = 800
-h = 480
-
-[[component]]
-name = "estopSync"
-type = "hotspot"
-x = 790
-y = 478
-w = 2
-h = 2
-
-[[component]]
-name = "toastShade"
-type = "text"
-vscope = 1
-x = 0
-y = 0
-w = 800
-h = 480
-bco = 32768
-pco = 65535
-txt = ""
-aph = 48
-
-[[component]]
-name = "toast"
-type = "text"
-vscope = 1
-x = 0
-y = 168
-w = 800
-h = 76
-bco = "%COLOR_STOP%"
-pco = 65535
-txt = ""
-font = 2
-xcen = 1
-ycen = 2
-isbr = 1
-txt_maxl = 60
-
-[[component]]
-name = "toastHint"
-type = "text"
-vscope = 1
-x = 0
-y = 244
-w = 800
-h = 68
-bco = "%COLOR_STOP%"
-pco = 52825
-txt = "tap to dismiss"
-xcen = 1
-ycen = 0
-txt_maxl = 20
-
-[[component]]
-name = "toastDismiss"
-type = "hotspot"
-x = 0
-y = 0
-w = 800
-h = 480
-
-[[component]]
-name = "blockShade"
-type = "text"
-vscope = 1
-x = 0
-y = 0
-w = 800
-h = 480
-bco = 32768
-pco = 65535
-txt = ""
-aph = 48
-
-[[component]]
-name = "block"
-type = "text"
-vscope = 1
-x = 0
-y = 168
-w = 800
-h = 144
-bco = "%COLOR_STOP%"
-pco = 65535
-txt = "No connection to controller"
-font = 2
-xcen = 1
-ycen = 1
-txt_maxl = 32
-
-[[component]]
-name = "blockTouch"
-type = "hotspot"
-x = 0
-y = 0
-w = 800
-h = 480
+include = "lib/overlays.components.toml"
 
 [[component]]
 include = "lib/header_sync.components.toml"
-
-[[component]]
-name = "toastShow"
-type = "hotspot"
-x = 796
-y = 478
-w = 2
-h = 2
-
-[[component]]
-name = "layoutSync"
-type = "hotspot"
-x = 794
-y = 478
-w = 2
-h = 2
 
 [[component]]
 name = "pinsSync"
@@ -2016,18 +1619,7 @@ w = 2
 h = 2
 
 [[component]]
-name = "toastHide"
-type = "hotspot"
-x = 792
-y = 478
-w = 2
-h = 2
-
-[[component]]
-name = "tmToast"
-type = "timer"
-tim = 10000
-en = 0
+include = "lib/overlays_state.components.toml"
 
 [[component]]
 name = "tmJog"
@@ -2110,18 +1702,6 @@ vscope = 1
 name = "diaMode"
 type = "variable"
 vscope = 1
-
-[[component]]
-name = "zOn"
-type = "variable"
-vscope = 1
-val = 1
-
-[[component]]
-name = "xOn"
-type = "variable"
-vscope = 1
-val = 1
 
 [[component]]
 name = "running"
@@ -2354,24 +1934,6 @@ name = "stepDu2"
 type = "variable"
 vscope = 1
 val = 10000
-
-[[component]]
-name = "tmLink"
-type = "timer"
-tim = 250
-en = 1
-
-[[component]]
-name = "blockState"
-type = "variable"
-vscope = 1
-val = 1
-
-[[component]]
-name = "estop"
-type = "variable"
-vscope = 1
-val = 1
 
 [[component]]
 name = "runDirOn"

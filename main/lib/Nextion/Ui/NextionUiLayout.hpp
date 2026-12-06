@@ -31,8 +31,9 @@ namespace Nextion::Ui
     // Page ids, displays/nextion/5in/app.toml order.
     constexpr uint8_t PAGE_MAIN = 0;
     constexpr uint8_t PAGE_THREADS = 1;
+    constexpr uint8_t PAGE_MDI = 2;
     // Pages that include pages/lib/header.nx; each also has lockSync and layoutSync.
-    constexpr uint8_t HEADER_PAGES[] = {PAGE_MAIN};
+    constexpr uint8_t HEADER_PAGES[] = {PAGE_MAIN, PAGE_MDI};
 
     constexpr size_t MENU_SLOTS = 10;
     constexpr size_t PICKER_SLOT = 15; // "picker" button in the last narrow cell

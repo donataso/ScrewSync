@@ -11,9 +11,6 @@ const KIND_PIN = 8
 const KIND_HALF = 9
 const KIND_DIAMETER = 10
 const KIND_INFO = 11
-const ZERO_FOR_Z = 1
-const ZERO_FOR_X = 2
-const ZERO_FOR_CONFIRM = 3
 // runView, matching RunState in main/lib/Display/RunView.hpp.
 const RUN_ARMED = 1
 const NEED_ZERO_OFFER = 1
@@ -124,38 +121,6 @@ on layoutSync.down:
 on picker.up:
   page threads
 
-function openZeroAsk(target: number):
-  zeroFor = target
-  switch (target) {
-    case ZERO_FOR_Z:
-      zeroAsk.txt = "Z axis"
-      zeroNo.txt = "Set zero"
-      break
-    case ZERO_FOR_X:
-      zeroAsk.txt = "X axis"
-      zeroNo.txt = "Set zero"
-      break
-    case ZERO_FOR_CONFIRM:
-      zeroAsk.txt = "Not at zero. Start here?"
-      zeroNo.txt = "Start"
-  }
-  setZeroAsk(1)
-  if (target == ZERO_FOR_CONFIRM) {
-    vis zeroYes,0
-  }
-
-function setZeroAsk(shown: number):
-  vis zeroShade,shown
-  vis zeroDismiss,shown
-  vis zeroPanel,shown
-  vis zeroAsk,shown
-  vis zeroYes,shown
-  vis zeroNo,shown
-  vis zeroCancel,shown
-  if (!shown) {
-    ref 0
-  }
-
 on startStop.up:
   if (running.val) {
     send("stop")
@@ -178,35 +143,6 @@ on startHere.up:
   if (ready.val) {
     send("start")
   }
-
-on zeroYes.up:
-  setZeroAsk(0)
-  switch (zeroFor) {
-    case ZERO_FOR_Z:
-      send("o<zero> call [1] [0]")
-      break
-    case ZERO_FOR_X:
-      send("o<zero> call [0] [1]")
-  }
-
-on zeroNo.up:
-  setZeroAsk(0)
-  switch (zeroFor) {
-    case ZERO_FOR_Z:
-      send("@G10 L20 P0 Z0")
-      break
-    case ZERO_FOR_X:
-      send("@G10 L20 P0 X0")
-      break
-    default:
-      send("start")
-  }
-
-on zeroCancel.up:
-  setZeroAsk(0)
-
-on zeroDismiss.up:
-  setZeroAsk(0)
 
 on stopPass.up:
   send("stop")

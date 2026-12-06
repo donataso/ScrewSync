@@ -1,0 +1,36 @@
+// Estop cover and toast, shared by the pages with the header.
+
+function setEstopUi(on: number):
+  vis estopShade,on
+  vis estopImg,on
+  vis estopMsg,on
+  vis estopTouch,on
+  if (on) {
+    estopMsg.txt = "Tap to disarm estop"
+    estopMsg.pco = 65535
+    setWcs(0)
+  }
+
+function setToast(shown: number):
+  vis toastShade,shown
+  vis toast,shown
+  vis toastHint,shown
+  vis toastDismiss,shown
+
+function hideToast():
+  tmToast.en = 0
+  setToast(0)
+  ref 0
+  send("ui toast off")
+
+on toastDismiss.up:
+  hideToast()
+
+on estopTouch.up:
+  send("estop off")
+
+on toastHide.down:
+  hideToast()
+
+on tmToast.timer:
+  hideToast()

@@ -4,6 +4,8 @@
 
 - One page per mode, with every parameter of that mode visible and editable.
 - Numeric entry on an on-screen keypad.
+- MDI page: a G-code keypad, a log of the sent lines with their results,
+  and a history of them.
 - A running view from Prepare to the job end: the start choice, the feed
   override and the lead-in.
 - Each mode's parameters are remembered.
@@ -62,9 +64,9 @@ Multi-pass modes show the pass number, and can skip a pass.
   offsets, G53, G7/G8 diameter and radius mode, and M0/M1 pauses.
 - Diameter mode setting: X readout and the X values of the modes as
   diameters, as LinuxCNC G7.
-- MDI: G-code lines on the web client or the serial console, with modes
-  kept between lines. G38 probe moves. Multiline paste, with a status per
-  line.
+- MDI: G-code lines on the display, the web client or the serial console,
+  with modes kept between lines. G38 probe moves. Multiline paste, with a
+  status per line.
 - LinuxCNC NGC: saved parameters, expressions, subs
   with return values, conditions and loops, G38 results, settings as
   parameters, `PRINT` and `LOG` to the log. Run at execution time.

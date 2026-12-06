@@ -11,6 +11,8 @@ target_sources(app PRIVATE
     ${SCREWSYNC_MAIN_DIR}/lib/Nextion/Ui/DisplayImage.cpp
     ${SCREWSYNC_MAIN_DIR}/lib/Display/DisplayImageStore.cpp
     ${SCREWSYNC_MAIN_DIR}/lib/Display/ModeCells.cpp
+    ${SCREWSYNC_MAIN_DIR}/lib/Display/MdiConsole.cpp
+    ${SCREWSYNC_MAIN_DIR}/lib/Nextion/Ui/DisplayMdi.cpp
     ${SCREWSYNC_MAIN_DIR}/lib/Nextion/NextionLink.cpp
     ${SCREWSYNC_MAIN_DIR}/lib/Nextion/NextionFrame.cpp
     ${SCREWSYNC_MAIN_DIR}/lib/Nextion/NextionAttrs.cpp

@@ -164,7 +164,7 @@ namespace
     // The screen's start button, without its stop.
     void prepareOrStart()
     {
-        if (Mode::running()) {
+        if (Mode::running() || Display::sendMdi()) {
             return;
         }
         apply(!Display::connected() || Display::prepareDue() ? "prepare" : "start");

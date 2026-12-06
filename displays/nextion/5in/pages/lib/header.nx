@@ -1,5 +1,5 @@
 // Top bar, mode menu and WCS popup: lib/header*.components.toml.
-// The page defines setMenu, pickMode, openView and openSettings: page0 in
+// The page defines setMenu, pickMode, openView, openSettings and openMdi: page0 in
 // page0/menu.nx, other pages from lib/header_away.nx.
 include "link.nx"
 
@@ -63,6 +63,7 @@ function showMenu(shown: number):
   vis menu9, shown && menuCmd9.txt != "" ? 1 : 0
   vis menuSettings,shown
   vis menuNetwork,shown
+  vis menuMdi,shown
 
 on estopBtn.up:
   send("estop on")
@@ -153,3 +154,6 @@ on menuSettings.up:
 
 on menuNetwork.up:
   openView("network")
+
+on menuMdi.up:
+  openMdi()

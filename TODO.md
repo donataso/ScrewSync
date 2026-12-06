@@ -36,5 +36,3 @@
   - G4, G7, G76, G95.
   - Spindle speed and spindle-at-speed: M3–M5, S, G96, G97. Until then
     `_rpm` and `_spindle_on` are 0, and `_spindle_at_speed` is 1.
-- Display MDI window with an on-screen keypad that has all characters
-  useful in G-code.

@@ -58,7 +58,7 @@ namespace
     atomic_t g_previewLoaded = ATOMIC_INIT(0);
     Display::PreviewMapping g_previewMapping;
 
-    void pushAxis(char letter, const Status::Axis &a, bool locked)
+    void pushAxis(char letter, const Status::Axis &a, bool locked, bool full)
     {
         bool z = letter == 'z';
         int on = z ? COLOR_Z : COLOR_X;
@@ -91,6 +91,9 @@ namespace
         };
         snprintf(key, sizeof(key), "%cEnable", letter);
         pushAxisButton(key, a.enabled, !a.enabled || locked);
+        if (!full) {
+            return;
+        }
         for (const char *suffix : JOG) {
             snprintf(key, sizeof(key), "%c%s", letter, suffix);
             pushAxisButton(key, usable, !usable);
@@ -371,7 +374,7 @@ namespace
         return false;
     }
 
-    void pushHeader(const Status::Snapshot &s)
+    void pushHeader(const Status::Snapshot &s, bool mdiPage)
     {
         pushText("rpm.txt", "%d", (int)s.rpm);
         pushText("angle.txt", "%.1f\xC2\xB0", (double)s.angleDeg);
@@ -381,14 +384,23 @@ namespace
         }
         Mode::Id current = Mode::current();
         char label[24];
-        snprintf(label, sizeof(label), "%s", ModeCells::label(current));
+        snprintf(label, sizeof(label), "%s", mdiPage ? "MDI" : ModeCells::label(current));
         for (char *c = label; *c; c++) {
             *c = (char)toupper((unsigned char)*c);
         }
         if (pushText("modeName.txt", "%s", label)) {
             writeCommand("click modeSync,1");
         }
-        pushMenu(current, s.busy);
+        pushMenu(current, s.busy, !mdiPage);
+    }
+
+    void pushMdiPage(const Status::Snapshot &s)
+    {
+        pushAxis('z', s.z, s.busy, false);
+        pushAxis('x', s.x, s.busy, false);
+        pushMdi(s);
+        pushJobError(s.error, s.running);
+        pushEstop();
     }
 
     void pushMain(const Status::Snapshot &s)
@@ -400,8 +412,8 @@ namespace
         for (const char *name : {"unitMm", "unitIn", "xRadius", "xDiameter"}) {
             pushColor(name, "pco", s.busy ? COLOR_DIM : COLOR_TEXT);
         }
-        pushAxis('z', s.z, s.busy);
-        pushAxis('x', s.x, s.busy);
+        pushAxis('z', s.z, s.busy, true);
+        pushAxis('x', s.x, s.busy, true);
         pushJogStep(s.jogStepDu, s.busy);
         pushMode(s);
         pushPinsView();
@@ -432,9 +444,11 @@ namespace Display::Detail
         }
 
         Status::Snapshot s = Status::get();
-        pushHeader(s);
+        pushHeader(s, page() == PAGE_MDI);
         if (page() == PAGE_MAIN) {
             pushMain(s);
+        } else if (page() == PAGE_MDI) {
+            pushMdiPage(s);
         }
         pushHome(s);
     }

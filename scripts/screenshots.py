@@ -261,7 +261,16 @@ GCODE = (['modeName.txt="G-CODE"', "gcodeOn.val=1", "gcodeLoaded.val=1", "picOn.
           'ovrMinus.txt="-10%"', 'ovrPlus.txt="+10%"', 'ovr.txt="100%"', "ovrOn.val=1"]
          + tool_marker(GCODE_STEPS, -11, GCODE_STEPS[GCODE_AT - 1][2]))
 
-PAGES = {"thread-picker": "threads"}
+MDI_LOG = [("G21 G90", "ok", "START"), ("G0 Z5", "ok", "START"), ("G1 X-3.5 F200", "ok", "START"),
+           ("G54 G10 L20 X0", "err", "ERROR")]
+MDI = (['mode.txt="MDI"', 'rpm.txt="320"', 'angle.txt="45.0°"']
+       + [line for i, (sent, result, color) in enumerate(MDI_LOG)
+          for line in ('mdiLog%d.txt="> %s"' % (i, sent), 'mdiRes%d.txt="%s"' % (i, result),
+                       "mdiRes%d.pco=%d" % (i, COLOR[color]))]
+       + [tap(key) for key in ("mkG", "mk1", "mkSpace", "mkX", "mkMinus", "mk5", "mkSpace", "mkZ", "mk2", "mkDot",
+                               "mk5", "mkSpace", "mkF", "mk1", "mk5", "mk0")])
+
+PAGES = {"thread-picker": "threads", "mdi-console": "mdi"}
 OVERLAYS = {"gcode-running": lambda png: paste_preview(png, GCODE_STEPS)}
 
 
@@ -308,6 +317,7 @@ def shots():
         + [rpm(), 'zPos.txt="-11.000"', 'xPos.txt="%.3f"' % GCODE_STEPS[GCODE_AT - 1][2],
            'startStop.txt="STOP"', "startStop.bco=%d" % COLOR["STOP"]]
         + SYNC,
+        "mdi-console": common() + HOMED + MDI,
         "wcs-picker": common() + THREAD + HOMED
         + ['wcsBtn.txt="G55"', "wcs0.bco=%d" % COLOR["BUTTON"], "wcs1.bco=%d" % COLOR["SELECTED"],
            tap("wcsBtn")],
