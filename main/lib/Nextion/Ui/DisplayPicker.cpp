@@ -24,6 +24,7 @@
 using namespace Display::Detail;
 using namespace Display::Theme;
 using namespace Nextion;
+using namespace Nextion::Ui;
 
 namespace
 {

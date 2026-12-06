@@ -10,7 +10,7 @@ replies; see `docs/screen.md`.
 
 - Serial console: line-oriented text, one command per line (`\n`-terminated),
   human-typeable over serial.
-- Display (`main/lib/Display`): lead byte + command line + `FF FF FF`,
+- Display (`main/lib/Nextion/Ui`): lead byte + command line + `FF FF FF`,
   sharing the stream with Nextion's own `FF FF FF`-terminated return
   frames; the lead byte is one Nextion never starts a return frame with.
   `ok` replies are dropped, `err` is shown as a toast. See `docs/screen.md`.

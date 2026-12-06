@@ -28,16 +28,16 @@ namespace Display::Detail
 
     void showToast(const char *msg)
     {
-        char text[Theme::TOAST_MAX_CHARS + 1];
+        char text[Nextion::Ui::TOAST_MAX_CHARS + 1];
         size_t n = 0;
-        for (; *msg && n < Theme::TOAST_MAX_CHARS; msg++) {
+        for (; *msg && n < Nextion::Ui::TOAST_MAX_CHARS; msg++) {
             if (*msg >= 32 && *msg <= 126) {
                 text[n++] = Nextion::safeChar(*msg);
             }
         }
         text[n] = '\0';
 
-        char cmd[Theme::TOAST_MAX_CHARS + 16];
+        char cmd[Nextion::Ui::TOAST_MAX_CHARS + 16];
         if (Machine::state() == Machine::State::EStop) {
             snprintf(cmd, sizeof(cmd), "estopMsg.txt=\"%s\"", text);
             Nextion::writeCommand(cmd);

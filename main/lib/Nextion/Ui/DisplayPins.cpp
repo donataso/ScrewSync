@@ -24,6 +24,7 @@
 
 using namespace Display::Theme;
 using namespace Nextion;
+using namespace Nextion::Ui;
 using PinMap::Fn;
 
 namespace
@@ -45,7 +46,7 @@ namespace
         {Fn::MistOut, "Mist out", true},
     };
 
-    static_assert(sizeof(ROLES) / sizeof(ROLES[0]) <= Display::Theme::MENU_SLOTS, "pin cells exceed the cell grid");
+    static_assert(sizeof(ROLES) / sizeof(ROLES[0]) <= Nextion::Ui::MENU_SLOTS, "pin cells exceed the cell grid");
 
     bool g_sampling = false;
 

@@ -41,6 +41,9 @@
   `display.cmake` adds its sources to the build, `display.conf` its Kconfig,
   `display.mk` its build rules. Shared Nextion rules are in
   `displays/nextion/nextion.mk`.
+- Display firmware: `main/lib/Display` is the part all displays share
+  (API, theme colors, mode cells, text and number format). `main/lib/Nextion`
+  is the Nextion link, and `main/lib/Nextion/Ui` the Nextion UI driver.
 - Target (`targets/<target>/`): one board plus one display, and how they
   connect. `target.overlay` sets the display UART (chosen node
   `screwsync,display-uart`) and the display partition. `target.mk` names the

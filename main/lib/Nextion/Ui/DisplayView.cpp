@@ -37,6 +37,7 @@
 using namespace Display::Detail;
 using namespace Display::Theme;
 using namespace Nextion;
+using namespace Nextion::Ui;
 
 LOG_MODULE_DECLARE(display);
 

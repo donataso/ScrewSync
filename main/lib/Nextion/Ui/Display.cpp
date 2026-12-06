@@ -38,6 +38,7 @@ LOG_MODULE_REGISTER(display, LOG_LEVEL_INF);
 using namespace Display::Detail;
 using namespace Display::Theme;
 using namespace Nextion;
+using namespace Nextion::Ui;
 
 namespace
 {

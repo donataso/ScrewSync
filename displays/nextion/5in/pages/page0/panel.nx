@@ -1,4 +1,4 @@
-// cKindN, matching CellType in main/lib/Display/Display.cpp.
+// cKindN, matching CellType in main/lib/Display/DisplayTheme.hpp.
 const KIND_HIDDEN = 0
 const KIND_LENGTH = 1
 const KIND_PITCH = 2

@@ -19,10 +19,12 @@
 #define DisplayInternal_h
 
 #include "Display.hpp"
+#include "DisplayFormat.hpp"
 #include "DisplayText.hpp"
 #include "DisplayTheme.hpp"
 #include "ModeCells.hpp"
 #include "Nextion.hpp"
+#include "NextionUiLayout.hpp"
 #include "Status.hpp"
 #include <stddef.h>
 #include <stdint.h>
@@ -34,12 +36,6 @@ namespace Display::Detail
     void pushSelected(const char *component, bool selected);
     void showToast(const char *msg);
     void setToastShown();
-
-    bool inchUnits();
-    bool diameterMode();
-    const char *unitSuffix();
-    // In the selected units.
-    void formatLength(double du, char *out, size_t outMax);
 
     void pushStatus();
     void pushSoon();
