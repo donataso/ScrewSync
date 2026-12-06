@@ -23,7 +23,7 @@
 
 namespace Display::Detail
 {
-    // runView on displays/nextion-5in/pages/page0.nx.
+    // runView on displays/nextion/5in/pages/page0.nx.
     enum class RunState : uint8_t
     {
         Closed = 0,

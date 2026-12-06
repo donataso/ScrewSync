@@ -4,7 +4,7 @@
 
 - Source: https://lucide.dev (https://github.com/lucide-icons/lucide)
 - Used: the `octagon-x` and `house` icons, drawn as display pictures in
-  `displays/nextion-5in/pictures/icons`.
+  `displays/nextion/5in/pictures/icons`.
 - Copyright (c) 2026 Lucide Icons and Contributors. Parts derived from
   Feather: Copyright (c) 2013-present Cole Bemis.
 - License: ISC, and MIT for the Feather-derived part.
@@ -59,7 +59,7 @@ SOFTWARE.
 
 - Source: https://dejavu-fonts.github.io/
 - Used: the fonts `DejaVuSansBold*` and `DejaVuSansMonoBook*` in
-  `displays/nextion-5in/fonts`.
+  `displays/nextion/5in/fonts`.
 - Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera
   is a trademark of Bitstream, Inc. DejaVu changes are in the public
   domain.
@@ -111,7 +111,7 @@ org.
 ## Noto Sans
 
 - Source: https://github.com/googlei18n/noto-fonts
-- Used: the font `NotoSans24` in `displays/nextion-5in/fonts`.
+- Used: the font `NotoSans24` in `displays/nextion/5in/fonts`.
 - Copyright 2010, 2012-2020 Google Inc.; 2015-2020 Google LLC.
 - License: SIL Open Font License, Version 1.1.
 

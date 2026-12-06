@@ -1,0 +1,52 @@
+format = 1
+name = "ScrewSync"
+language = "nxlang_do_not_change_manually"
+screen = "NX8048P050"
+rotation = "%ROTATION%"
+encoding = "utf-8"
+memory_file_storage_size = 65536
+pages = [
+    "page0",
+    "threads",
+]
+pictures = [
+    "icons/estop_ok",
+    "icons/home_none",
+    "icons/home_all",
+    "icons/home_busy",
+    "icons/estop_big",
+    "icons/home_off",
+]
+fonts = [
+    "NotoSans24",
+    "DejaVuSansMonoBook40",
+    "DejaVuSansBold32",
+    "DejaVuSansBold24",
+    "DejaVuSansMonoBook34",
+    "DejaVuSansMonoBook28",
+    "DejaVuSansBold26",
+]
+
+[mcu]
+emulator = "../mcu/main.py"
+
+[defines]
+ROTATION = 0
+COLOR_PAGE = 2178
+COLOR_SELECTED = 7037
+COLOR_BUTTON = 8485
+COLOR_BUTTON_PRESSED = 12711
+COLOR_START = 9254
+COLOR_STOP = 45316
+COLOR_TEXT = 59262
+COLOR_DIM = 36019
+COLOR_AXIS_OFF = 14824
+COLOR_Z = 2927
+COLOR_Z_PRESSED = 5203
+COLOR_X = 27124
+COLOR_X_PRESSED = 33432
+COLOR_ZERO = 45763
+COLOR_ZERO_PRESSED = 52069
+COLOR_NOT_SET = 64138
+COLOR_ERROR = 64138
+COLOR_SETTINGS = 10829

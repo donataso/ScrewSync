@@ -29,6 +29,7 @@ namespace
         uint8_t page;
     };
     // Room for every page's attributes; global components keep their values across pages.
+    // Kept per page: pages may have components of the same name.
     constexpr size_t SENT_ATTR_MAX = 512;
     SentAttr g_sent[SENT_ATTR_MAX] __attribute__((section(".ext_ram.bss")));
     size_t g_sentCount = 0;
@@ -37,7 +38,7 @@ namespace
     SentAttr *findSent(const char *key)
     {
         for (size_t i = 0; i < g_sentCount; i++) {
-            if (!strcmp(g_sent[i].key, key)) {
+            if (g_sent[i].page == g_page && !strcmp(g_sent[i].key, key)) {
                 return &g_sent[i];
             }
         }

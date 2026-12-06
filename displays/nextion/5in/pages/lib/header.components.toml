@@ -1,0 +1,120 @@
+[[component]]
+name = "hdrBg"
+type = "text"
+vscope = 1
+x = 0
+y = 0
+w = 800
+h = 72
+bco = 6570
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "rpm"
+type = "text"
+vscope = 1
+x = 256
+y = 8
+w = 120
+h = 56
+bco = 6570
+pco = "%COLOR_TEXT%"
+txt = "0"
+font = 1
+xcen = 2
+txt_maxl = 12
+
+[[component]]
+name = "rpmUnit"
+type = "text"
+vscope = 1
+x = 380
+y = 8
+w = 68
+h = 45
+bco = 6570
+pco = "%COLOR_TEXT%"
+txt = "RPM"
+font = 0
+xcen = 0
+ycen = 2
+txt_maxl = 4
+
+[[component]]
+name = "angle"
+type = "text"
+vscope = 1
+x = 452
+y = 8
+w = 148
+h = 56
+bco = 6570
+pco = "%COLOR_TEXT%"
+txt = "0.0°"
+font = 1
+xcen = 2
+txt_maxl = 12
+
+[[component]]
+name = "mode"
+type = "button"
+vscope = 1
+x = 624
+y = 12
+w = 168
+h = 48
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "GEAR"
+txt_maxl = 20
+font = 6
+
+[[component]]
+name = "homeBtn"
+type = "picture"
+vscope = 1
+x = 72
+y = 12
+w = 48
+h = 48
+pic = "icons/home_none"
+
+[[component]]
+name = "wcsBtn"
+type = "button"
+vscope = 1
+x = 168
+y = 12
+w = 80
+h = 48
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G54"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "homeState"
+type = "variable"
+vscope = 1
+val = 3
+
+[[component]]
+name = "locked"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "modeName"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 20

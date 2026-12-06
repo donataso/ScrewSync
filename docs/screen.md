@@ -5,9 +5,17 @@
 - Genuine Nextion Intelligent panel, NX8048P050-011 (5.0", 800x480), closed
   MCU ("Ai HMI T8") -- cannot run custom firmware; stays on stock Nextion
   firmware.
-- UI source: nxwright/nxlang in `displays/nextion-5in/`. Built to `.HMI` with nxwright,
+- UI source: nxwright/nxlang in `displays/nextion/5in/`. Built to `.HMI` with nxwright,
   compiled to `.tft` in Nextion Editor (Windows/Wine), pushed over UART by
   the main firmware (`docs/protocol.md`, "Display UI upload").
+- Theme colors are `[defines]` in `app.toml`. `main/lib/Display/DisplayTheme.hpp`
+  keeps the firmware's copy. `make lint` fails when the two are different.
+- The `ROTATION` define sets the screen rotation. The 180 degree `.tft` is
+  built with `--define ROTATION=180`.
+- MCU emulator: `displays/nextion/mcu/main.py` (`[mcu]` in `app.toml`). In the
+  simulator, it sends the heartbeat and an idle machine status, and prints
+  the commands from the screen.
+- Display tests: `displays/nextion/tests/`, run with `make display-test`.
 - Direct `.tft` generation/patching tools were ruled out: they can only patch
   an existing Editor-compiled project, not add/remove/relayout widgets.
 

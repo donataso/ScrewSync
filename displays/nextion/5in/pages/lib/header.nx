@@ -1,0 +1,155 @@
+// Top bar, mode menu and WCS popup: lib/header*.components.toml.
+// The page defines setMenu, pickMode, openView and openSettings: page0 in
+// page0/menu.nx, other pages from lib/header_away.nx.
+include "link.nx"
+
+const HOME_ALL = 1
+const HOME_BUSY = 2
+const HOME_NO_SENSORS = 3
+const HOME_LOCKED = 4
+
+// mainOpen: the view page0's load opens.
+const OPEN_NONE = 0
+const OPEN_SETTINGS = 1
+const OPEN_PINS = 2
+const OPEN_NETWORK = 3
+
+function setHomeUi():
+  vis homeBtn, homeState.val != HOME_NO_SENSORS ? 1 : 0
+  vis wcsBtn,1
+  switch (homeState.val) {
+    case HOME_BUSY:
+      homeBtn.pic = @pic(icons/home_busy)
+      break
+    case HOME_ALL:
+      homeBtn.pic = @pic(icons/home_all)
+      break
+    case HOME_LOCKED:
+      homeBtn.pic = @pic(icons/home_off)
+      break
+    default:
+      homeBtn.pic = @pic(icons/home_none)
+  }
+
+function setWcs(shown: number):
+  vis wcsDismiss,shown
+  vis wcsBg,shown
+  vis wcs0,shown
+  vis wcs1,shown
+  vis wcs2,shown
+  vis wcs3,shown
+  vis wcs4,shown
+  vis wcs5,shown
+  if (!shown) {
+    ref 0
+  }
+
+function pickWcs(name: text):
+  send("@" + name)
+  setWcs(0)
+
+// Slots the firmware left without a mode stay hidden.
+function showMenu(shown: number):
+  vis menuBg,shown
+  vis menu0, shown && menuCmd0.txt != "" ? 1 : 0
+  vis menu1, shown && menuCmd1.txt != "" ? 1 : 0
+  vis menu2, shown && menuCmd2.txt != "" ? 1 : 0
+  vis menu3, shown && menuCmd3.txt != "" ? 1 : 0
+  vis menu4, shown && menuCmd4.txt != "" ? 1 : 0
+  vis menu5, shown && menuCmd5.txt != "" ? 1 : 0
+  vis menu6, shown && menuCmd6.txt != "" ? 1 : 0
+  vis menu7, shown && menuCmd7.txt != "" ? 1 : 0
+  vis menu8, shown && menuCmd8.txt != "" ? 1 : 0
+  vis menu9, shown && menuCmd9.txt != "" ? 1 : 0
+  vis menuSettings,shown
+  vis menuNetwork,shown
+
+on estopBtn.up:
+  send("estop on")
+
+on homeBtn.up:
+  if (!locked.val) {
+    if (homeState.val == HOME_ALL) {
+      send("unhome")
+    } else {
+      send("home")
+    }
+  }
+
+on angle.up:
+  send("spindle angle")
+
+on wcsBtn.up:
+  if (!locked.val) {
+    if (menuOpen) {
+      setMenu(0)
+    }
+    setWcs(1)
+  }
+
+on wcsDismiss.up:
+  setWcs(0)
+
+on wcs0.up:
+  pickWcs(wcs0.txt)
+
+on wcs1.up:
+  pickWcs(wcs1.txt)
+
+on wcs2.up:
+  pickWcs(wcs2.txt)
+
+on wcs3.up:
+  pickWcs(wcs3.txt)
+
+on wcs4.up:
+  pickWcs(wcs4.txt)
+
+on wcs5.up:
+  pickWcs(wcs5.txt)
+
+// Clicked by the firmware after it updates modeName.
+on modeSync.down:
+  if (settingsOpen == 0 && pinsOpen == 0 && networkOpen == 0) {
+    mode.txt = modeName.txt
+  }
+
+on mode.up:
+  setMenu(menuOpen ? 0 : 1)
+  ref 0
+
+on menu0.up:
+  pickMode(menuCmd0.txt)
+
+on menu1.up:
+  pickMode(menuCmd1.txt)
+
+on menu2.up:
+  pickMode(menuCmd2.txt)
+
+on menu3.up:
+  pickMode(menuCmd3.txt)
+
+on menu4.up:
+  pickMode(menuCmd4.txt)
+
+on menu5.up:
+  pickMode(menuCmd5.txt)
+
+on menu6.up:
+  pickMode(menuCmd6.txt)
+
+on menu7.up:
+  pickMode(menuCmd7.txt)
+
+on menu8.up:
+  pickMode(menuCmd8.txt)
+
+on menu9.up:
+  pickMode(menuCmd9.txt)
+
+on menuSettings.up:
+  openSettings()
+
+on menuNetwork.up:
+  openView("network")

@@ -18,14 +18,15 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "images"
 
 _DISPLAY_THEME = (ROOT / "main/lib/Display/DisplayTheme.hpp").read_text()
+_UI_LAYOUT = (ROOT / "main/lib/Nextion/Ui/NextionUiLayout.hpp").read_text()
 COLOR = {m[1]: int(m[2]) for m in re.finditer(r"constexpr int COLOR_(\w+) = (\d+);", _DISPLAY_THEME)}
-FONT_SYMBOLS = int(re.search(r"constexpr int FONT_SYMBOLS = (\d+);", _DISPLAY_THEME)[1])
+FONT_SYMBOLS = int(re.search(r"constexpr int FONT_SYMBOLS = (\d+);", _UI_LAYOUT)[1])
 _CELL_ENUM = re.search(r"enum class CellType[^{]*\{(.*?)\};", _DISPLAY_THEME, re.S)[1]
 KIND = {m[1]: int(m[2]) for m in re.finditer(r"(\w+) = (\d+)", _CELL_ENUM)}
 
 _THREAD_TABLE = (ROOT / "main/lib/Thread/ThreadTable.cpp").read_text()
 
-PREVIEW = {m[1]: int(m[2]) for m in re.finditer(r"constexpr int (PREVIEW_[XYWH]|TOOL_SIZE) = (\d+);", _DISPLAY_THEME)}
+PREVIEW = {m[1]: int(m[2]) for m in re.finditer(r"constexpr int (PREVIEW_[XYWH]|TOOL_SIZE) = (\d+);", _UI_LAYOUT)}
 _PREVIEW_TS = (ROOT / "web/client/gcode/preview.ts").read_text()
 
 
@@ -332,7 +333,7 @@ def press(sim, name):
 
 
 def take(name, steps):
-    sim = HeadlessSimulation(ROOT / "displays/nextion-5in", page=PAGES.get(name, "page0"))
+    sim = HeadlessSimulation(ROOT / "displays/nextion/5in", page=PAGES.get(name, "page0"))
     try:
         for step in steps:
             if isinstance(step, tuple):

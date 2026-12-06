@@ -188,3 +188,12 @@ ZTEST(nextion_attrs, test_forget_page)
     zassert_true(Nextion::pushAttr("a.val", "1"));
     zassert_false(Nextion::pushAttr("b.val", "1"));
 }
+
+ZTEST(nextion_attrs, test_same_name_on_two_pages)
+{
+    Nextion::pushAttr("a.val", "1");
+    Nextion::setPage(1);
+    zassert_true(Nextion::pushAttr("a.val", "1"));
+    Nextion::setPage(0);
+    zassert_false(Nextion::pushAttr("a.val", "1"));
+}

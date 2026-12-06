@@ -10,7 +10,7 @@ replies; see `docs/screen.md`.
 
 - Serial console: line-oriented text, one command per line (`\n`-terminated),
   human-typeable over serial.
-- Display (`main/lib/Display`): lead byte + command line + `FF FF FF`,
+- Display (`main/lib/Nextion/Ui`): lead byte + command line + `FF FF FF`,
   sharing the stream with Nextion's own `FF FF FF`-terminated return
   frames; the lead byte is one Nextion never starts a return frame with.
   `ok` replies are dropped, `err` is shown as a toast. See `docs/screen.md`.
@@ -330,7 +330,7 @@ Separate from the line-oriented command set above -- binary, and not a
 protocol of our own design. The display stays on its stock, closed Nextion
 firmware (see `docs/screen.md`); `main/lib/Nextion` just replays
 Nextion's own documented TTL serial upload protocol (`whmi-wri`) to push a
-`.tft` compiled from the `nxwright`/Nextion Editor source in `displays/nextion-5in/`:
+`.tft` compiled from the `nxwright`/Nextion Editor source in `displays/nextion/5in/`:
 
 - Try `connect` at each of `CONNECT_BAUD_CANDIDATES` (preceded by an empty
   command) until a `comok` reply.
@@ -339,7 +339,7 @@ Nextion's own documented TTL serial upload protocol (`whmi-wri`) to push a
 - Wait for ACK byte `0x05` -- display accepted the upload.
 - Stream the `.tft` in `PACKET_SIZE` packets, waiting for `0x05` after each
   one (including the final, possibly partial, packet).
-- Switch to `LINK_BAUD`, the UI's operating baud (`displays/nextion-5in/program.nx`),
+- Switch to `LINK_BAUD`, the UI's operating baud (`displays/nextion/5in/program.nx`),
   and wait for byte `0x88` (display flashed and restarted).
 
 `main/lib/WebUi`'s `POST /update-display` drives this from the uploaded

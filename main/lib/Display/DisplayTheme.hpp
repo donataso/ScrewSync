@@ -22,10 +22,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Values shared with displays/nextion-5in/ and scripts/screenshots.py.
+// Shared by all displays; scripts/screenshots.py reads it too.
 namespace Display::Theme
 {
-    // RGB565, matching displays/nextion-5in/pages/page0.page.toml.
+    // RGB565, matching displays/nextion/5in/app.toml [defines] (make lint checks).
     constexpr int COLOR_PAGE = 2178;
     constexpr int COLOR_SELECTED = 7037;
     constexpr int COLOR_BUTTON = 8485;
@@ -45,11 +45,7 @@ namespace Display::Theme
     constexpr int COLOR_ERROR = 64138;
     constexpr int COLOR_SETTINGS = 10829; // matches menuSettings's bco
 
-    // displays/nextion-5in/app.toml font order; arrows exist only in the symbols font.
-    constexpr int FONT_LABEL = 0;
-    constexpr int FONT_SYMBOLS = 2;
-
-    // Mode panel cell types (cKindN), matching displays/nextion-5in/pages/page0.nx.
+    // Mode panel cell types (cKindN), matching displays/nextion/5in/pages/page0.nx.
     // Value types pick the keypad's conversion; the cell's command gets the
     // typed value appended. Toggle cells hold two commands, "a|b".
     enum class CellType : uint8_t
@@ -68,23 +64,8 @@ namespace Display::Theme
         Info = 11,     // text only, no click
     };
 
-    // Page ids, displays/nextion-5in/app.toml order.
-    constexpr uint8_t PAGE_MAIN = 0;
-    constexpr uint8_t PAGE_THREADS = 1;
-
-    constexpr size_t MENU_SLOTS = 10;
     constexpr size_t PICKER_TABS = ThreadTable::MAX_GROUPS;
-    constexpr size_t PICKER_SLOT = 15; // "picker" button in the last narrow cell
     constexpr size_t PICKER_CELLS = ThreadTable::MAX_GROUP_ENTRIES;
-    constexpr size_t TOAST_MAX_CHARS = 60; // page0 toast.txt_maxl
-
-    // Must match gcodePic and gcodeTool in displays/nextion-5in/pages/page0.page.toml.
-    constexpr char PREVIEW_PATH[] = "ram/preview.jpg";
-    constexpr int PREVIEW_X = 320;
-    constexpr int PREVIEW_Y = 80;
-    constexpr int PREVIEW_W = 464;
-    constexpr int PREVIEW_H = 288;
-    constexpr int TOOL_SIZE = 8;
 }
 
 #endif

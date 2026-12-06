@@ -84,7 +84,7 @@ jobs:
           path: ~/.cache/nxwright
           key: nxwright-${{ runner.os }}-nextion-1.68.2
 
-      - run: pipx install git+https://github.com/nixiewright/nxwright
+      - run: pipx install git+https://github.com/donataso/nxwright
 
       - name: Build firmware
         env:

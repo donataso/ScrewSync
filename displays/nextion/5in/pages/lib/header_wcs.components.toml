@@ -1,0 +1,121 @@
+[[component]]
+name = "wcsDismiss"
+type = "hotspot"
+x = 0
+y = 0
+w = 800
+h = 480
+
+[[component]]
+name = "wcsBg"
+type = "text"
+vscope = 1
+x = 0
+y = 72
+w = 312
+h = 408
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "wcs0"
+type = "button"
+vscope = 1
+x = 8
+y = 80
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G54"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "wcs1"
+type = "button"
+vscope = 1
+x = 160
+y = 80
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G55"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "wcs2"
+type = "button"
+vscope = 1
+x = 8
+y = 180
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G56"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "wcs3"
+type = "button"
+vscope = 1
+x = 160
+y = 180
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G57"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "wcs4"
+type = "button"
+vscope = 1
+x = 8
+y = 280
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G58"
+txt_maxl = 4
+font = 6
+
+[[component]]
+name = "wcs5"
+type = "button"
+vscope = 1
+x = 160
+y = 280
+w = 144
+h = 92
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G59"
+txt_maxl = 4
+font = 6
