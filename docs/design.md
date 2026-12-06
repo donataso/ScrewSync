@@ -19,7 +19,7 @@
   `main/lib/`, one subdirectory each.
 - Display: the panel's own closed Nextion firmware, not custom code. Its UI
   is authored with [nxwright](https://github.com/nixiewright/nxwright)
-  (`nxlang` source in `displays/nextion-5in/`, builds to a Nextion `.HMI` project),
+  (`nxlang` source in `displays/nextion/5in/`, builds to a Nextion `.HMI` project),
   compiled to `.tft` with the official Nextion Editor and pushed to the
   display over UART by the main firmware. See `docs/screen.md`.
 - Web client: in `web/`, served by the main firmware, talking to it over a
@@ -40,7 +40,7 @@
 - Display (`displays/<display>/`): the UI and its firmware code.
   `display.cmake` adds its sources to the build, `display.conf` its Kconfig,
   `display.mk` its build rules. Shared Nextion rules are in
-  `displays/nextion.mk`.
+  `displays/nextion/nextion.mk`.
 - Target (`targets/<target>/`): one board plus one display, and how they
   connect. `target.overlay` sets the display UART (chosen node
   `screwsync,display-uart`) and the display partition. `target.mk` names the

@@ -4,8 +4,6 @@ const TARGET_CELL = 1
 const TARGET_STEP = 2
 const TARGET_Z_POS = 3
 const TARGET_X_POS = 4
-const COLOR_KEY_TEXT = 59262
-const COLOR_KEY_DIM = 36019
 const FIELD_NONE = -1
 const FIELD_Z_POS = 20
 const FIELD_X_POS = 21
@@ -127,8 +125,8 @@ function openKeypad(left: number, target: number, kind: number, field: number):
   kpNeg = 0
   kpDotUsed = 0
   kpShow()
-  kpSign.pco = target == TARGET_Z_POS || target == TARGET_X_POS || kind == KIND_ANGLE ? COLOR_KEY_TEXT : COLOR_KEY_DIM
-  kpDot.pco = kind != KIND_COUNT ? COLOR_KEY_TEXT : COLOR_KEY_DIM
+  kpSign.pco = target == TARGET_Z_POS || target == TARGET_X_POS || kind == KIND_ANGLE ? COLOR_TEXT : COLOR_DIM
+  kpDot.pco = kind != KIND_COUNT ? COLOR_TEXT : COLOR_DIM
   setKeypad(1)
   send("ui keypad on")
   if (left == KEYPAD_LEFT) {
@@ -195,23 +193,26 @@ function sendCell(du: number):
       send(kpCmd.txt + kpValue.txt)
       break
     case KIND_DIAMETER:
-      send(kpCmd.txt + du / 2)
+      sendNum(du / 2)
       break
     default:
-      send(kpCmd.txt + du)
+      sendNum(du)
   }
+
+function sendNum(value: number):
+  sendStart()
+  prints kpCmd.txt,0
+  prints "" + value,0
+  sendEnd()
 
 // The axis position becomes the typed value, in the display units and X mode.
 function sendPosition(axis: text):
-  if (unitsInch.val && diaMode.val) {
-    send("@G20 G7 G10 L20 P0 " + axis + kpValue.txt)
-  } else if (unitsInch.val) {
-    send("@G20 G8 G10 L20 P0 " + axis + kpValue.txt)
-  } else if (diaMode.val) {
-    send("@G21 G7 G10 L20 P0 " + axis + kpValue.txt)
-  } else {
-    send("@G21 G8 G10 L20 P0 " + axis + kpValue.txt)
-  }
+  sendStart()
+  prints unitsInch.val ? "@G20 " : "@G21 ",0
+  prints diaMode.val ? "G7 G10 L20 P0 " : "G8 G10 L20 P0 ",0
+  prints axis,0
+  prints kpValue.txt,0
+  sendEnd()
 
 function applyKeypad():
   if (kpDigits.txt != "") {
@@ -269,13 +270,13 @@ on kp9.up:
   kpType("9")
 
 on kpSign.up:
-  if (kpSign.pco == COLOR_KEY_TEXT) {
+  if (kpSign.pco == COLOR_TEXT) {
     kpNeg = 1 - kpNeg
     kpShow()
   }
 
 on kpDot.up:
-  if (kpDot.pco == COLOR_KEY_TEXT && kpDotUsed == 0) {
+  if (kpDot.pco == COLOR_TEXT && kpDotUsed == 0) {
     if (kpDigits.txt == "") {
       kpType("0")
     }

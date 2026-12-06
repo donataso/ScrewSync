@@ -19,13 +19,13 @@ tidy_run = python3 -c "import json,sys; print('\n'.join(sorted({e['file'] for e 
 
 include web.mk
 include $(wildcard boards/*/board.mk)
-include displays/nextion.mk
-include $(wildcard displays/*/display.mk)
+include displays/nextion/nextion.mk
+include $(wildcard displays/*/display.mk displays/*/*/display.mk)
 include targets/template.mk
 include $(wildcard targets/*/target.mk)
 include pendant/Makefile
 
-test:
+test: display-test
 	$(ZEPHYR_ENV) west build -b native_sim -d $(TEST_ZEPHYR_BUILD) $(TEST_ZEPHYR_APP) -t run
 
 CPP_SOURCES += $(shell find $(ZEPHYR_APP) $(CURDIR)/displays -name '*.cpp' -o -name '*.hpp')
@@ -40,7 +40,7 @@ format-check:
 
 tidy: $(addsuffix -tidy,$(TARGETS))
 
-lint: format-check web-lint tidy notice-check $(NEXTION_CHECKS)
+lint: format-check web-lint tidy notice-check $(NEXTION_CHECKS) display-test
 
 NOTICE_BUILD := $(CURDIR)/.build/notice
 NOTICE_IMAGES := main mcuboot

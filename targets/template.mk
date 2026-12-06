@@ -9,12 +9,12 @@ define zephyr_target
 TARGETS += $(1)
 $(1)_DIR := $(CURDIR)/targets/$(1)
 $(1)_BOARD_DIR := $(CURDIR)/boards/$$($(1)_BOARD)
-$(1)_DISPLAY_DIR := $(CURDIR)/displays/$$($(1)_DISPLAY)
+$(1)_DISPLAY_DIR := $(CURDIR)/displays/$$($$($(1)_DISPLAY)_PATH)
 $(1)_BUILD := $(CURDIR)/.build/$(1)
 $(1)_RELEASE := $(CURDIR)/.build/release/$(1)
 $(1)_CMAKE_ARGS := "-Dmain_EXTRA_DTC_OVERLAY_FILE=$$($(1)_BOARD_DIR)/board.overlay;$$($(1)_DIR)/target.overlay" \
 	"-Dmain_EXTRA_CONF_FILE=$$($(1)_BOARD_DIR)/board.conf;$$($(1)_DISPLAY_DIR)/display.conf;$$($(1)_DIR)/target.conf" \
-	-Dmain_SCREWSYNC_DISPLAY=$$($(1)_DISPLAY) -Dmain_SCREWSYNC_TARGET=$(1)
+	-Dmain_SCREWSYNC_DISPLAY=$$($$($(1)_DISPLAY)_PATH) -Dmain_SCREWSYNC_TARGET=$(1)
 $(1)_BACKUP_ROOT := $(CURDIR)/.build/backup/$(1)
 $(1)_BACKUP_REGIONS += $$($$($(1)_BOARD)_SETTINGS):$$($$($(1)_BOARD)_SETTINGS_SIZE)
 $(1)_BACKUP_REGIONS += $$($$($(1)_BOARD)_GCODE):$$($$($(1)_BOARD)_GCODE_SIZE)

@@ -21,7 +21,7 @@ function updateBlock():
       block.txt = "Updating firmware"
     } else {
       blockShade.bco = 32768
-      block.bco = 45316
+      block.bco = COLOR_STOP
       block.txt = "No connection to controller"
     }
     var shown = state == BLOCK_NONE ? 0 : 1

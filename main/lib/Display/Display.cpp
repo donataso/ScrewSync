@@ -186,7 +186,7 @@ namespace
         g_pageChangeMs = g_lastPongMs;
     }
 
-    // Globals of displays/nextion-5in/program.nx, outside the page attributes resync clears.
+    // Globals of displays/nextion/5in/program.nx, outside the page attributes resync clears.
     void pushLink(bool heartbeat)
     {
         static int sentFlashing = -1;

@@ -26,98 +26,58 @@ function overlayOpen() -> number:
 function layoutPanel(shown: number):
   var v = 0
   var cells = shown && !runView.val ? 1 : 0
-  v = cells && (cKind0 == KIND_TOGGLE || cKind0 == KIND_HALF) ? 1 : 0
-  vis c0a,v
-  v = cells && cKind0 == KIND_TOGGLE ? 1 : 0
-  vis c0b,v
-  v = cells && cKind0 > KIND_HIDDEN && cKind0 != KIND_TOGGLE && cKind0 != KIND_HALF ? 1 : 0
-  vis c0,v
-  v = cells && (cKind1 == KIND_TOGGLE || cKind1 == KIND_HALF) ? 1 : 0
-  vis c1a,v
-  v = cells && cKind1 == KIND_TOGGLE ? 1 : 0
-  vis c1b,v
-  v = cells && cKind1 > KIND_HIDDEN && cKind1 != KIND_TOGGLE && cKind1 != KIND_HALF ? 1 : 0
-  vis c1,v
-  v = cells && (cKind2 == KIND_TOGGLE || cKind2 == KIND_HALF) ? 1 : 0
-  vis c2a,v
-  v = cells && cKind2 == KIND_TOGGLE ? 1 : 0
-  vis c2b,v
-  v = cells && cKind2 > KIND_HIDDEN && cKind2 != KIND_TOGGLE && cKind2 != KIND_HALF ? 1 : 0
-  vis c2,v
-  v = cells && (cKind3 == KIND_TOGGLE || cKind3 == KIND_HALF) ? 1 : 0
-  vis c3a,v
-  v = cells && cKind3 == KIND_TOGGLE ? 1 : 0
-  vis c3b,v
-  v = cells && cKind3 > KIND_HIDDEN && cKind3 != KIND_TOGGLE && cKind3 != KIND_HALF ? 1 : 0
-  vis c3,v
-  v = cells && (cKind4 == KIND_TOGGLE || cKind4 == KIND_HALF) ? 1 : 0
-  vis c4a,v
-  v = cells && cKind4 == KIND_TOGGLE ? 1 : 0
-  vis c4b,v
-  v = cells && cKind4 > KIND_HIDDEN && cKind4 != KIND_TOGGLE && cKind4 != KIND_HALF ? 1 : 0
-  vis c4,v
-  v = cells && (cKind5 == KIND_TOGGLE || cKind5 == KIND_HALF) ? 1 : 0
-  vis c5a,v
-  v = cells && cKind5 == KIND_TOGGLE ? 1 : 0
-  vis c5b,v
-  v = cells && cKind5 > KIND_HIDDEN && cKind5 != KIND_TOGGLE && cKind5 != KIND_HALF ? 1 : 0
-  vis c5,v
-  v = cells && (cKind6 == KIND_TOGGLE || cKind6 == KIND_HALF) ? 1 : 0
-  vis c6a,v
-  v = cells && cKind6 == KIND_TOGGLE ? 1 : 0
-  vis c6b,v
-  v = cells && cKind6 > KIND_HIDDEN && cKind6 != KIND_TOGGLE && cKind6 != KIND_HALF ? 1 : 0
-  vis c6,v
-  v = cells && (cKind7 == KIND_TOGGLE || cKind7 == KIND_HALF) ? 1 : 0
-  vis c7a,v
-  v = cells && cKind7 == KIND_TOGGLE ? 1 : 0
-  vis c7b,v
-  v = cells && cKind7 > KIND_HIDDEN && cKind7 != KIND_TOGGLE && cKind7 != KIND_HALF ? 1 : 0
-  vis c7,v
-  v = cells && (cKind8 == KIND_TOGGLE || cKind8 == KIND_HALF) ? 1 : 0
-  vis c8a,v
-  v = cells && cKind8 == KIND_TOGGLE ? 1 : 0
-  vis c8b,v
-  v = cells && cKind8 > KIND_HIDDEN && cKind8 != KIND_TOGGLE && cKind8 != KIND_HALF ? 1 : 0
-  vis c8,v
-  v = cells && (cKind9 == KIND_TOGGLE || cKind9 == KIND_HALF) ? 1 : 0
-  vis c9a,v
-  v = cells && cKind9 == KIND_TOGGLE ? 1 : 0
-  vis c9b,v
-  v = cells && cKind9 > KIND_HIDDEN && cKind9 != KIND_TOGGLE && cKind9 != KIND_HALF ? 1 : 0
-  vis c9,v
-  v = cells && cKind10 > KIND_HIDDEN && cKind10 != KIND_PICKER ? 1 : 0
-  vis c10,v
-  v = cells && cKind11 > KIND_HIDDEN && cKind11 != KIND_PICKER ? 1 : 0
-  vis c11,v
-  v = cells && cKind12 > KIND_HIDDEN && cKind12 != KIND_PICKER ? 1 : 0
-  vis c12,v
-  v = cells && cKind13 > KIND_HIDDEN && cKind13 != KIND_PICKER ? 1 : 0
-  vis c13,v
-  v = cells && cKind14 > KIND_HIDDEN && cKind14 != KIND_PICKER ? 1 : 0
-  vis c14,v
-  v = cells && cKind15 > KIND_HIDDEN && cKind15 != KIND_PICKER ? 1 : 0
-  vis c15,v
+  vis c0a, cells && (cKind0 == KIND_TOGGLE || cKind0 == KIND_HALF) ? 1 : 0
+  vis c0b, cells && cKind0 == KIND_TOGGLE ? 1 : 0
+  vis c0, cells && cKind0 > KIND_HIDDEN && cKind0 != KIND_TOGGLE && cKind0 != KIND_HALF ? 1 : 0
+  vis c1a, cells && (cKind1 == KIND_TOGGLE || cKind1 == KIND_HALF) ? 1 : 0
+  vis c1b, cells && cKind1 == KIND_TOGGLE ? 1 : 0
+  vis c1, cells && cKind1 > KIND_HIDDEN && cKind1 != KIND_TOGGLE && cKind1 != KIND_HALF ? 1 : 0
+  vis c2a, cells && (cKind2 == KIND_TOGGLE || cKind2 == KIND_HALF) ? 1 : 0
+  vis c2b, cells && cKind2 == KIND_TOGGLE ? 1 : 0
+  vis c2, cells && cKind2 > KIND_HIDDEN && cKind2 != KIND_TOGGLE && cKind2 != KIND_HALF ? 1 : 0
+  vis c3a, cells && (cKind3 == KIND_TOGGLE || cKind3 == KIND_HALF) ? 1 : 0
+  vis c3b, cells && cKind3 == KIND_TOGGLE ? 1 : 0
+  vis c3, cells && cKind3 > KIND_HIDDEN && cKind3 != KIND_TOGGLE && cKind3 != KIND_HALF ? 1 : 0
+  vis c4a, cells && (cKind4 == KIND_TOGGLE || cKind4 == KIND_HALF) ? 1 : 0
+  vis c4b, cells && cKind4 == KIND_TOGGLE ? 1 : 0
+  vis c4, cells && cKind4 > KIND_HIDDEN && cKind4 != KIND_TOGGLE && cKind4 != KIND_HALF ? 1 : 0
+  vis c5a, cells && (cKind5 == KIND_TOGGLE || cKind5 == KIND_HALF) ? 1 : 0
+  vis c5b, cells && cKind5 == KIND_TOGGLE ? 1 : 0
+  vis c5, cells && cKind5 > KIND_HIDDEN && cKind5 != KIND_TOGGLE && cKind5 != KIND_HALF ? 1 : 0
+  vis c6a, cells && (cKind6 == KIND_TOGGLE || cKind6 == KIND_HALF) ? 1 : 0
+  vis c6b, cells && cKind6 == KIND_TOGGLE ? 1 : 0
+  vis c6, cells && cKind6 > KIND_HIDDEN && cKind6 != KIND_TOGGLE && cKind6 != KIND_HALF ? 1 : 0
+  vis c7a, cells && (cKind7 == KIND_TOGGLE || cKind7 == KIND_HALF) ? 1 : 0
+  vis c7b, cells && cKind7 == KIND_TOGGLE ? 1 : 0
+  vis c7, cells && cKind7 > KIND_HIDDEN && cKind7 != KIND_TOGGLE && cKind7 != KIND_HALF ? 1 : 0
+  vis c8a, cells && (cKind8 == KIND_TOGGLE || cKind8 == KIND_HALF) ? 1 : 0
+  vis c8b, cells && cKind8 == KIND_TOGGLE ? 1 : 0
+  vis c8, cells && cKind8 > KIND_HIDDEN && cKind8 != KIND_TOGGLE && cKind8 != KIND_HALF ? 1 : 0
+  vis c9a, cells && (cKind9 == KIND_TOGGLE || cKind9 == KIND_HALF) ? 1 : 0
+  vis c9b, cells && cKind9 == KIND_TOGGLE ? 1 : 0
+  vis c9, cells && cKind9 > KIND_HIDDEN && cKind9 != KIND_TOGGLE && cKind9 != KIND_HALF ? 1 : 0
+  vis c10, cells && cKind10 > KIND_HIDDEN && cKind10 != KIND_PICKER ? 1 : 0
+  vis c11, cells && cKind11 > KIND_HIDDEN && cKind11 != KIND_PICKER ? 1 : 0
+  vis c12, cells && cKind12 > KIND_HIDDEN && cKind12 != KIND_PICKER ? 1 : 0
+  vis c13, cells && cKind13 > KIND_HIDDEN && cKind13 != KIND_PICKER ? 1 : 0
+  vis c14, cells && cKind14 > KIND_HIDDEN && cKind14 != KIND_PICKER ? 1 : 0
+  vis c15, cells && cKind15 > KIND_HIDDEN && cKind15 != KIND_PICKER ? 1 : 0
   var chrome = shown && !pinsOpen && !networkOpen ? 1 : 0
-  v = chrome && !runView.val && cKind15 == KIND_PICKER ? 1 : 0
-  vis picker,v
+  vis picker, chrome && !runView.val && cKind15 == KIND_PICKER ? 1 : 0
   v = chrome && ovrOn.val ? 1 : 0
   vis ovrMinus,v
   vis ovr,v
   vis ovrPlus,v
-  v = chrome && runDirOn.val ? 1 : 0
-  vis runDir,v
+  vis runDir, chrome && runDirOn.val ? 1 : 0
   var armed = chrome && runView.val == RUN_ARMED ? 1 : 0
-  v = chrome && !armed && !canSkip.val && !(gcodeOn.val && gcodePaused.val) && !(probeOn.val && !running.val) ? 1 : 0
-  vis startStop,v
+  vis startStop, chrome && !armed && !canSkip.val && !(gcodeOn.val && gcodePaused.val) && !(probeOn.val && !running.val) ? 1 : 0
   v = chrome && canSkip.val && !(gcodeOn.val && gcodePaused.val) ? 1 : 0
   vis stopPass,v
   v = v || armed ? 1 : 0
   vis skip,v
   vis goStart,armed
   vis startHere,armed
-  v = chrome && runView.val && leadInOn.val ? 1 : 0
-  vis leadIn,v
+  vis leadIn, chrome && runView.val && leadInOn.val ? 1 : 0
   v = chrome && gcodeOn.val && gcodePaused.val ? 1 : 0
   vis gcodeResume,v
   vis gcodeStop,v
@@ -128,8 +88,7 @@ function layoutPanel(shown: number):
   v = chrome && gcodeOn.val && gcodeLoaded.val ? 1 : 0
   vis gcodeName,v
   vis gcodeProgress,v
-  v = chrome && gcodeOn.val && !gcodeLoaded.val ? 1 : 0
-  vis gcodeEmpty,v
+  vis gcodeEmpty, chrome && gcodeOn.val && !gcodeLoaded.val ? 1 : 0
   v = chrome && probeOn.val ? 1 : 0
   vis probePhase,v
   vis probeUp,v
@@ -167,15 +126,18 @@ on picker.up:
 
 function openZeroAsk(target: number):
   zeroFor = target
-  if (target == ZERO_FOR_Z) {
-    zeroAsk.txt = "Z axis"
-    zeroNo.txt = "Set zero"
-  } else if (target == ZERO_FOR_X) {
-    zeroAsk.txt = "X axis"
-    zeroNo.txt = "Set zero"
-  } else if (target == ZERO_FOR_CONFIRM) {
-    zeroAsk.txt = "Not at zero. Start here?"
-    zeroNo.txt = "Start"
+  switch (target) {
+    case ZERO_FOR_Z:
+      zeroAsk.txt = "Z axis"
+      zeroNo.txt = "Set zero"
+      break
+    case ZERO_FOR_X:
+      zeroAsk.txt = "X axis"
+      zeroNo.txt = "Set zero"
+      break
+    case ZERO_FOR_CONFIRM:
+      zeroAsk.txt = "Not at zero. Start here?"
+      zeroNo.txt = "Start"
   }
   setZeroAsk(1)
   if (target == ZERO_FOR_CONFIRM) {
@@ -219,20 +181,25 @@ on startHere.up:
 
 on zeroYes.up:
   setZeroAsk(0)
-  if (zeroFor == ZERO_FOR_Z) {
-    send("o<zero> call [1] [0]")
-  } else if (zeroFor == ZERO_FOR_X) {
-    send("o<zero> call [0] [1]")
+  switch (zeroFor) {
+    case ZERO_FOR_Z:
+      send("o<zero> call [1] [0]")
+      break
+    case ZERO_FOR_X:
+      send("o<zero> call [0] [1]")
   }
 
 on zeroNo.up:
   setZeroAsk(0)
-  if (zeroFor == ZERO_FOR_Z) {
-    send("@G10 L20 P0 Z0")
-  } else if (zeroFor == ZERO_FOR_X) {
-    send("@G10 L20 P0 X0")
-  } else {
-    send("start")
+  switch (zeroFor) {
+    case ZERO_FOR_Z:
+      send("@G10 L20 P0 Z0")
+      break
+    case ZERO_FOR_X:
+      send("@G10 L20 P0 X0")
+      break
+    default:
+      send("start")
   }
 
 on zeroCancel.up:

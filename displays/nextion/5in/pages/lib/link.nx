@@ -1,6 +1,13 @@
 // Sends one command line to the firmware (docs/screen.md). The lead byte
 // must match DISPLAY_CMD_LEAD_BYTE in main/src/config.hpp.
 function send(line: text):
-  printh 7C
+  sendStart()
   prints line,0
+  sendEnd()
+
+// A line printed in parts, so no joined text is kept.
+function sendStart():
+  printh 7C
+
+function sendEnd():
   printh FF FF FF

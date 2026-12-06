@@ -3,95 +3,50 @@ include "lib/link.nx"
 
 // Slots the firmware left empty stay hidden.
 function layoutPicker():
-  var v = 0
-  v = tabCmd0.txt != "" ? 1 : 0
-  vis tab0,v
-  v = tabCmd1.txt != "" ? 1 : 0
-  vis tab1,v
-  v = tabCmd2.txt != "" ? 1 : 0
-  vis tab2,v
-  v = tabCmd3.txt != "" ? 1 : 0
-  vis tab3,v
-  v = tabCmd4.txt != "" ? 1 : 0
-  vis tab4,v
-  v = tabCmd5.txt != "" ? 1 : 0
-  vis tab5,v
-  v = tabCmd6.txt != "" ? 1 : 0
-  vis tab6,v
-  v = tabCmd7.txt != "" ? 1 : 0
-  vis tab7,v
-  v = tabCmd8.txt != "" ? 1 : 0
-  vis tab8,v
-  v = gCmd0.txt != "" ? 1 : 0
-  vis g0,v
-  v = gCmd1.txt != "" ? 1 : 0
-  vis g1,v
-  v = gCmd2.txt != "" ? 1 : 0
-  vis g2,v
-  v = gCmd3.txt != "" ? 1 : 0
-  vis g3,v
-  v = gCmd4.txt != "" ? 1 : 0
-  vis g4,v
-  v = gCmd5.txt != "" ? 1 : 0
-  vis g5,v
-  v = gCmd6.txt != "" ? 1 : 0
-  vis g6,v
-  v = gCmd7.txt != "" ? 1 : 0
-  vis g7,v
-  v = gCmd8.txt != "" ? 1 : 0
-  vis g8,v
-  v = gCmd9.txt != "" ? 1 : 0
-  vis g9,v
-  v = gCmd10.txt != "" ? 1 : 0
-  vis g10,v
-  v = gCmd11.txt != "" ? 1 : 0
-  vis g11,v
-  v = gCmd12.txt != "" ? 1 : 0
-  vis g12,v
-  v = gCmd13.txt != "" ? 1 : 0
-  vis g13,v
-  v = gCmd14.txt != "" ? 1 : 0
-  vis g14,v
-  v = gCmd15.txt != "" ? 1 : 0
-  vis g15,v
-  v = gCmd16.txt != "" ? 1 : 0
-  vis g16,v
-  v = gCmd17.txt != "" ? 1 : 0
-  vis g17,v
-  v = gCmd18.txt != "" ? 1 : 0
-  vis g18,v
-  v = gCmd19.txt != "" ? 1 : 0
-  vis g19,v
-  v = gCmd20.txt != "" ? 1 : 0
-  vis g20,v
-  v = gCmd21.txt != "" ? 1 : 0
-  vis g21,v
-  v = gCmd22.txt != "" ? 1 : 0
-  vis g22,v
-  v = gCmd23.txt != "" ? 1 : 0
-  vis g23,v
-  v = gCmd24.txt != "" ? 1 : 0
-  vis g24,v
-  v = gCmd25.txt != "" ? 1 : 0
-  vis g25,v
-  v = gCmd26.txt != "" ? 1 : 0
-  vis g26,v
-  v = gCmd27.txt != "" ? 1 : 0
-  vis g27,v
-  v = gCmd28.txt != "" ? 1 : 0
-  vis g28,v
-  v = gCmd29.txt != "" ? 1 : 0
-  vis g29,v
-  v = gCmd30.txt != "" ? 1 : 0
-  vis g30,v
-  v = gCmd31.txt != "" ? 1 : 0
-  vis g31,v
-  v = gCmd32.txt != "" ? 1 : 0
-  vis g32,v
-  v = gCmd33.txt != "" ? 1 : 0
-  vis g33,v
-  v = gCmd34.txt != "" ? 1 : 0
-  vis g34,v
+  vis tab0, tabCmd0.txt != "" ? 1 : 0
+  vis tab1, tabCmd1.txt != "" ? 1 : 0
+  vis tab2, tabCmd2.txt != "" ? 1 : 0
+  vis tab3, tabCmd3.txt != "" ? 1 : 0
+  vis tab4, tabCmd4.txt != "" ? 1 : 0
+  vis tab5, tabCmd5.txt != "" ? 1 : 0
+  vis tab6, tabCmd6.txt != "" ? 1 : 0
+  vis tab7, tabCmd7.txt != "" ? 1 : 0
+  vis tab8, tabCmd8.txt != "" ? 1 : 0
+  vis g0, gCmd0.txt != "" ? 1 : 0
+  vis g1, gCmd1.txt != "" ? 1 : 0
+  vis g2, gCmd2.txt != "" ? 1 : 0
+  vis g3, gCmd3.txt != "" ? 1 : 0
+  vis g4, gCmd4.txt != "" ? 1 : 0
+  vis g5, gCmd5.txt != "" ? 1 : 0
+  vis g6, gCmd6.txt != "" ? 1 : 0
+  vis g7, gCmd7.txt != "" ? 1 : 0
+  vis g8, gCmd8.txt != "" ? 1 : 0
+  vis g9, gCmd9.txt != "" ? 1 : 0
+  vis g10, gCmd10.txt != "" ? 1 : 0
+  vis g11, gCmd11.txt != "" ? 1 : 0
+  vis g12, gCmd12.txt != "" ? 1 : 0
+  vis g13, gCmd13.txt != "" ? 1 : 0
+  vis g14, gCmd14.txt != "" ? 1 : 0
+  vis g15, gCmd15.txt != "" ? 1 : 0
+  vis g16, gCmd16.txt != "" ? 1 : 0
+  vis g17, gCmd17.txt != "" ? 1 : 0
+  vis g18, gCmd18.txt != "" ? 1 : 0
+  vis g19, gCmd19.txt != "" ? 1 : 0
+  vis g20, gCmd20.txt != "" ? 1 : 0
+  vis g21, gCmd21.txt != "" ? 1 : 0
+  vis g22, gCmd22.txt != "" ? 1 : 0
+  vis g23, gCmd23.txt != "" ? 1 : 0
+  vis g24, gCmd24.txt != "" ? 1 : 0
+  vis g25, gCmd25.txt != "" ? 1 : 0
+  vis g26, gCmd26.txt != "" ? 1 : 0
+  vis g27, gCmd27.txt != "" ? 1 : 0
+  vis g28, gCmd28.txt != "" ? 1 : 0
+  vis g29, gCmd29.txt != "" ? 1 : 0
+  vis g30, gCmd30.txt != "" ? 1 : 0
+  vis g31, gCmd31.txt != "" ? 1 : 0
+  vis g32, gCmd32.txt != "" ? 1 : 0
+  vis g33, gCmd33.txt != "" ? 1 : 0
+  vis g34, gCmd34.txt != "" ? 1 : 0
 
 // sendme tells the firmware the page changed, so it pushes this page.
 on threads.load:
@@ -108,7 +63,12 @@ on pickerSync.down:
   layoutPicker()
 
 function pick(designation: text):
-  send("thread preset " + pickerGroup.txt + " " + designation)
+  sendStart()
+  prints "thread preset ",0
+  prints pickerGroup.txt,0
+  prints " ",0
+  prints designation,0
+  sendEnd()
   page page0
 
 on back.up:

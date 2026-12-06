@@ -1,6 +1,3 @@
-const COLOR_SELECTED = 7037
-const COLOR_BUTTON = 8485
-
 // In settings no mode shows as selected; the firmware's pick is put back on close.
 function hideModeSelection():
   if (menu0.bco == COLOR_SELECTED) {
@@ -91,26 +88,16 @@ function setMenu(shown: number):
     refreshPanel()
   }
   vis menuBg,shown
-  var v = shown && menuCmd0.txt != "" ? 1 : 0
-  vis menu0,v
-  v = shown && menuCmd1.txt != "" ? 1 : 0
-  vis menu1,v
-  v = shown && menuCmd2.txt != "" ? 1 : 0
-  vis menu2,v
-  v = shown && menuCmd3.txt != "" ? 1 : 0
-  vis menu3,v
-  v = shown && menuCmd4.txt != "" ? 1 : 0
-  vis menu4,v
-  v = shown && menuCmd5.txt != "" ? 1 : 0
-  vis menu5,v
-  v = shown && menuCmd6.txt != "" ? 1 : 0
-  vis menu6,v
-  v = shown && menuCmd7.txt != "" ? 1 : 0
-  vis menu7,v
-  v = shown && menuCmd8.txt != "" ? 1 : 0
-  vis menu8,v
-  v = shown && menuCmd9.txt != "" ? 1 : 0
-  vis menu9,v
+  vis menu0, shown && menuCmd0.txt != "" ? 1 : 0
+  vis menu1, shown && menuCmd1.txt != "" ? 1 : 0
+  vis menu2, shown && menuCmd2.txt != "" ? 1 : 0
+  vis menu3, shown && menuCmd3.txt != "" ? 1 : 0
+  vis menu4, shown && menuCmd4.txt != "" ? 1 : 0
+  vis menu5, shown && menuCmd5.txt != "" ? 1 : 0
+  vis menu6, shown && menuCmd6.txt != "" ? 1 : 0
+  vis menu7, shown && menuCmd7.txt != "" ? 1 : 0
+  vis menu8, shown && menuCmd8.txt != "" ? 1 : 0
+  vis menu9, shown && menuCmd9.txt != "" ? 1 : 0
   vis menuSettings,shown
   vis menuNetwork,shown
   if (!shown) {

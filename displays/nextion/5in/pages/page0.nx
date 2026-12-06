@@ -89,17 +89,20 @@ function setEstopUi(on: number):
   }
 
 function setHomeUi():
-  var shown = homeState.val != HOME_NO_SENSORS ? 1 : 0
-  vis homeBtn,shown
+  vis homeBtn, homeState.val != HOME_NO_SENSORS ? 1 : 0
   vis wcsBtn,1
-  if (homeState.val == HOME_BUSY) {
-    homeBtn.pic = @pic(icons/home_busy)
-  } else if (homeState.val == HOME_ALL) {
-    homeBtn.pic = @pic(icons/home_all)
-  } else if (homeState.val == HOME_LOCKED) {
-    homeBtn.pic = @pic(icons/home_off)
-  } else {
-    homeBtn.pic = @pic(icons/home_none)
+  switch (homeState.val) {
+    case HOME_BUSY:
+      homeBtn.pic = @pic(icons/home_busy)
+      break
+    case HOME_ALL:
+      homeBtn.pic = @pic(icons/home_all)
+      break
+    case HOME_LOCKED:
+      homeBtn.pic = @pic(icons/home_off)
+      break
+    default:
+      homeBtn.pic = @pic(icons/home_none)
   }
 
 // MDI or homing: lockTouch takes every tap but estop.
