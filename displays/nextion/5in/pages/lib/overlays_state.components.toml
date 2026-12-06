@@ -1,0 +1,23 @@
+[[component]]
+name = "tmToast"
+type = "timer"
+tim = 10000
+en = 0
+
+[[component]]
+name = "tmLink"
+type = "timer"
+tim = 250
+en = 1
+
+[[component]]
+name = "blockState"
+type = "variable"
+vscope = 1
+val = 1
+
+[[component]]
+name = "estop"
+type = "variable"
+vscope = 1
+val = 1

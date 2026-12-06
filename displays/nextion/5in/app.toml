@@ -8,6 +8,7 @@ memory_file_storage_size = 65536
 pages = [
     "page0",
     "threads",
+    "mdi",
 ]
 pictures = [
     "icons/estop_ok",

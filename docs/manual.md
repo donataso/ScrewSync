@@ -152,7 +152,7 @@ How to operate ScrewSync. For wiring and flashing, see
   mode values, mode change, settings, zero, homing, G-code and MDI. The
   step and rapid dials are ignored.
 - While MDI or homing runs, the same actions are refused. The display
-  takes only estop.
+  takes only estop, and STOP on the MDI page.
 - The display shows the buttons of refused actions dimmed. They do
   nothing. The web client disables the MDI input, motor power, Home and
   the work coordinate system.
@@ -272,8 +272,8 @@ How to operate ScrewSync. For wiring and flashing, see
 
 ### MDI
 
-- On the web client MDI tab or the serial console, type G-code lines
-  (LinuxCNC), e.g. `G91 G0 Z-1`.
+- On the display MDI page, the web client MDI tab or the serial console,
+  type G-code lines (LinuxCNC), e.g. `G91 G0 Z-1`.
   The modes (G90/G91, G20/G21, F) stay between lines. STOP or `stop`
   stops the move and drops the queued lines.
 - Parameter and comment lines work too, e.g. `#<depth> = 0.5` and
@@ -285,6 +285,21 @@ How to operate ScrewSync. For wiring and flashing, see
   lines.
 - `G10 L20 P0 Z0` sets Z zero at the tool. `spindle angle` sets the
   spindle angle to 0.
+
+#### On the display
+
+<img src="images/mdi-console.png" width="400" />
+
+- Open MDI from the mode menu.
+- The keypad has the G-code letters, digits, operators and space. A line
+  must start with a G-code word; parameter and comment lines are for the
+  web client and the serial console.
+- SEND runs the line. ↑ and ↓ step through the lines sent before.
+- The log shows each sent line with its result, or its progress while it
+  runs.
+- While a line runs, SEND becomes STOP. All other display actions are
+  refused, except estop.
+- The zero buttons work as on the mode pages.
 
 ## Probe
 

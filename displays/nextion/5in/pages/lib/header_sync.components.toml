@@ -5,3 +5,35 @@ x = 798
 y = 478
 w = 2
 h = 2
+
+[[component]]
+name = "lockSync"
+type = "hotspot"
+x = 780
+y = 478
+w = 2
+h = 2
+
+[[component]]
+name = "toastShow"
+type = "hotspot"
+x = 796
+y = 478
+w = 2
+h = 2
+
+[[component]]
+name = "layoutSync"
+type = "hotspot"
+x = 794
+y = 478
+w = 2
+h = 2
+
+[[component]]
+name = "toastHide"
+type = "hotspot"
+x = 792
+y = 478
+w = 2
+h = 2

@@ -28,3 +28,7 @@ function pickMode(name: text):
     }
     openOnMain(OPEN_NONE)
   }
+
+// The only page with this header besides page0 is the MDI page.
+function openMdi():
+  setMenu(0)

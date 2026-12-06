@@ -273,7 +273,7 @@ namespace Display::Detail
     }
 
     // The available modes, then Pins.
-    void pushMenu(Mode::Id current, bool locked)
+    void pushMenu(Mode::Id current, bool locked, bool modeSelected)
     {
         char key[KEY_MAX];
         size_t next = 0;
@@ -294,7 +294,7 @@ namespace Display::Detail
             pushText(key, "%s", command);
             snprintf(key, sizeof(key), "menu%u", (unsigned)i);
             int color = COLOR_BUTTON;
-            if (isMode && id == current) {
+            if (isMode && modeSelected && id == current) {
                 color = COLOR_SELECTED;
             } else if (isPins || (isMode && id == Mode::Id::Probe)) {
                 color = COLOR_SETTINGS;

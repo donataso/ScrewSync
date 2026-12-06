@@ -1,6 +1,8 @@
 include "lib/block.nx"
 include "lib/header.nx" strict
 include "lib/link.nx"
+include "lib/overlays.nx" strict
+include "lib/zero.nx" strict
 include "page0/axes.nx"
 include "page0/keypad.nx"
 include "page0/menu.nx"
@@ -46,6 +48,7 @@ on page0.load:
   vis estopBtn,1
   vis estopSync,1
   vis lockSync,1
+  menuMdi.bco = COLOR_SETTINGS
   setLockUi()
   menuOpen = 0
   settingsOpen = 0
@@ -73,17 +76,6 @@ on page0.load:
 on page0.up:
   jogCancel()
 
-function setEstopUi(on: number):
-  vis estopShade,on
-  vis estopImg,on
-  vis estopMsg,on
-  vis estopTouch,on
-  if (on) {
-    estopMsg.txt = "Tap to disarm estop"
-    estopMsg.pco = 65535
-    setWcs(0)
-  }
-
 // MDI or homing: lockTouch takes every tap but estop.
 function setLockUi():
   var all = locked.val == LOCK_ALL ? 1 : 0
@@ -93,18 +85,6 @@ function setLockUi():
     setWcs(0)
   }
 
-function setToast(shown: number):
-  vis toastShade,shown
-  vis toast,shown
-  vis toastHint,shown
-  vis toastDismiss,shown
-
-function hideToast():
-  tmToast.en = 0
-  setToast(0)
-  ref 0
-  send("ui toast off")
-
 // Clicked by the firmware after it sets toast.txt. While shown, a
 // full-screen hotspot takes the next tap so it only dismisses.
 on toastShow.down:
@@ -112,21 +92,9 @@ on toastShow.down:
   setToast(1)
   tmToast.en = 1
 
-on toastDismiss.up:
-  hideToast()
-
 on estopSync.down:
   jogCancel()
   setEstopUi(estop.val)
 
-on estopTouch.up:
-  send("estop off")
-
 on lockSync.down:
   setLockUi()
-
-on toastHide.down:
-  hideToast()
-
-on tmToast.timer:
-  hideToast()

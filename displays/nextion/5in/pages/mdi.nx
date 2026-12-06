@@ -1,0 +1,333 @@
+include "lib/block.nx"
+include "lib/header_away.nx"
+include "lib/overlays.nx" strict
+include "lib/zero.nx" strict
+
+// sendme tells the firmware the page changed, so it pushes this page.
+on mdi.load:
+  sendme
+  vis 255,0
+  setEstopUi(estop.val)
+  vis hdrBg,1
+  vis rpm,1
+  vis rpmUnit,1
+  vis angle,1
+  vis mode,1
+  vis leftBg,1
+  vis zEnable,1
+  vis zPosBg,1
+  vis zPos,1
+  vis zZero,1
+  vis xEnable,1
+  vis xPosBg,1
+  vis xPos,1
+  vis xZero,1
+  vis mdiLogBg,1
+  vis mdiLog0,1
+  vis mdiRes0,1
+  vis mdiLog1,1
+  vis mdiRes1,1
+  vis mdiLog2,1
+  vis mdiRes2,1
+  vis mdiLog3,1
+  vis mdiRes3,1
+  vis mdiLog4,1
+  vis mdiRes4,1
+  vis mdiLog5,1
+  vis mdiRes5,1
+  vis mdiLog6,1
+  vis mdiRes6,1
+  vis mdiLog7,1
+  vis mdiRes7,1
+  vis mdiLineBg,1
+  vis mdiLine,1
+  vis mdiSend,1
+  vis mkI,1
+  vis mkK,1
+  vis mkG,1
+  vis mk7,1
+  vis mk8,1
+  vis mk9,1
+  vis mkSlash,1
+  vis mkDel,1
+  vis mkP,1
+  vis mkQ,1
+  vis mkM,1
+  vis mk4,1
+  vis mk5,1
+  vis mk6,1
+  vis mkStar,1
+  vis mkClr,1
+  vis mkR,1
+  vis mkS,1
+  vis mkZ,1
+  vis mk1,1
+  vis mk2,1
+  vis mk3,1
+  vis mkMinus,1
+  vis mkUp,1
+  vis mkT,1
+  vis mkD,1
+  vis mkX,1
+  vis mk0,1
+  vis mkDot,1
+  vis mkPlus,1
+  vis mkDown,1
+  vis mkL,1
+  vis mkH,1
+  vis mkF,1
+  vis mkSpace,1
+  vis modeSync,1
+  vis toastShow,1
+  vis layoutSync,1
+  vis toastHide,1
+  vis estopBtn,1
+  vis estopSync,1
+  vis lockSync,1
+  vis mdiLineSync,1
+  menuMdi.bco = COLOR_SELECTED
+  setLockUi()
+  menuOpen = 0
+  settingsOpen = 0
+  linkAge = 0
+  blockState.val = BLOCK_NONE
+  updateBlock()
+  setHomeUi()
+
+// The rows are pushed by the firmware; the hotspots take every tap but estop and the send button.
+function dimKeys(color: number):
+  mkI.pco = color
+  mkK.pco = color
+  mkG.pco = color
+  mk7.pco = color
+  mk8.pco = color
+  mk9.pco = color
+  mkSlash.pco = color
+  mkDel.pco = color
+  mkP.pco = color
+  mkQ.pco = color
+  mkM.pco = color
+  mk4.pco = color
+  mk5.pco = color
+  mk6.pco = color
+  mkStar.pco = color
+  mkClr.pco = color
+  mkR.pco = color
+  mkS.pco = color
+  mkZ.pco = color
+  mk1.pco = color
+  mk2.pco = color
+  mk3.pco = color
+  mkMinus.pco = color
+  mkUp.pco = color
+  mkT.pco = color
+  mkD.pco = color
+  mkX.pco = color
+  mk0.pco = color
+  mkDot.pco = color
+  mkPlus.pco = color
+  mkDown.pco = color
+  mkL.pco = color
+  mkH.pco = color
+  mkF.pco = color
+  mkSpace.pco = color
+
+function setLockUi():
+  var locked = locked.val ? 1 : 0
+  vis lockTop,locked
+  vis lockLeft,locked
+  vis lockBottom,locked
+  vis lockRight,locked
+  if (locked) {
+    setWcs(0)
+    dimKeys(COLOR_DIM)
+  } else {
+    dimKeys(COLOR_TEXT)
+  }
+  setSendUi()
+
+function setSendUi():
+  if (locked.val) {
+    mdiSend.txt = "STOP"
+    mdiSend.bco = COLOR_STOP
+    mdiSend.pco = COLOR_TEXT
+  } else if (mdiLine.txt == "") {
+    mdiSend.txt = "SEND"
+    mdiSend.bco = COLOR_AXIS_OFF
+    mdiSend.pco = COLOR_DIM
+  } else {
+    mdiSend.txt = "SEND"
+    mdiSend.bco = COLOR_START
+    mdiSend.pco = COLOR_TEXT
+  }
+
+function mdiType(key: text):
+  if (!locked.val) {
+    mdiLine.txt += key
+    setSendUi()
+  }
+
+// Clicked by the firmware after the home state changes.
+on layoutSync.down:
+  setHomeUi()
+
+on lockSync.down:
+  setLockUi()
+
+// Clicked by the firmware after it sets mdiLine.txt from the history.
+on mdiLineSync.down:
+  setSendUi()
+
+on estopSync.down:
+  setEstopUi(estop.val)
+
+// Clicked by the firmware after it sets toast.txt. While shown, a
+// full-screen hotspot takes the next tap so it only dismisses.
+on toastShow.down:
+  setToast(1)
+  tmToast.en = 1
+
+on mdiSend.up:
+  if (locked.val) {
+    send("stop")
+  } else if (mdiLine.txt != "") {
+    send("ui mdi send " + mdiLine.txt)
+    mdiLine.txt = ""
+    setSendUi()
+  }
+
+on mkDel.up:
+  strlen mdiLine.txt,mdiLen.val
+  if (!locked.val && mdiLen.val > 0) {
+    mdiLine.txt -= 1
+    setSendUi()
+  }
+
+on mkClr.up:
+  if (!locked.val) {
+    mdiLine.txt = ""
+    setSendUi()
+  }
+
+on mkUp.up:
+  if (!locked.val) {
+    send("ui mdi up " + mdiLine.txt)
+  }
+
+on mkDown.up:
+  if (!locked.val) {
+    send("ui mdi down " + mdiLine.txt)
+  }
+
+on zEnable.up:
+  if (!locked.val) {
+    send(zOn.val ? "power off z" : "power on z")
+  }
+
+on xEnable.up:
+  if (!locked.val) {
+    send(xOn.val ? "power off x" : "power on x")
+  }
+
+on mkI.up:
+  mdiType("I")
+
+on mkK.up:
+  mdiType("K")
+
+on mkG.up:
+  mdiType("G")
+
+on mk7.up:
+  mdiType("7")
+
+on mk8.up:
+  mdiType("8")
+
+on mk9.up:
+  mdiType("9")
+
+on mkSlash.up:
+  mdiType("/")
+
+on mkP.up:
+  mdiType("P")
+
+on mkQ.up:
+  mdiType("Q")
+
+on mkM.up:
+  mdiType("M")
+
+on mk4.up:
+  mdiType("4")
+
+on mk5.up:
+  mdiType("5")
+
+on mk6.up:
+  mdiType("6")
+
+on mkStar.up:
+  mdiType("*")
+
+on mkR.up:
+  mdiType("R")
+
+on mkS.up:
+  mdiType("S")
+
+on mkZ.up:
+  mdiType("Z")
+
+on mk1.up:
+  mdiType("1")
+
+on mk2.up:
+  mdiType("2")
+
+on mk3.up:
+  mdiType("3")
+
+on mkMinus.up:
+  mdiType("-")
+
+on mkT.up:
+  mdiType("T")
+
+on mkD.up:
+  mdiType("D")
+
+on mkX.up:
+  mdiType("X")
+
+on mk0.up:
+  mdiType("0")
+
+on mkDot.up:
+  mdiType(".")
+
+on mkPlus.up:
+  mdiType("+")
+
+on mkL.up:
+  mdiType("L")
+
+on mkH.up:
+  mdiType("H")
+
+on mkF.up:
+  mdiType("F")
+
+on mkSpace.up:
+  mdiType(" ")
+
+on zZero.up:
+  if (zOn.val && !locked.val) {
+    openZeroAsk(ZERO_FOR_Z)
+  }
+
+on xZero.up:
+  if (xOn.val && !locked.val) {
+    openZeroAsk(ZERO_FOR_X)
+  }

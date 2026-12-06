@@ -35,6 +35,8 @@ namespace Display
     const char *back();
     // True while a toast or the run view is open.
     bool backDue();
+    // Sends the MDI page's input line, as the screen's SEND. False when the page is not shown.
+    bool sendMdi();
 
     // Image px = origin + mm * pxPerMm; Z across, X down. pxPerMm 0 = unknown.
     struct PreviewMapping

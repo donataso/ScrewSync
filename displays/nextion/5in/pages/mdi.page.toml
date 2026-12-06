@@ -1,0 +1,899 @@
+[page]
+name = "mdi"
+type = "page"
+x = 0
+y = 0
+w = 800
+h = 480
+bco = "%COLOR_PAGE%"
+
+[[component]]
+include = "lib/header.components.toml"
+
+[[component]]
+include = "lib/axes.components.toml"
+
+[[component]]
+name = "mdiLogBg"
+type = "text"
+x = 8
+y = 224
+w = 296
+h = 248
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "mdiLog0"
+type = "text"
+x = 10
+y = 224
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes0"
+type = "text"
+x = 226
+y = 224
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog1"
+type = "text"
+x = 10
+y = 255
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes1"
+type = "text"
+x = 226
+y = 255
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog2"
+type = "text"
+x = 10
+y = 286
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes2"
+type = "text"
+x = 226
+y = 286
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog3"
+type = "text"
+x = 10
+y = 317
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes3"
+type = "text"
+x = 226
+y = 317
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog4"
+type = "text"
+x = 10
+y = 348
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes4"
+type = "text"
+x = 226
+y = 348
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog5"
+type = "text"
+x = 10
+y = 379
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes5"
+type = "text"
+x = 226
+y = 379
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog6"
+type = "text"
+x = 10
+y = 410
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes6"
+type = "text"
+x = 226
+y = 410
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLog7"
+type = "text"
+x = 10
+y = 441
+w = 214
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 0
+ycen = 1
+txt_maxl = 44
+
+[[component]]
+name = "mdiRes7"
+type = "text"
+x = 226
+y = 441
+w = 76
+h = 31
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 0
+xcen = 2
+ycen = 1
+txt_maxl = 8
+
+[[component]]
+name = "mdiLineBg"
+type = "text"
+x = 320
+y = 80
+w = 348
+h = 68
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "mdiLine"
+type = "text"
+x = 328
+y = 80
+w = 340
+h = 68
+bco = "%COLOR_BUTTON%"
+pco = "%COLOR_TEXT%"
+txt = ""
+font = 5
+xcen = 0
+ycen = 1
+isbr = 1
+txt_maxl = 40
+
+[[component]]
+name = "mkI"
+type = "button"
+x = 320
+y = 156
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "I"
+font = 0
+
+[[component]]
+name = "mkK"
+type = "button"
+x = 380
+y = 156
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "K"
+font = 0
+
+[[component]]
+name = "mkG"
+type = "button"
+x = 440
+y = 156
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "G"
+font = 0
+
+[[component]]
+name = "mk7"
+type = "button"
+x = 500
+y = 156
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "7"
+font = 0
+
+[[component]]
+name = "mk8"
+type = "button"
+x = 560
+y = 156
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "8"
+font = 0
+
+[[component]]
+name = "mk9"
+type = "button"
+x = 620
+y = 156
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "9"
+font = 0
+
+[[component]]
+name = "mkSlash"
+type = "button"
+x = 680
+y = 156
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "/"
+font = 0
+
+[[component]]
+name = "mkDel"
+type = "button"
+x = 740
+y = 156
+w = 52
+h = 56
+style = 0
+bco = 39744
+bco2 = 48160
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "⌫"
+font = 3
+
+[[component]]
+name = "mkP"
+type = "button"
+x = 320
+y = 221
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "P"
+font = 0
+
+[[component]]
+name = "mkQ"
+type = "button"
+x = 380
+y = 221
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "Q"
+font = 0
+
+[[component]]
+name = "mkM"
+type = "button"
+x = 440
+y = 221
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "M"
+font = 0
+
+[[component]]
+name = "mk4"
+type = "button"
+x = 500
+y = 221
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "4"
+font = 0
+
+[[component]]
+name = "mk5"
+type = "button"
+x = 560
+y = 221
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "5"
+font = 0
+
+[[component]]
+name = "mk6"
+type = "button"
+x = 620
+y = 221
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "6"
+font = 0
+
+[[component]]
+name = "mkStar"
+type = "button"
+x = 680
+y = 221
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "*"
+font = 0
+
+[[component]]
+name = "mkClr"
+type = "button"
+x = 740
+y = 221
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_ZERO%"
+bco2 = "%COLOR_ZERO_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "CLR"
+font = 0
+
+[[component]]
+name = "mkR"
+type = "button"
+x = 320
+y = 286
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "R"
+font = 0
+
+[[component]]
+name = "mkS"
+type = "button"
+x = 380
+y = 286
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "S"
+font = 0
+
+[[component]]
+name = "mkZ"
+type = "button"
+x = 440
+y = 286
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "Z"
+font = 0
+
+[[component]]
+name = "mk1"
+type = "button"
+x = 500
+y = 286
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "1"
+font = 0
+
+[[component]]
+name = "mk2"
+type = "button"
+x = 560
+y = 286
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "2"
+font = 0
+
+[[component]]
+name = "mk3"
+type = "button"
+x = 620
+y = 286
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "3"
+font = 0
+
+[[component]]
+name = "mkMinus"
+type = "button"
+x = 680
+y = 286
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "-"
+font = 0
+
+[[component]]
+name = "mkUp"
+type = "button"
+x = 740
+y = 286
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "↑"
+font = 2
+
+[[component]]
+name = "mkT"
+type = "button"
+x = 320
+y = 351
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "T"
+font = 0
+
+[[component]]
+name = "mkD"
+type = "button"
+x = 380
+y = 351
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "D"
+font = 0
+
+[[component]]
+name = "mkX"
+type = "button"
+x = 440
+y = 351
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "X"
+font = 0
+
+[[component]]
+name = "mk0"
+type = "button"
+x = 500
+y = 351
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "0"
+font = 0
+
+[[component]]
+name = "mkDot"
+type = "button"
+x = 620
+y = 351
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "."
+font = 0
+
+[[component]]
+name = "mkPlus"
+type = "button"
+x = 680
+y = 351
+w = 52
+h = 56
+style = 0
+bco = 12711
+bco2 = 19051
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "+"
+font = 0
+
+[[component]]
+name = "mkDown"
+type = "button"
+x = 740
+y = 351
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "↓"
+font = 2
+
+[[component]]
+name = "mkL"
+type = "button"
+x = 320
+y = 416
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "L"
+font = 0
+
+[[component]]
+name = "mkH"
+type = "button"
+x = 380
+y = 416
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "H"
+font = 0
+
+[[component]]
+name = "mkF"
+type = "button"
+x = 440
+y = 416
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "F"
+font = 0
+
+[[component]]
+name = "mkSpace"
+type = "button"
+x = 560
+y = 351
+w = 52
+h = 56
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "␣"
+font = 3
+
+[[component]]
+name = "mdiSend"
+type = "button"
+x = 676
+y = 80
+w = 116
+h = 68
+style = 0
+bco = "%COLOR_START%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "SEND"
+font = 6
+txt_maxl = 8
+
+[[component]]
+include = "lib/header_menu.components.toml"
+
+[[component]]
+include = "lib/zero.components.toml"
+
+[[component]]
+include = "lib/header_wcs.components.toml"
+
+[[component]]
+name = "lockTop"
+type = "hotspot"
+x = 0
+y = 0
+w = 800
+h = 80
+
+[[component]]
+name = "lockLeft"
+type = "hotspot"
+x = 0
+y = 80
+w = 676
+h = 400
+
+[[component]]
+name = "lockBottom"
+type = "hotspot"
+x = 676
+y = 148
+w = 124
+h = 332
+
+[[component]]
+name = "lockRight"
+type = "hotspot"
+x = 792
+y = 80
+w = 8
+h = 68
+
+[[component]]
+include = "lib/header_estop.components.toml"
+
+[[component]]
+include = "lib/overlays.components.toml"
+
+[[component]]
+include = "lib/header_sync.components.toml"
+
+[[component]]
+include = "lib/overlays_state.components.toml"
+
+[[component]]
+name = "mdiLineSync"
+type = "hotspot"
+x = 776
+y = 478
+w = 2
+h = 2
+
+[[component]]
+name = "mdiLen"
+type = "variable"
+vscope = 0

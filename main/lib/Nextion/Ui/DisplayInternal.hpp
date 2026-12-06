@@ -55,8 +55,8 @@ namespace Display::Detail
     bool pushNetwork();
     void pushNetworkView();
 
-    // locked: a job runs, so mode picks and value cells are inactive.
-    void pushMenu(Mode::Id current, bool locked);
+    // locked: a job runs, so mode picks and value cells are inactive. No mode is selected on the MDI page.
+    void pushMenu(Mode::Id current, bool locked, bool modeSelected);
     // Returns whether any cell's type changed.
     bool pushPanel(Mode::Id id, const char *params, bool locked);
     // Gear and Async direction button of the running view; returns whether it toggled.
@@ -69,6 +69,14 @@ namespace Display::Detail
 
     void setPanelPage(size_t page);
     size_t panelPage();
+
+    // Runs a command line as the display's, and logs and reports a refusal.
+    void runLine(const char *line, char *reply, size_t replyMax);
+
+    // The args of a "ui mdi " line.
+    void mdiCommand(const char *args, char *reply, size_t replyMax);
+    void mdiPageShown();
+    void pushMdi(const Status::Snapshot &s);
 
     void openPicker();
     void pushPicker();

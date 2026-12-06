@@ -50,7 +50,7 @@ namespace
     struct k_spinlock g_rxLock;
     K_SEM_DEFINE(g_rxSem, 0, 1);
 
-    K_THREAD_STACK_DEFINE(g_linkStack, 4096);
+    K_THREAD_STACK_DEFINE(g_linkStack, 6144);
     struct k_thread g_linkThread;
 
     Nextion::FrameParser g_parser;

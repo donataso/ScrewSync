@@ -31,9 +31,11 @@ board with one screen. Current target: nanoels H5 with a 5" Nextion. See
 - [LatheCode](https://kachurovskiy.com/lathecode/) and a subset of LinuxCNC
   G-code, with a toolpath preview on the web and on the display.
 - NGC parameters, expressions, O-words and routines stored on the device.
-- MDI: type G-code lines on the web client or the serial console.
+- MDI: type G-code lines on the display, the web client or the serial
+  console.
 
 <p float="left">
+  <img src="docs/images/mdi-console.png" width="400" />
   <img src="docs/images/web-gcode.png" width="400" />
   <img src="docs/images/web-mdi.png" width="400" />
 </p>

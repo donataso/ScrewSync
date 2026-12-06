@@ -29,6 +29,7 @@ target_sources(app PRIVATE
     src/test_mode_mdi_queue.cpp
     src/test_encoder_filter.cpp
     src/test_display_text.cpp
+    src/test_mdi_console.cpp
     src/test_web_text.cpp
     src/test_nextion.cpp
     src/test_thread_table_json.cpp
@@ -72,6 +73,7 @@ target_sources(app PRIVATE
     ${FIRMWARE_DIR}/lib/GcodeStore/GcodeMeta.cpp
     ${FIRMWARE_DIR}/lib/Display/ModeCells.cpp
     ${FIRMWARE_DIR}/lib/Display/DisplayText.cpp
+    ${FIRMWARE_DIR}/lib/Display/MdiConsole.cpp
     ${FIRMWARE_DIR}/lib/Mode/ModePassPlan.cpp
     ${FIRMWARE_DIR}/lib/Mode/ModeTurnPlan.cpp
     ${FIRMWARE_DIR}/lib/Mode/ModeParamCodec.cpp
