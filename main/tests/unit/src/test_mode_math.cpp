@@ -146,3 +146,14 @@ ZTEST(mode_math, test_lead_in_is_ramp_plus_plunge_travel)
     zassert_within(leadInSteps(1000, 500, 0.5), 1500, 1e-9);
     zassert_within(leadInSteps(-1000, 500, 0), 1000, 1e-9);
 }
+
+ZTEST(mode_math, test_clamp_to_span)
+{
+    zassert_equal(clampToSpan(50, 0, 100), 50);
+    zassert_equal(clampToSpan(150, 0, 100), 100);
+    zassert_equal(clampToSpan(-10, 0, 100), 0);
+    // Start above the end: a feed toward -axis.
+    zassert_equal(clampToSpan(-150, 0, -100), -100);
+    zassert_equal(clampToSpan(20, 0, -100), 0);
+    zassert_equal(clampToSpan(-40, 0, -100), -40);
+}

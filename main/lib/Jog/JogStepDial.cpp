@@ -18,6 +18,7 @@
 #include "JogStepDial.hpp"
 #include "Handwheel.hpp"
 #include "JogStep.hpp"
+#include "Mode.hpp"
 #include "RunSettings.hpp"
 #include "Settings.hpp"
 #include <stdlib.h>
@@ -52,6 +53,9 @@ namespace JogStepDial
             return;
         }
         g_lastCount = count;
+        if (Mode::busy()) {
+            return;
+        }
         uint32_t msPerDetent = (nowMs - g_lastMoveMs) / (uint32_t)llabs(delta);
         g_lastMoveMs = nowMs;
         bool inch = Settings::inchUnits();

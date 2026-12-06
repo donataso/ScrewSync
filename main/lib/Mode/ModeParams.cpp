@@ -49,7 +49,7 @@ namespace Mode
             return "unknown param";
         }
         bool live = Detail::isRunning(id);
-        if (live && !p->live) {
+        if (busy() && !(live && p->live)) {
             return "stop first";
         }
         uint8_t previous[MAX_PARAMS_SIZE];

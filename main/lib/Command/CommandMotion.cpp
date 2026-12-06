@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 #include "CommandInternal.hpp"
+#include "Mode.hpp"
 #include "Jog.hpp"
 #include "RunSettings.hpp"
 
@@ -30,10 +31,13 @@ namespace
         if (custom) {
             v = skipSpaces(v + 7);
         }
-        if (!strcmp(v, "next") && !custom) {
+        bool query = !*v && !custom;
+        if (!query && Mode::busy()) {
+            snprintf(out, outMax, "err jog step: stop first");
+        } else if (!strcmp(v, "next") && !custom) {
             RunSettings::nextJogStep();
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
-        } else if (!*v && !custom) {
+        } else if (query) {
             snprintf(out, outMax, "ok step=%ld", (long)RunSettings::jogStepDu());
         } else if (!Command::Detail::parseLong(v, du) || !RunSettings::setJogStepDu((int32_t)du, true, custom)) {
             snprintf(out, outMax, "err jog step [custom] <deci-microns> out of range");
@@ -44,6 +48,10 @@ namespace
 
     void jogFine(const char *v, char *out, size_t outMax)
     {
+        if (*v && Mode::busy()) {
+            snprintf(out, outMax, "err jog fine: stop first");
+            return;
+        }
         if (!strcmp(v, "on") || !strcmp(v, "off")) {
             Jog::setFine(!strcmp(v, "on"));
         } else if (!strcmp(v, "toggle")) {
@@ -79,6 +87,10 @@ namespace
 
     void jogSpeed(const char *v, char *out, size_t outMax)
     {
+        if (Mode::busy()) {
+            snprintf(out, outMax, "err jog speed: stop first");
+            return;
+        }
         long du;
         if (!Command::Detail::parseLong(v, du) || du < 0 || du > INT32_MAX) {
             snprintf(out, outMax, "err jog speed <du/min|0>");

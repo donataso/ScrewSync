@@ -150,7 +150,7 @@ function openView(name: text):
 function pickMode(name: text):
   if (name == "pins") {
     openView(name)
-  } else {
+  } else if (!locked.val) {
     send("mode " + name)
     setMenu(0)
     if (settingsOpen) {
@@ -255,16 +255,24 @@ on menuNetwork.up:
   openView("network")
 
 on unitMm.up:
-  send("settings set units 0")
+  if (!locked.val) {
+    send("settings set units 0")
+  }
 
 on unitIn.up:
-  send("settings set units 1")
+  if (!locked.val) {
+    send("settings set units 1")
+  }
 
 on xRadius.up:
-  send("settings set diameterMode false")
+  if (!locked.val) {
+    send("settings set diameterMode false")
+  }
 
 on xDiameter.up:
-  send("settings set diameterMode true")
+  if (!locked.val) {
+    send("settings set diameterMode true")
+  }
 
 on pitchAsPitch.up:
   setTpiEntry(0)

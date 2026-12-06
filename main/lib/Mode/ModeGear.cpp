@@ -34,7 +34,7 @@ namespace
     Mode::Gear g_params = {0, false, Stepper::Axis::Z, 0, 0};
 
     const Param PARAMS[] = {
-        {"pitch", Kind::Du, offsetof(Mode::Gear, pitchDu), 0, MAX_PITCH_DU, true, true},
+        {"pitch", Kind::Du, offsetof(Mode::Gear, pitchDu), 0, MAX_PITCH_DU, false, true},
         {"dir", Kind::Flag, offsetof(Mode::Gear, reverse), 0, 0, true, false, "-|+"},
         {"axis", Kind::Axis, offsetof(Mode::Gear, axis), 0, 0, false},
         {"stop-after", Kind::Du, offsetof(Mode::Gear, stopAfterDu), 0, MAX_LENGTH_DU, false},
@@ -42,7 +42,8 @@ namespace
     };
 
     Sync::Link g_link;
-    int g_endDirection; // 0 = no end
+    bool g_hasEnd;
+    int64_t g_startSteps;
     int64_t g_endSteps;
     bool g_tapered;
     int64_t g_zStart;
@@ -97,10 +98,10 @@ namespace
         if (g_joined) {
             g_link.originSpindlePos = onPhase;
         }
-        g_endDirection = 0;
-        if (g.stopAfterDu > 0) {
-            g_endDirection = feedDirection(signedPitch());
-            g_endSteps = Stepper::position(g.axis) + g_endDirection * duToSteps(g.axis, g.stopAfterDu);
+        g_hasEnd = g.stopAfterDu > 0;
+        g_startSteps = Stepper::position(g.axis);
+        if (g_hasEnd) {
+            g_endSteps = g_startSteps + feedDirection(signedPitch()) * duToSteps(g.axis, g.stopAfterDu);
         }
         g_zStart = Stepper::position(Stepper::Axis::Z);
         g_xStart = Stepper::position(Stepper::Axis::X);
@@ -117,8 +118,8 @@ namespace
             g_joined = true;
         }
         int64_t target = g_joined ? g_link.target(spindlePos) : g_entry.target(g_link, spindlePos);
-        if ((g_endDirection > 0 && target > g_endSteps) || (g_endDirection < 0 && target < g_endSteps)) {
-            target = g_endSteps;
+        if (g_hasEnd) {
+            target = clampToSpan(target, g_startSteps, g_endSteps);
         }
         Stepper::moveTo(g_link.axis, target, rapidSpeed(g_link.axis));
         if (g_tapered) {

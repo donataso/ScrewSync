@@ -1028,6 +1028,23 @@ txt = ""
 txt_maxl = 8
 
 [[component]]
+name = "runDir"
+type = "button"
+vscope = 1
+x = 320
+y = 248
+w = 472
+h = 48
+style = 0
+bco = 8485
+bco2 = 12711
+pco = 59262
+pco2 = 59262
+txt = ""
+font = 2
+txt_maxl = 4
+
+[[component]]
 name = "startStop"
 type = "button"
 vscope = 1
@@ -2217,6 +2234,22 @@ txt_maxl = 4
 font = 6
 
 [[component]]
+name = "lockTouch"
+type = "hotspot"
+x = 0
+y = 0
+w = 800
+h = 480
+
+[[component]]
+name = "lockSync"
+type = "hotspot"
+x = 780
+y = 478
+w = 2
+h = 2
+
+[[component]]
 name = "estopBtn"
 type = "picture"
 vscope = 1
@@ -2862,3 +2895,21 @@ name = "estop"
 type = "variable"
 vscope = 1
 val = 1
+
+[[component]]
+name = "runDirOn"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "runDirCmd"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 16
+
+[[component]]
+name = "locked"
+type = "variable"
+vscope = 1

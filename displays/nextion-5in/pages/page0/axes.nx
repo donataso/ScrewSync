@@ -22,7 +22,7 @@ function jogRelease():
   jogCancel()
 
 on zPlus.down:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     jogPress("z +")
   }
 
@@ -30,7 +30,7 @@ on zPlus.up:
   jogRelease()
 
 on zMinus.down:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     jogPress("z -")
   }
 
@@ -38,7 +38,7 @@ on zMinus.up:
   jogRelease()
 
 on xPlus.down:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     jogPress("x +")
   }
 
@@ -46,7 +46,7 @@ on xPlus.up:
   jogRelease()
 
 on xMinus.down:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     jogPress("x -")
   }
 
@@ -60,54 +60,66 @@ on tmJog.timer:
   }
 
 on zPos.up:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     openKeypad(KEYPAD_RIGHT, TARGET_Z_POS, KIND_LENGTH, FIELD_Z_POS)
   }
 
 on zPosBg.up:
-  if (zOn.val) {
+  if (zOn.val && !locked.val) {
     openKeypad(KEYPAD_RIGHT, TARGET_Z_POS, KIND_LENGTH, FIELD_Z_POS)
   }
 
 on xPos.up:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     openKeypad(KEYPAD_RIGHT, TARGET_X_POS, KIND_LENGTH, FIELD_X_POS)
   }
 
 on xPosBg.up:
-  if (xOn.val) {
+  if (xOn.val && !locked.val) {
     openKeypad(KEYPAD_RIGHT, TARGET_X_POS, KIND_LENGTH, FIELD_X_POS)
   }
 
 on zZero.up:
-  if (zOn.val && !kpOpen) {
+  if (zOn.val && !kpOpen && !locked.val) {
     openZeroAsk(ZERO_FOR_Z)
   }
 
 on xZero.up:
-  if (xOn.val && !kpOpen) {
+  if (xOn.val && !kpOpen && !locked.val) {
     openZeroAsk(ZERO_FOR_X)
   }
 
 on zEnable.up:
-  send(zOn.val ? "power off z" : "power on z")
+  if (!locked.val) {
+    send(zOn.val ? "power off z" : "power on z")
+  }
 
 on xEnable.up:
-  send(xOn.val ? "power off x" : "power on x")
+  if (!locked.val) {
+    send(xOn.val ? "power off x" : "power on x")
+  }
 
 on step0.up:
-  send("jog step " + stepDu0.val)
+  if (!locked.val) {
+    send("jog step " + stepDu0.val)
+  }
 
 on step1.up:
-  send("jog step " + stepDu1.val)
+  if (!locked.val) {
+    send("jog step " + stepDu1.val)
+  }
 
 on step2.up:
-  send("jog step " + stepDu2.val)
+  if (!locked.val) {
+    send("jog step " + stepDu2.val)
+  }
 
 on stepCustom.up:
-  openKeypad(KEYPAD_RIGHT, TARGET_STEP, KIND_LENGTH, FIELD_NONE)
-  kpDigits.txt = stepLast.txt
-  kpFrac.txt = ""
-  spstr kpDigits.txt,kpFrac.txt,".",1
-  kpDotUsed = kpFrac.txt != "" ? 1 : 0
-  kpShow()
+  if (!locked.val) {
+    openKeypad(KEYPAD_RIGHT, TARGET_STEP, KIND_LENGTH, FIELD_NONE)
+    kpDigits.txt = stepLast.txt
+    kpFrac.txt = ""
+    spstr kpDigits.txt,kpFrac.txt,".",1
+    kpDotUsed = kpFrac.txt != "" ? 1 : 0
+    kpShow()
+  }

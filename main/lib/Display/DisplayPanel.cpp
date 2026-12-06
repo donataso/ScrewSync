@@ -31,6 +31,7 @@ using ModeCells::Kind;
 namespace
 {
     PanelPage g_panelPage;
+    bool g_locked = false;
 
     static_assert(Mode::COUNT + 1 <= MENU_SLOTS, "mode menu too small");
 
@@ -102,7 +103,8 @@ namespace
         snprintf(key, sizeof(key), "c%u.txt", (unsigned)slot);
         pushText(key, "%s: %s", c.label, set || required ? text : "off");
         snprintf(key, sizeof(key), "c%u", (unsigned)slot);
-        pushColor(key, "pco", set || !required ? COLOR_TEXT : COLOR_NOT_SET);
+        int textColor = set || !required ? COLOR_TEXT : COLOR_NOT_SET;
+        pushColor(key, "pco", g_locked ? COLOR_DIM : textColor);
         pushColor(key, "bco", COLOR_BUTTON);
         pushColor(key, "bco2", COLOR_BUTTON_PRESSED);
         pushColor(key, "borderc", COLOR_BUTTON);
@@ -246,8 +248,9 @@ namespace Display::Detail
         return pushNum(key, (int)type);
     }
 
-    bool pushPanel(Mode::Id id, const char *params)
+    bool pushPanel(Mode::Id id, const char *params, bool locked)
     {
+        g_locked = locked;
         char probeParams[64];
         if (id == Mode::Id::Probe) {
             snprintf(probeParams, sizeof(probeParams), "probeDstDu=%ld probeOffsetDu=%ld",
@@ -269,7 +272,7 @@ namespace Display::Detail
     }
 
     // The available modes, then Pins.
-    void pushMenu(Mode::Id current)
+    void pushMenu(Mode::Id current, bool locked)
     {
         char key[KEY_MAX];
         size_t next = 0;
@@ -296,7 +299,24 @@ namespace Display::Detail
                 color = COLOR_SETTINGS;
             }
             pushColor(key, "bco", color);
+            pushColor(key, "pco", locked && isMode ? COLOR_DIM : COLOR_TEXT);
             next += next <= Mode::COUNT;
         }
+    }
+
+    bool pushRunDir(Mode::Id id, const char *params, bool running)
+    {
+        bool shown = running && (id == Mode::Id::Async || (id == Mode::Id::Gear && Mode::gear().taper == 0));
+        char raw[4];
+        shown = shown && paramValue(params, "dir", raw, sizeof(raw));
+        if (shown) {
+            const Cell arrows = {};
+            const char *labels[2];
+            pushNum("runDir.font", toggleLabels(arrows, params, labels));
+            bool plus = !strcmp(raw, "+");
+            pushText("runDir.txt", "%s", labels[plus]);
+            pushText("runDirCmd.txt", "%s dir %s", Mode::name(id), plus ? "-" : "+");
+        }
+        return pushNum("runDirOn.val", shown);
     }
 }

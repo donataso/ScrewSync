@@ -83,8 +83,8 @@
   itself if repeats stop (lost frame, display reset, cable), so no separate
   keepalive is needed for jog.
 - Step: presets plus a custom typed value.
-- A jog or handwheel turn on an axis a running mode drives stops the mode,
-  then moves.
+- While a job, MDI or homing runs, jog and handwheels are refused on all
+  axes.
 - Jog is not limited by job endpoints.
 
 ## Limits and job geometry
@@ -115,6 +115,11 @@ What each mode does: `docs/features.md`. Display specifics:
 - Running view: replaces the cells from Prepare until the job ends. Before
   the start it offers Go to start, Start here and Back. A job started
   elsewhere opens it too. G-code and Probe have none.
+- Gear and Async have a direction button in the running view. It shows
+  the feed direction and reverses it. Gear with a taper does not show it.
+- While a job runs or is paused, the buttons of refused actions are dimmed
+  and do nothing. While MDI or homing runs, a full-screen cover takes every
+  tap but estop.
 - Every mode but Thread has a feed override in the running view. It scales
   every feed of the job, not rapids. G-code shows it on its own view.
 - Thread and Gear show the lead-in in the running view. With the spindle

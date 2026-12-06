@@ -81,6 +81,10 @@ replies; see `docs/screen.md`.
 - `jog speed <du/min|0>`: sets one top speed of jogs for both axes, capped
   at each axis's rapid speed. 0 clears it. Handwheels do not use it.
 - `jog fine [on|off|toggle]`: handwheel travel x0.1. Not saved.
+- While a mode runs or is paused, MDI or homing runs, `jog z|x +|-` gets
+  `err jog <axis>: stop first` on both axes, and handwheel turns are
+  dropped. `power`, `jog step <value>`, `jog fine <value>` and `jog speed` get
+  `err ...: stop first`.
 - `estop` / `estop on` / `estop off`: `estop` alone replies
   `ok state=<name>`. `estop on` trips the EStop. `estop off` clears it. It
   does not enable the motors. While `flashing`, `estop on` gets
@@ -159,8 +163,9 @@ The language, its parameters and its comments are in [gcode.md](gcode.md).
   `<mode> <param> <value>` sets one. Lengths/pitches in deci-microns,
   speeds in deci-microns per minute, tapers as half-angle degrees (+ =
   diameter grows toward the chuck, regardless of feed direction), `axis
-  z|x`, `dir -|+`, `hand rh|lh`, `spindle fwd|rev`, flags `on|off`. Only
-  feed-rate params may change while running.
+  z|x`, `dir -|+`, `hand rh|lh`, `spindle fwd|rev`, flags `on|off`. While
+  a mode, MDI or homing runs, a param of any mode gets `err <mode> <param>: stop first`,
+  except `dir` of a running `gear` or `async`.
 - Spindle-fed modes (turn, thread, part, ellipse) cut in the `spindle`
   rotation and stop with `wrong spindle direction` on the other.
 - `thread preset <group> <designation>` fills pitch, depth, taper and

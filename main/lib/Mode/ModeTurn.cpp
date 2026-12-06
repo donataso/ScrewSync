@@ -47,7 +47,7 @@ namespace
     Turn g_params = {0, false, Stepper::Axis::Z, 0, 0, 5, false, false, 0, 0, false};
 
     const Param PARAMS[] = {
-        {"pitch", Kind::Du, offsetof(Turn, pitchDu), 0, MAX_PITCH_DU, true, true},
+        {"pitch", Kind::Du, offsetof(Turn, pitchDu), 0, MAX_PITCH_DU, false, true},
         {"dir", Kind::Flag, offsetof(Turn, reverse), 0, 0, false, false, "-|+"},
         {"axis", Kind::Axis, offsetof(Turn, axis), 0, 0, false},
         {"length", Kind::Du, offsetof(Turn, lengthDu), 0, MAX_LENGTH_DU, false, true},

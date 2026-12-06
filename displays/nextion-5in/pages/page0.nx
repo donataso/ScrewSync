@@ -8,6 +8,8 @@ include "page0/panel.nx"
 const HOME_ALL = 1
 const HOME_BUSY = 2
 const HOME_NO_SENSORS = 3
+const HOME_LOCKED = 4
+const LOCK_ALL = 2
 
 // sendme tells the firmware the page changed, so it pushes this page.
 on page0.load:
@@ -46,6 +48,8 @@ on page0.load:
   vis toastHide,1
   vis estopBtn,1
   vis estopSync,1
+  vis lockSync,1
+  setLockUi()
   menuOpen = 0
   settingsOpen = 0
   kpRightOpen = 0
@@ -92,8 +96,19 @@ function setHomeUi():
     homeBtn.pic = @pic(icons/home_busy)
   } else if (homeState.val == HOME_ALL) {
     homeBtn.pic = @pic(icons/home_all)
+  } else if (homeState.val == HOME_LOCKED) {
+    homeBtn.pic = @pic(icons/home_off)
   } else {
     homeBtn.pic = @pic(icons/home_none)
+  }
+
+// MDI or homing: lockTouch takes every tap but estop.
+function setLockUi():
+  var all = locked.val == LOCK_ALL ? 1 : 0
+  vis lockTouch,all
+  if (all) {
+    jogCancel()
+    setWcs(0)
   }
 
 function pickWcs(name: text):
@@ -132,18 +147,25 @@ on estopTouch.up:
 on estopBtn.up:
   send("estop on")
 
+on lockSync.down:
+  setLockUi()
+
 on homeBtn.up:
-  if (homeState.val == HOME_ALL) {
-    send("unhome")
-  } else {
-    send("home")
+  if (!locked.val) {
+    if (homeState.val == HOME_ALL) {
+      send("unhome")
+    } else {
+      send("home")
+    }
   }
 
 on wcsBtn.up:
-  if (menuOpen) {
-    setMenu(0)
+  if (!locked.val) {
+    if (menuOpen) {
+      setMenu(0)
+    }
+    setWcs(1)
   }
-  setWcs(1)
 
 on wcsDismiss.up:
   setWcs(0)

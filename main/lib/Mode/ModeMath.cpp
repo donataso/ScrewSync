@@ -83,6 +83,16 @@ namespace Mode::Detail
         return pass < passes ? (int64_t)peckDu * pass : depthDu;
     }
 
+    int64_t clampToSpan(int64_t target, int64_t a, int64_t b)
+    {
+        int64_t low = a < b ? a : b;
+        int64_t high = a < b ? b : a;
+        if (target < low) {
+            return low;
+        }
+        return target > high ? high : target;
+    }
+
     void ellipsePoint(double a, double b, bool concave, double angle, double &zDu, double &xDu)
     {
         if (concave) {

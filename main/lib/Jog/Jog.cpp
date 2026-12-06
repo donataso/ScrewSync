@@ -88,6 +88,11 @@ namespace
             return;
         }
         uint32_t nowMs = k_uptime_get_32();
+        if ((handwheelCount != lastCount || s.smoother.pending() != 0) && Mode::busy()) {
+            s.smoother = Jog::Smoother();
+            s.stepRemainder = 0;
+            return;
+        }
         if (handwheelCount != lastCount) {
             if (Mode::owns(axis)) {
                 Mode::stopMotion();
@@ -138,6 +143,9 @@ namespace Jog
         if (Stepper::isDisabled(axis)) {
             return "axis disabled";
         }
+        if (Mode::busy()) {
+            return "stop first";
+        }
         direction = direction > 0 ? 1 : -1;
         int32_t stepDu = RunSettings::jogStepDu();
         if (Mode::owns(axis)) {
@@ -161,6 +169,9 @@ namespace Jog
         }
         if (Stepper::isDisabled(axis)) {
             return "axis disabled";
+        }
+        if (Mode::busy()) {
+            return "stop first";
         }
         direction = direction > 0 ? 1 : -1;
         if (Mode::owns(axis)) {

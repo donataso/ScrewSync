@@ -172,7 +172,7 @@ namespace Mode
     const char *threadPreset(const char *group, const char *designation)
     {
         Detail::Guard guard;
-        if (Detail::isRunning(Id::Thread)) {
+        if (busy()) {
             return "stop first";
         }
         Thread previous = g_params;

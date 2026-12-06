@@ -95,6 +95,10 @@ namespace
             snprintf(out, outMax, "err busy: estop");
             return;
         }
+        if (Mode::busy()) {
+            snprintf(out, outMax, "err power: stop first");
+            return;
+        }
         if (z) {
             Motion::setAxisEnabled(Stepper::Axis::Z, on);
         }
