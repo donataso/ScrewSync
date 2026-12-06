@@ -8,106 +8,7 @@ h = 480
 bco = "%COLOR_PAGE%"
 
 [[component]]
-name = "hdrBg"
-type = "text"
-vscope = 1
-x = 0
-y = 0
-w = 800
-h = 72
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "rpm"
-type = "text"
-vscope = 1
-x = 256
-y = 8
-w = 120
-h = 56
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = "0"
-font = 1
-xcen = 2
-txt_maxl = 12
-
-[[component]]
-name = "rpmUnit"
-type = "text"
-vscope = 1
-x = 380
-y = 8
-w = 68
-h = 45
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = "RPM"
-font = 0
-xcen = 0
-ycen = 2
-txt_maxl = 4
-
-[[component]]
-name = "angle"
-type = "text"
-vscope = 1
-x = 452
-y = 8
-w = 148
-h = 56
-bco = 6570
-pco = "%COLOR_TEXT%"
-txt = "0.0°"
-font = 1
-xcen = 2
-txt_maxl = 12
-
-[[component]]
-name = "mode"
-type = "button"
-vscope = 1
-x = 624
-y = 12
-w = 168
-h = 48
-style = 0
-bco = "%COLOR_SETTINGS%"
-bco2 = 15089
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "GEAR"
-txt_maxl = 20
-font = 6
-
-[[component]]
-name = "homeBtn"
-type = "picture"
-vscope = 1
-x = 72
-y = 12
-w = 48
-h = 48
-pic = "icons/home_none"
-
-[[component]]
-name = "wcsBtn"
-type = "button"
-vscope = 1
-x = 168
-y = 12
-w = 80
-h = 48
-style = 0
-bco = "%COLOR_SETTINGS%"
-bco2 = 15089
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G54"
-txt_maxl = 4
-font = 6
+include = "lib/header.components.toml"
 
 [[component]]
 name = "leftBg"
@@ -1507,206 +1408,7 @@ xcen = 0
 txt_maxl = 40
 
 [[component]]
-name = "menuBg"
-type = "text"
-vscope = 1
-x = 312
-y = 72
-w = 488
-h = 408
-bco = "%COLOR_PAGE%"
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "menu0"
-type = "button"
-vscope = 1
-x = 320
-y = 80
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu1"
-type = "button"
-vscope = 1
-x = 560
-y = 80
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu2"
-type = "button"
-vscope = 1
-x = 320
-y = 136
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu3"
-type = "button"
-vscope = 1
-x = 560
-y = 136
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu4"
-type = "button"
-vscope = 1
-x = 320
-y = 192
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu5"
-type = "button"
-vscope = 1
-x = 560
-y = 192
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu6"
-type = "button"
-vscope = 1
-x = 320
-y = 248
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu7"
-type = "button"
-vscope = 1
-x = 560
-y = 248
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu8"
-type = "button"
-vscope = 1
-x = 320
-y = 304
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menu9"
-type = "button"
-vscope = 1
-x = 560
-y = 304
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuSettings"
-type = "button"
-vscope = 1
-x = 320
-y = 360
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_SETTINGS%"
-bco2 = 15089
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Settings"
-
-[[component]]
-name = "menuNetwork"
-type = "button"
-vscope = 1
-x = 560
-y = 360
-w = 232
-h = 48
-style = 0
-bco = "%COLOR_SETTINGS%"
-bco2 = 15089
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "Network"
+include = "lib/header_menu.components.toml"
 
 [[component]]
 name = "kpDismiss"
@@ -2112,126 +1814,7 @@ font = 6
 txt_maxl = 12
 
 [[component]]
-name = "wcsDismiss"
-type = "hotspot"
-x = 0
-y = 0
-w = 800
-h = 480
-
-[[component]]
-name = "wcsBg"
-type = "text"
-vscope = 1
-x = 0
-y = 72
-w = 312
-h = 408
-bco = "%COLOR_PAGE%"
-pco = "%COLOR_TEXT%"
-txt = ""
-
-[[component]]
-name = "wcs0"
-type = "button"
-vscope = 1
-x = 8
-y = 80
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G54"
-txt_maxl = 4
-font = 6
-
-[[component]]
-name = "wcs1"
-type = "button"
-vscope = 1
-x = 160
-y = 80
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G55"
-txt_maxl = 4
-font = 6
-
-[[component]]
-name = "wcs2"
-type = "button"
-vscope = 1
-x = 8
-y = 180
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G56"
-txt_maxl = 4
-font = 6
-
-[[component]]
-name = "wcs3"
-type = "button"
-vscope = 1
-x = 160
-y = 180
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G57"
-txt_maxl = 4
-font = 6
-
-[[component]]
-name = "wcs4"
-type = "button"
-vscope = 1
-x = 8
-y = 280
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G58"
-txt_maxl = 4
-font = 6
-
-[[component]]
-name = "wcs5"
-type = "button"
-vscope = 1
-x = 160
-y = 280
-w = 144
-h = 92
-style = 0
-bco = "%COLOR_BUTTON%"
-bco2 = "%COLOR_BUTTON_PRESSED%"
-pco = "%COLOR_TEXT%"
-pco2 = "%COLOR_TEXT%"
-txt = "G59"
-txt_maxl = 4
-font = 6
+include = "lib/header_wcs.components.toml"
 
 [[component]]
 name = "lockTouch"
@@ -2250,14 +1833,7 @@ w = 2
 h = 2
 
 [[component]]
-name = "estopBtn"
-type = "picture"
-vscope = 1
-x = 8
-y = 12
-w = 48
-h = 48
-pic = "icons/estop_ok"
+include = "lib/header_estop.components.toml"
 
 [[component]]
 name = "estopShade"
@@ -2405,12 +1981,7 @@ w = 800
 h = 480
 
 [[component]]
-name = "modeSync"
-type = "hotspot"
-x = 798
-y = 478
-w = 2
-h = 2
+include = "lib/header_sync.components.toml"
 
 [[component]]
 name = "toastShow"
@@ -2471,14 +2042,6 @@ vscope = 1
 sta = 1
 txt = ""
 txt_maxl = 8
-
-[[component]]
-name = "modeName"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 20
 
 [[component]]
 name = "kpLen"
@@ -2699,86 +2262,6 @@ txt = ""
 txt_maxl = 48
 
 [[component]]
-name = "menuCmd0"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd1"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd2"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd3"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd4"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd5"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd6"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd7"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd8"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
-name = "menuCmd9"
-type = "variable"
-vscope = 1
-sta = 1
-txt = ""
-txt_maxl = 12
-
-[[component]]
 name = "canSkip"
 type = "variable"
 vscope = 1
@@ -2885,12 +2368,6 @@ vscope = 1
 val = 1
 
 [[component]]
-name = "homeState"
-type = "variable"
-vscope = 1
-val = 3
-
-[[component]]
 name = "estop"
 type = "variable"
 vscope = 1
@@ -2908,8 +2385,3 @@ vscope = 1
 sta = 1
 txt = ""
 txt_maxl = 16
-
-[[component]]
-name = "locked"
-type = "variable"
-vscope = 1

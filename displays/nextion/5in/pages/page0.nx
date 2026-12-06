@@ -1,14 +1,11 @@
 include "lib/block.nx"
+include "lib/header.nx" strict
 include "lib/link.nx"
 include "page0/axes.nx"
 include "page0/keypad.nx"
 include "page0/menu.nx"
 include "page0/panel.nx"
 
-const HOME_ALL = 1
-const HOME_BUSY = 2
-const HOME_NO_SENSORS = 3
-const HOME_LOCKED = 4
 const LOCK_ALL = 2
 
 // sendme tells the firmware the page changed, so it pushes this page.
@@ -60,22 +57,21 @@ on page0.load:
   blockState.val = BLOCK_NONE
   updateBlock()
   setHomeUi()
+  var open = mainOpen
+  mainOpen = OPEN_NONE
+  switch (open) {
+    case OPEN_SETTINGS:
+      openSettings()
+      break
+    case OPEN_PINS:
+      openView("pins")
+      break
+    case OPEN_NETWORK:
+      openView("network")
+  }
 
 on page0.up:
   jogCancel()
-
-function setWcs(shown: number):
-  vis wcsDismiss,shown
-  vis wcsBg,shown
-  vis wcs0,shown
-  vis wcs1,shown
-  vis wcs2,shown
-  vis wcs3,shown
-  vis wcs4,shown
-  vis wcs5,shown
-  if (!shown) {
-    ref 0
-  }
 
 function setEstopUi(on: number):
   vis estopShade,on
@@ -88,23 +84,6 @@ function setEstopUi(on: number):
     setWcs(0)
   }
 
-function setHomeUi():
-  vis homeBtn, homeState.val != HOME_NO_SENSORS ? 1 : 0
-  vis wcsBtn,1
-  switch (homeState.val) {
-    case HOME_BUSY:
-      homeBtn.pic = @pic(icons/home_busy)
-      break
-    case HOME_ALL:
-      homeBtn.pic = @pic(icons/home_all)
-      break
-    case HOME_LOCKED:
-      homeBtn.pic = @pic(icons/home_off)
-      break
-    default:
-      homeBtn.pic = @pic(icons/home_none)
-  }
-
 // MDI or homing: lockTouch takes every tap but estop.
 function setLockUi():
   var all = locked.val == LOCK_ALL ? 1 : 0
@@ -113,10 +92,6 @@ function setLockUi():
     jogCancel()
     setWcs(0)
   }
-
-function pickWcs(name: text):
-  send("@" + name)
-  setWcs(0)
 
 function setToast(shown: number):
   vis toastShade,shown
@@ -147,55 +122,11 @@ on estopSync.down:
 on estopTouch.up:
   send("estop off")
 
-on estopBtn.up:
-  send("estop on")
-
 on lockSync.down:
   setLockUi()
-
-on homeBtn.up:
-  if (!locked.val) {
-    if (homeState.val == HOME_ALL) {
-      send("unhome")
-    } else {
-      send("home")
-    }
-  }
-
-on wcsBtn.up:
-  if (!locked.val) {
-    if (menuOpen) {
-      setMenu(0)
-    }
-    setWcs(1)
-  }
-
-on wcsDismiss.up:
-  setWcs(0)
-
-on wcs0.up:
-  pickWcs(wcs0.txt)
-
-on wcs1.up:
-  pickWcs(wcs1.txt)
-
-on wcs2.up:
-  pickWcs(wcs2.txt)
-
-on wcs3.up:
-  pickWcs(wcs3.txt)
-
-on wcs4.up:
-  pickWcs(wcs4.txt)
-
-on wcs5.up:
-  pickWcs(wcs5.txt)
 
 on toastHide.down:
   hideToast()
 
 on tmToast.timer:
   hideToast()
-
-on angle.up:
-  send("spindle angle")

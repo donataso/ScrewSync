@@ -76,8 +76,10 @@ function restoreModeSelection():
   }
   menuSel = -1
 
-// Slots the firmware left without a mode stay hidden.
 function setMenu(shown: number):
+  if (shown) {
+    setKeypad(0)
+  }
   menuOpen = shown
   if (shown && (settingsOpen || pinsOpen || networkOpen)) {
     hideModeSelection()
@@ -87,19 +89,7 @@ function setMenu(shown: number):
   if (shown) {
     refreshPanel()
   }
-  vis menuBg,shown
-  vis menu0, shown && menuCmd0.txt != "" ? 1 : 0
-  vis menu1, shown && menuCmd1.txt != "" ? 1 : 0
-  vis menu2, shown && menuCmd2.txt != "" ? 1 : 0
-  vis menu3, shown && menuCmd3.txt != "" ? 1 : 0
-  vis menu4, shown && menuCmd4.txt != "" ? 1 : 0
-  vis menu5, shown && menuCmd5.txt != "" ? 1 : 0
-  vis menu6, shown && menuCmd6.txt != "" ? 1 : 0
-  vis menu7, shown && menuCmd7.txt != "" ? 1 : 0
-  vis menu8, shown && menuCmd8.txt != "" ? 1 : 0
-  vis menu9, shown && menuCmd9.txt != "" ? 1 : 0
-  vis menuSettings,shown
-  vis menuNetwork,shown
+  showMenu(shown)
   if (!shown) {
     refreshPanel()
   }
@@ -179,52 +169,7 @@ on pinsSync.down:
 on networkSync.down:
   syncView()
 
-// Clicked by the firmware after it updates modeName.
-on modeSync.down:
-  if (settingsOpen == 0 && pinsOpen == 0 && networkOpen == 0) {
-    mode.txt = modeName.txt
-  }
-
-on mode.up:
-  if (menuOpen) {
-    setMenu(0)
-  } else {
-    setKeypad(0)
-    setMenu(1)
-  }
-  ref 0
-
-on menu0.up:
-  pickMode(menuCmd0.txt)
-
-on menu1.up:
-  pickMode(menuCmd1.txt)
-
-on menu2.up:
-  pickMode(menuCmd2.txt)
-
-on menu3.up:
-  pickMode(menuCmd3.txt)
-
-on menu4.up:
-  pickMode(menuCmd4.txt)
-
-on menu5.up:
-  pickMode(menuCmd5.txt)
-
-on menu6.up:
-  pickMode(menuCmd6.txt)
-
-on menu7.up:
-  pickMode(menuCmd7.txt)
-
-on menu8.up:
-  pickMode(menuCmd8.txt)
-
-on menu9.up:
-  pickMode(menuCmd9.txt)
-
-on menuSettings.up:
+function openSettings():
   setMenu(0)
   if (settingsOpen == 0) {
     if (pinsOpen) {
@@ -237,9 +182,6 @@ on menuSettings.up:
     setSettings(1)
   }
   ref 0
-
-on menuNetwork.up:
-  openView("network")
 
 on unitMm.up:
   if (!locked.val) {

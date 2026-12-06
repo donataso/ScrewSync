@@ -1,0 +1,30 @@
+// The header's page functions on pages other than page0: picks finish on page0.
+include "header.nx" strict
+
+function setMenu(shown: number):
+  menuOpen = shown
+  showMenu(shown)
+
+function openOnMain(view: number):
+  mainOpen = view
+  page page0
+
+function openView(name: text):
+  openOnMain(name == "pins" ? OPEN_PINS : OPEN_NETWORK)
+
+function openSettings():
+  openOnMain(OPEN_SETTINGS)
+
+function pickMode(name: text):
+  if (name == "pins") {
+    openView(name)
+  } else if (!locked.val) {
+    send("mode " + name)
+    if (pinsOpen) {
+      send("ui pins off")
+    }
+    if (networkOpen) {
+      send("ui network off")
+    }
+    openOnMain(OPEN_NONE)
+  }

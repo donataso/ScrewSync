@@ -281,15 +281,6 @@ namespace
     void pushMode(const Status::Snapshot &s)
     {
         Mode::Id current = Mode::current();
-        char label[24];
-        snprintf(label, sizeof(label), "%s", ModeCells::label(current));
-        for (char *c = label; *c; c++) {
-            *c = (char)toupper((unsigned char)*c);
-        }
-        if (pushText("modeName.txt", "%s", label)) {
-            writeCommand("click modeSync,1");
-        }
-        pushMenu(current, s.busy);
         bool layoutChanged = pinsOpen() ? pushPins() : networkOpen() ? pushNetwork()
                                                                      : pushPanel(current, s.params, s.busy);
         if (atomic_clear(&g_armRequested)) {
@@ -368,6 +359,58 @@ namespace
             writeCommand("click layoutSync,1");
         }
     }
+
+    bool hasHeader(uint8_t shown)
+    {
+        for (uint8_t p : HEADER_PAGES) {
+            if (p == shown) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void pushHeader(const Status::Snapshot &s)
+    {
+        pushText("rpm.txt", "%d", (int)s.rpm);
+        pushText("angle.txt", "%.1f\xC2\xB0", (double)s.angleDeg);
+        int lock = s.busy ? LOCK_ALL : LOCK_NONE;
+        if (pushNum("locked.val", s.running ? LOCK_JOB : lock)) {
+            writeCommand("click lockSync,1");
+        }
+        Mode::Id current = Mode::current();
+        char label[24];
+        snprintf(label, sizeof(label), "%s", ModeCells::label(current));
+        for (char *c = label; *c; c++) {
+            *c = (char)toupper((unsigned char)*c);
+        }
+        if (pushText("modeName.txt", "%s", label)) {
+            writeCommand("click modeSync,1");
+        }
+        pushMenu(current, s.busy);
+    }
+
+    void pushMain(const Status::Snapshot &s)
+    {
+        pushNum("unitsInch.val", inchUnits());
+        pushNum("diaMode.val", diameterMode());
+        pushSelected("unitMm", !inchUnits());
+        pushSelected("unitIn", inchUnits());
+        for (const char *name : {"unitMm", "unitIn", "xRadius", "xDiameter"}) {
+            pushColor(name, "pco", s.busy ? COLOR_DIM : COLOR_TEXT);
+        }
+        pushAxis('z', s.z, s.busy);
+        pushAxis('x', s.x, s.busy);
+        pushJogStep(s.jogStepDu, s.busy);
+        pushMode(s);
+        pushPinsView();
+        pushNetworkView();
+        pushJobError(s.error, s.running);
+        pushEstop();
+        pushSelected("xRadius", !diameterMode());
+        pushSelected("xDiameter", diameterMode());
+        pushText("versionValue.txt", "%s", FW_VERSION);
+    }
 }
 
 namespace Display::Detail
@@ -383,33 +426,16 @@ namespace Display::Detail
             pushPicker();
             return;
         }
+        if (!hasHeader(page())) {
+            return;
+        }
 
         Status::Snapshot s = Status::get();
-        pushText("rpm.txt", "%d", (int)s.rpm);
-        pushText("angle.txt", "%.1f\xC2\xB0", (double)s.angleDeg);
-        pushNum("unitsInch.val", inchUnits());
-        pushNum("diaMode.val", diameterMode());
-        int lock = s.busy ? LOCK_ALL : LOCK_NONE;
-        if (pushNum("locked.val", s.running ? LOCK_JOB : lock)) {
-            writeCommand("click lockSync,1");
+        pushHeader(s);
+        if (page() == PAGE_MAIN) {
+            pushMain(s);
         }
-        pushSelected("unitMm", !inchUnits());
-        pushSelected("unitIn", inchUnits());
-        for (const char *name : {"unitMm", "unitIn", "xRadius", "xDiameter"}) {
-            pushColor(name, "pco", s.busy ? COLOR_DIM : COLOR_TEXT);
-        }
-        pushAxis('z', s.z, s.busy);
-        pushAxis('x', s.x, s.busy);
-        pushJogStep(s.jogStepDu, s.busy);
-        pushMode(s);
-        pushPinsView();
-        pushNetworkView();
-        pushJobError(s.error, s.running);
-        pushEstop();
         pushHome(s);
-        pushSelected("xRadius", !diameterMode());
-        pushSelected("xDiameter", diameterMode());
-        pushText("versionValue.txt", "%s", FW_VERSION);
     }
 
     void armRunView(bool armed)

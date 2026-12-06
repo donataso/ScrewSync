@@ -71,6 +71,8 @@ namespace Display::Theme
     // Page ids, displays/nextion/5in/app.toml order.
     constexpr uint8_t PAGE_MAIN = 0;
     constexpr uint8_t PAGE_THREADS = 1;
+    // Pages that include pages/lib/header.nx; each also has lockSync and layoutSync.
+    constexpr uint8_t HEADER_PAGES[] = {PAGE_MAIN};
 
     constexpr size_t MENU_SLOTS = 10;
     constexpr size_t PICKER_TABS = ThreadTable::MAX_GROUPS;

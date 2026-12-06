@@ -1,0 +1,281 @@
+[[component]]
+name = "menuBg"
+type = "text"
+vscope = 1
+x = 312
+y = 72
+w = 488
+h = 408
+bco = "%COLOR_PAGE%"
+pco = "%COLOR_TEXT%"
+txt = ""
+
+[[component]]
+name = "menu0"
+type = "button"
+vscope = 1
+x = 320
+y = 80
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu1"
+type = "button"
+vscope = 1
+x = 560
+y = 80
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu2"
+type = "button"
+vscope = 1
+x = 320
+y = 136
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu3"
+type = "button"
+vscope = 1
+x = 560
+y = 136
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu4"
+type = "button"
+vscope = 1
+x = 320
+y = 192
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu5"
+type = "button"
+vscope = 1
+x = 560
+y = 192
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu6"
+type = "button"
+vscope = 1
+x = 320
+y = 248
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu7"
+type = "button"
+vscope = 1
+x = 560
+y = 248
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu8"
+type = "button"
+vscope = 1
+x = 320
+y = 304
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menu9"
+type = "button"
+vscope = 1
+x = 560
+y = 304
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_BUTTON%"
+bco2 = "%COLOR_BUTTON_PRESSED%"
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuSettings"
+type = "button"
+vscope = 1
+x = 320
+y = 360
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "Settings"
+
+[[component]]
+name = "menuNetwork"
+type = "button"
+vscope = 1
+x = 560
+y = 360
+w = 232
+h = 48
+style = 0
+bco = "%COLOR_SETTINGS%"
+bco2 = 15089
+pco = "%COLOR_TEXT%"
+pco2 = "%COLOR_TEXT%"
+txt = "Network"
+
+[[component]]
+name = "menuCmd0"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd1"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd2"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd3"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd4"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd5"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd6"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd7"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd8"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "menuCmd9"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 12
