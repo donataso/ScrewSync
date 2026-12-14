@@ -85,8 +85,8 @@ ZTEST(web_text, test_json_string_escapes)
 ZTEST(web_text, test_json_string_or_null)
 {
     JsonWriter json(g_buf, sizeof(g_buf));
-    json.strOrNull("").raw(",").strOrNull("x");
-    expect(json, "null,\"x\"");
+    json.strOrNull("").raw(",").strOrNull(nullptr).raw(",").strOrNull("x");
+    expect(json, "null,null,\"x\"");
 }
 
 ZTEST(web_text, test_json_overflow_is_sticky)

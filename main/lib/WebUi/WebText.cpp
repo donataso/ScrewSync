@@ -109,7 +109,7 @@ namespace WebHttp
 
     JsonWriter &JsonWriter::strOrNull(const char *s)
     {
-        return *s ? str(s) : raw("null");
+        return s && *s ? str(s) : raw("null");
     }
 
     JsonWriter &JsonWriter::fmt(const char *format, ...)
